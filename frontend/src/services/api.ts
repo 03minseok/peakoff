@@ -499,6 +499,24 @@ export function removeFavorite(placeId: string, signal?: AbortSignal): Promise<v
  * <p>한적 등급인 곳만 오므로 <b>요청보다 적게 올 수 있다.</b> 자리를 채우려고
  * 보통인 곳을 섞지 않는 편이 목록의 이름과 맞는다.
  */
+/**
+ * GET /api/places/quiet?region=&date=&limit= — 코스 편집 화면의 검색 전 추천 장소.
+ *
+ * 그 지역·그 날짜에 한적할 것으로 예측된 곳 중에서 고르게 뽑아 온다. 매번 다른 답이 온다.
+ */
+export function fetchQuietPicks(
+  region: string,
+  date: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<QuietSpot[]> {
+  const query = new URLSearchParams({ region, date, limit: String(limit) })
+  return apiRequest<QuietSpot[]>(`/places/quiet?${query}`, { signal }).then((spots) => {
+    rememberPlaces(spots.map((spot) => spot.place))
+    return spots
+  })
+}
+
 export function fetchQuietSpots(limit = 3, signal?: AbortSignal): Promise<QuietSpot[]> {
   return apiRequest<QuietSpot[]>(`/places/quiet-week?limit=${limit}`, { signal }).then(
     (spots) => {

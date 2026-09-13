@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { CourseMap } from '../components/CourseMap'
 import { useDragSort } from '../hooks/useDragSort'
 import { CARD, CHIP_BUTTON, NOTICE, PRIMARY_BUTTON, TEXT_INPUT } from '../components/styles'
-import { ApiRequestError, fetchPlaces } from '../services/api'
+import { ApiRequestError, fetchPlaces, fetchQuietPicks } from '../services/api'
 import { recallPlaces } from '../services/placeCache'
-import { regionNameOf } from '../constants/regions'
 import { useTrip } from '../state/tripContext'
 import type { Place } from '../types/api'
 import { formatDuration, formatKoreanDate } from '../utils/date'
@@ -32,6 +31,9 @@ type LoadState =
  * 너무 길면 다 치고 나서 멈칫하는 느낌이 든다.
  */
 const DEBOUNCE_MS = 250
+
+/** 검색 전에 보여줄 추천 장소 수 */
+const PICK_COUNT = 6
 
 const ICON_BUTTON =
   'press grid h-9 w-9 place-items-center cursor-pointer rounded-chip bg-transparent text-[15px] text-muted hover:bg-bg hover:text-fg disabled:cursor-not-allowed disabled:text-line disabled:hover:bg-transparent'
@@ -83,15 +85,73 @@ export function CoursePage() {
   /**
    * 검색창에 친 글자.
    *
-   * 비어 있으면 서버가 <b>대표 관광지</b>를 준다. 빈 목록을 두지 않는 이유는,
-   * 경주를 모르는 사용자가 빈 검색창 앞에서 첫 글자를 치지 못하기 때문이다.
+   * <b>비어 있으면 부르지 않는다</b> (2026-09-14). 예전에는 서버가 대표 관광지(인기순)를
+   * 주었는데, 오버투어리즘을 풀겠다는 서비스가 코스를 짜는 첫 화면에서 "많이 찾는 곳"부터
+   * 내미는 셈이었다. 코스 편집에 한적도를 보여주지 않는 것과 같은 이유로, 인기순으로도
+   * 코스를 유도하지 않는다. 막막한 사람은 설문 추천으로 안내한다(아래 "장소 추가" 절).
+   *
+   * <p>서버의 "검색어 없으면 대표 관광지" 경로는 남아 있다 — 화면이 쓰지 않을 뿐이다.
    */
   const [keyword, setKeyword] = useState('')
 
   const region = plan?.region
 
+  /** 지금 편집 중인 날의 방문일. 추천 장소는 이 날짜 기준이다 */
+  const visitDate = useMemo(() => {
+    if (!plan) {
+      return null
+    }
+    const date = new Date(`${plan.startDate}T00:00:00`)
+    date.setDate(date.getDate() + currentDay - 1)
+    const pad = (value: number) => String(value).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  }, [plan, currentDay])
+
+  /**
+   * 검색 전 추천 장소 (2026-09-14).
+   *
+   * <p>서버가 그 지역·그 날짜에 한적할 것으로 예측된 곳 중에서 <b>고르게</b> 뽑아 준다.
+   * 대표 관광지(인기순)에서 고르지 않는다 — 코스를 짜는 첫 화면이 붐비는 곳부터 내밀면
+   * 과제와 어긋난다.
+   *
+   * <p>⚠️ 화면에는 이름만 선다. 점수·배지·"한적한 곳" 같은 말을 붙이지 않는다 —
+   * 코스 편집 화면에 한적도를 드러내지 않는다는 규칙(CLAUDE.md 3.1)은 그대로다.
+   *
+   * <p>같은 지역·날짜는 한 번 받은 목록을 기억한다. 검색했다 비울 때마다 칩이 바뀌면
+   * 방금 본 곳을 잃는다. 곁들이는 정보라 실패해도 조용히 비워 둔다.
+   */
+  const [picks, setPicks] = useState<Place[]>([])
+  const picksCache = useRef(new Map<string, Place[]>())
+
+  useEffect(() => {
+    if (!region || !visitDate) {
+      return
+    }
+    const key = `${region}|${visitDate}`
+    const cached = picksCache.current.get(key)
+    if (cached) {
+      setPicks(cached)
+      return
+    }
+    setPicks([])
+    const controller = new AbortController()
+    fetchQuietPicks(region, visitDate, PICK_COUNT, controller.signal)
+      .then((spots) => {
+        const list = spots.map((spot) => spot.place)
+        picksCache.current.set(key, list)
+        setPicks(list)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [region, visitDate])
+
   useEffect(() => {
     if (!region) {
+      return
+    }
+    if (!keyword.trim()) {
+      setPlaces([])
+      setLoad({ phase: 'loaded' })
       return
     }
     const controller = new AbortController()
@@ -316,7 +376,154 @@ export function CoursePage() {
           })}
         </nav>
 
+        {/*
+          ■ 장소 추가가 코스 <b>위</b>에 선다 (2026-09-14)
+
+          예전에는 코스 목록 아래였다. 그러면 장소를 담을 때마다 위의 목록이 한 줄씩 자라
+          <b>검색창이 밀려 내려갔다</b> — 방금 누른 자리에 손가락을 두고 다음 곳을 담으려 하면
+          그 자리에 다른 줄이 와 있었다. 검색창 위에는 이제 늘어나는 것이 없다.
+        */}
         <section>
+          <h2 className="text-fg mb-2.5 text-sm font-semibold">장소 추가</h2>
+
+          {/*
+            검색창. 지역 전체를 늘어놓지 않는 대신 여기로 찾는다 — 경주만 621곳이라
+            목록으로는 훑을 수 없고, 지역이 늘면 더 그렇다.
+
+            type="search"인 이유: 모바일 키보드에 "검색" 키가 서고, 브라우저가 지우기
+            버튼을 붙여 준다. 우리가 만들지 않아도 되는 것을 만들지 않는다.
+          */}
+          <label className="mb-2.5 block">
+            <span className="sr-only">장소 검색</span>
+            <input
+              type="search"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="가고 싶은 곳을 검색해 보세요"
+              className={TEXT_INPUT}
+              autoComplete="off"
+            />
+          </label>
+
+          {load.phase === 'loading' && <p className={NOTICE}>불러오는 중…</p>}
+          {load.phase === 'error' && (
+            <p className={`${NOTICE} text-crowded-deep whitespace-pre-line`}>{load.message}</p>
+          )}
+
+          {load.phase === 'loaded' && places.length === 0 && keyword.trim() && (
+            <p className={NOTICE}>'{keyword}'로 찾은 곳이 없어요.</p>
+          )}
+
+          {/*
+            ■ 검색 전에는 아무 장소도 늘어놓지 않는다 (2026-09-14)
+
+            대표 관광지 칩(인기순)을 걷어낸 자리. 특정 장소 이름도 예시로 적지 않는다 —
+            예시로 적는 순간 그곳이 권하는 곳이 된다.
+
+            <p>지역을 몰라 첫 글자를 못 치는 사람은 <b>설문 추천</b>으로 보낸다. 그 사람을 위한
+            입구가 이미 있다. ⚠️ <b>코스가 비어 있을 때만</b> 보인다 — 설문 추천은 코스를
+            새로 만들어 통째로 갈아 끼우므로, 이미 담기 시작한 사람을 보내면 담은 것을 잃는다.
+          */}
+          {!keyword.trim() && picks.length > 0 && (
+            <>
+              <p className="text-hint mb-2 text-[12.5px]">추천 장소</p>
+              <ul className="mb-3 flex flex-wrap gap-2">
+                {picks.map((place) => {
+                  const addedCount = chosenCounts.get(place.id) ?? 0
+                  const added = addedCount > 0
+                  return (
+                    <li key={place.id} className="max-w-full">
+                      <button
+                        type="button"
+                        className={`press rounded-chip inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 border px-3 text-[13px] font-semibold ${
+                          added
+                            ? 'border-brand-soft bg-brand-tint text-brand-deep'
+                            : 'border-line bg-surface text-fg hover:border-brand-soft'
+                        }`}
+                        onClick={() => addPlace(currentDay, place.id)}
+                        aria-label={
+                          added
+                            ? `${place.name} 한 번 더 담기 (${addedCount}번 담김)`
+                            : `${place.name} 담기`
+                        }
+                      >
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 12 12"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className={`flex-none ${added ? '' : 'text-hint'}`}
+                          aria-hidden="true"
+                        >
+                          {added ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M6 2.5v7M2.5 6h7" />}
+                        </svg>
+                        <span className="truncate">{place.name}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+
+          {!keyword.trim() && totalCount === 0 && (
+            <p className="text-hint m-0 text-[12.5px] leading-[1.6] break-keep">
+              어디 갈지 막막하다면{' '}
+              <Link
+                to="/recommend"
+                className="touch-hitbox text-brand-deep font-semibold no-underline hover:underline"
+              >
+                설문으로 코스 추천받기 →
+              </Link>
+            </p>
+          )}
+
+          {load.phase === 'loaded' && places.length > 0 && keyword && (
+            <ul className="flex flex-col gap-2">
+              {places.map((place) => {
+                /*
+                  이미 담았어도 버튼은 그대로 둔다. 아침에 들렀다 저녁에 다시 오는 곳,
+                  이틀 연속 가는 카페처럼 다시 담을 이유가 실제로 있다.
+
+                  대신 몇 번 담겼는지는 알려준다. 버튼만 있고 아무 표시가 없으면
+                  이미 담은 줄 모르고 또 누르게 된다 — 막지는 않되 알려는 준다.
+                */
+                const addedCount = chosenCounts.get(place.id) ?? 0
+                return (
+                  <li
+                    key={place.id}
+                    className={`${CARD} flex items-center gap-2.5 px-3 py-2.75`}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-fg truncate text-[14.5px] font-semibold">
+                        {place.name}
+                      </span>
+                      <span className="text-hint text-xs">{place.categoryName}</span>
+                    </div>
+                    {addedCount > 0 && (
+                      <span className="text-hint flex-none text-[12.5px] whitespace-nowrap">
+                        {addedCount > 1 ? `${addedCount}번 담김` : '담김'}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className={`${CHIP_BUTTON} flex-none`}
+                      onClick={() => addPlace(currentDay, place.id)}
+                    >
+                      추가
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="pb-2">
           <div className="mb-2.5 flex items-baseline justify-between">
             <h2 className="text-fg text-sm font-semibold">
               Day {currentDay} 코스
@@ -330,7 +537,7 @@ export function CoursePage() {
             <p className="border-line rounded-card border border-dashed p-6 text-center text-[13.5px] leading-[1.6]">
               아직 이 날 장소가 없어요.
               <br />
-              아래에서 가고 싶은 곳을 골라보세요.
+              위에서 가고 싶은 곳을 검색해 보세요.
             </p>
           ) : (
             <ol className="flex flex-col gap-2">
@@ -415,91 +622,6 @@ export function CoursePage() {
                 )
               })}
             </ol>
-          )}
-        </section>
-
-        <section className="pb-2">
-          <h2 className="text-fg mb-2.5 text-sm font-semibold">장소 추가</h2>
-
-          {/*
-            검색창. 지역 전체를 늘어놓지 않는 대신 여기로 찾는다 — 경주만 621곳이라
-            목록으로는 훑을 수 없고, 지역이 늘면 더 그렇다.
-
-            type="search"인 이유: 모바일 키보드에 "검색" 키가 서고, 브라우저가 지우기
-            버튼을 붙여 준다. 우리가 만들지 않아도 되는 것을 만들지 않는다.
-          */}
-          <label className="mb-2.5 block">
-            <span className="sr-only">장소 검색</span>
-            <input
-              type="search"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="가고 싶은 곳을 검색해 보세요"
-              className={TEXT_INPUT}
-              autoComplete="off"
-            />
-          </label>
-
-          {load.phase === 'loading' && <p className={NOTICE}>불러오는 중…</p>}
-          {load.phase === 'error' && (
-            <p className={`${NOTICE} text-crowded-deep whitespace-pre-line`}>{load.message}</p>
-          )}
-
-          {/*
-            검색 전에는 서버가 대표 관광지를 준다. 빈 검색창 앞에서 첫 글자를 못 치는
-            사용자를 위한 자리라, "검색어를 입력하세요" 같은 빈 화면을 두지 않는다.
-          */}
-          {load.phase === 'loaded' && places.length === 0 && (
-            <p className={NOTICE}>
-              {keyword ? `'${keyword}'로 찾은 곳이 없어요.` : '보여줄 장소가 없어요.'}
-            </p>
-          )}
-
-          {load.phase === 'loaded' && places.length > 0 && (
-            <>
-              {!keyword && (
-                <p className="text-hint mb-2 text-[12.5px]">
-                  {regionNameOf(plan.region)}에서 많이 찾는 곳이에요
-                </p>
-              )}
-            <ul className="flex flex-col gap-2">
-              {places.map((place) => {
-                /*
-                  이미 담았어도 버튼은 그대로 둔다. 아침에 들렀다 저녁에 다시 오는 곳,
-                  이틀 연속 가는 카페처럼 다시 담을 이유가 실제로 있다.
-
-                  대신 몇 번 담겼는지는 알려준다. 버튼만 있고 아무 표시가 없으면
-                  이미 담은 줄 모르고 또 누르게 된다 — 막지는 않되 알려는 준다.
-                */
-                const addedCount = chosenCounts.get(place.id) ?? 0
-                return (
-                  <li
-                    key={place.id}
-                    className={`${CARD} flex items-center gap-2.5 px-3 py-2.75`}
-                  >
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-fg truncate text-[14.5px] font-semibold">
-                        {place.name}
-                      </span>
-                      <span className="text-hint text-xs">{place.categoryName}</span>
-                    </div>
-                    {addedCount > 0 && (
-                      <span className="text-hint flex-none text-[12.5px] whitespace-nowrap">
-                        {addedCount > 1 ? `${addedCount}번 담김` : '담김'}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      className={`${CHIP_BUTTON} flex-none`}
-                      onClick={() => addPlace(currentDay, place.id)}
-                    >
-                      추가
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-            </>
           )}
         </section>
 

@@ -113,6 +113,30 @@ public class PlaceController {
 		return ApiResponse.ok(quietWeekService.thisWeek(limit));
 	}
 
+	/** GET /api/places/quiet?region=gyeongju&date=2026-09-20&limit=6 */
+	@Operation(
+			summary = "이 지역 · 이 날짜의 추천 장소",
+			description = """
+					코스 편집 화면의 검색 전 추천 장소. 그 날짜에 한적할 것으로 예측된 곳 중에서
+					고르게 뽑으므로 같은 요청에 다른 답이 온다. 대표 관광지(인기순)에서 고르지 않는다.
+
+					코스에 담을 수 없는 분류는 빠진다. 예측 창 밖 날짜면 빈 목록이다.""")
+	@GetMapping("/quiet")
+	public ApiResponse<List<QuietSpotResponse>> quietIn(
+			@Parameter(description = "지역 슬러그", example = "gyeongju")
+			@RequestParam @NotBlank(message = "지역이 필요합니다.") String region,
+
+			@Parameter(description = "방문일", example = "2026-09-20")
+			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+
+			@Parameter(description = "최대 개수")
+			@RequestParam(defaultValue = "6")
+			@Min(value = 1, message = "개수는 1 이상이어야 합니다.")
+			@Max(value = 10, message = "한 번에 10곳까지 볼 수 있습니다.")
+			int limit) {
+		return ApiResponse.ok(quietWeekService.inRegion(region, date, limit));
+	}
+
 	/** GET /api/places/{placeId}/alternatives?date=2026-09-12&limit=5 */
 	@Operation(
 			summary = "이 장소의 대안 후보",

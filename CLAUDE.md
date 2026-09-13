@@ -210,7 +210,8 @@ peakoff/
 |---|---|---|
 | 지역 목록 | 구현 완료 | `GET /api/regions` ← `SupportedRegion` |
 | 장소 키워드 검색 (지역 내부 한정) | 구현 완료 | `GET /api/places?region=&keyword=` → `RegionCatalog.search` |
-| 검색 전 대표 관광지 칩 | 구현 완료 | keyword 비우면 중심 관광지 기반 `representatives` |
+| 검색 전 추천 장소 칩 | 구현 완료 (2026-09-14) | `GET /api/places/quiet?region=&date=&limit=` → `QuietWeekService.inRegion`. 그 지역·그 방문일의 한적 예측 상위 35% 중 QUIET만, 코스 후보 분류만, 균등 무작위 6곳. 화면에는 **이름만**("추천 장소") — 점수·배지·유도 문구 없음. 같은 지역·날짜는 화면이 기억해 다시 뽑지 않는다 |
+| 검색 전 대표 관광지 칩 | **걷어냄 (2026-09-14)** | 인기순 목록이 코스를 붐비는 곳으로 유도해 과제와 어긋났다. 빈 검색창은 목록 없이 코스가 비어 있을 때만 설문 추천(`/recommend`)으로 안내한다. 서버의 keyword 빈값 → `representatives` 경로는 남아 있으나 화면이 부르지 않는다 |
 | 코스 편집 (일자별 추가·삭제·순서) | 구현 완료 | `CoursePage.tsx` |
 | 순서 변경 — 드래그 | 구현 완료 | `hooks/useDragSort.ts` (위/아래 버튼에서 업그레이드됨) |
 | 지도 (카카오맵) | 구현 완료 | `components/CourseMap.tsx` · `hooks/useKakaoSdk.ts` |
@@ -797,7 +798,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 |---|---|
 | 요청 | `baseYm=202504` **(하드코딩)** · `areaCd` · `signguCd` · `numOfRows=500` |
 | 사용 응답 필드 | `hubTatsNm` · `hubRank`(정렬) |
-| 쓰는 기능 | 검색 전 대표 관광지 칩 · **FULL PEAKOFF 후보 풀(100곳 전체)** |
+| 쓰는 기능 | **FULL PEAKOFF 후보 풀(100곳 전체)** (검색 전 대표 관광지 칩은 2026-09-14에 걷어냄) |
 | 캐시 | 6h (이름) + 6h (해결된 Place) |
 
 ⚠️ **대표 목록의 순서는 인기 순이지 추천 순이 아니다.** 인기 장소는 붐비는 장소이므로 추천 점수에 쓰지 않는다.
@@ -1039,7 +1040,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | 기능 | 상태 | 근거 |
 |---|---|---|
 | **코스 편집** (검색·추가·삭제·순서·지도) | 구현 완료 | `CoursePage.tsx` · `useDragSort` |
-| 검색 전 대표 관광지 칩 | 구현 완료 | `PlaceService.search` (keyword 빈값) |
+| 검색 전 대표 관광지 칩 | **걷어냄 (2026-09-14)** | 인기순으로 코스를 유도한다. 서버 경로(`PlaceService.search` keyword 빈값)는 남아 있다 |
 | **한적도 진단** (3단계 배지) | 구현 완료 | `CourseDiagnosisService` · `CongestionLevel` |
 | **TIME OFF** (날짜 대안) | 구현 완료 | `DateAlternativeService` · 상태 5종 |
 | **PLACE OFF** (장소 교체) | 구현 완료 | `KtoRecommendationProvider` · 상태 6종 |
@@ -1101,7 +1102,7 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 | 항목 | 값 | 위치 | 위험 |
 |---|---|---|---|
 | 연관 관광지 기준월 | `"202504"` | `KtoRelatedClient.BASE_MONTH` | 공사가 옛 월을 닫으면 PLACE OFF 연관 후보가 통째로 빈다 |
-| 중심 관광지 기준월 | `"202504"` | `KtoHubClient.BASE_MONTH` | 같은 이유로 대표 칩과 FULL 후보 풀이 빈다 |
+| 중심 관광지 기준월 | `"202504"` | `KtoHubClient.BASE_MONTH` | 같은 이유로 FULL 후보 풀이 빈다 |
 | 지도 초기 중심 좌표 | 경주 시내 `35.8397, 129.2124` | `CourseMap.tsx:40` | 장소를 받기 전 잠깐만 쓰는 값 — 실사용 영향 없음 |
 | 배포 API 주소 | 고정 IP | `frontend/vercel.json` | IP가 바뀌면 배포본이 죽는다 |
 | 가정한 일일 한도 | `1000` | `KtoCallLog.ASSUMED_DAILY_LIMIT` | 포털이 알려주지 않아 가정한 값. `/api/quotas` 비율의 근거 |
@@ -1167,6 +1168,7 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 | GET | `/api/regions` | 공개 | `RegionController` |
 | GET | `/api/places?region=&keyword=&limit=` | 공개 | `PlaceController` |
 | GET | `/api/places/quiet-week?limit=` | 공개 | `PlaceController` |
+| GET | `/api/places/quiet?region=&date=&limit=` | 공개 | `PlaceController` |
 | GET | `/api/places/{id}/alternatives?date=&limit=&exclude=` | 공개 | `PlaceController` |
 | GET | `/api/places/{id}/nearby?limit=` | 공개 | `PlaceController` |
 | GET | `/api/places/{id}/description` | 공개 | `PlaceController` |
