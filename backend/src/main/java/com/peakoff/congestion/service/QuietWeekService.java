@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +16,7 @@ import com.peakoff.congestion.domain.QuietCandidate;
 import com.peakoff.congestion.domain.QuietSpot;
 import com.peakoff.congestion.domain.QuietSpotProvider;
 import com.peakoff.congestion.dto.QuietSpotResponse;
+import com.peakoff.place.domain.PlaceCategories;
 import com.peakoff.place.domain.SupportedRegion;
 import com.peakoff.recommendation.domain.WeightedPicker;
 
@@ -164,6 +167,41 @@ public class QuietWeekService {
 	 * 섞일 수 있고, 그때 이 필터가 없으면 "이번 주 한적한 곳"이 거짓말이 된다.
 	 * 이름을 잇기 전에 거르므로 값도 들지 않는다.
 	 */
+	/**
+	 * 지역 하나 · 날짜 하루에 한적할 것으로 예측된 곳을 <b>고르게</b> 뽑는다.
+	 * 코스 편집 화면의 검색 전 추천 장소가 쓴다 (2026-09-14).
+	 *
+	 * <p>홈과 같은 절차다 — 그날 한적한 순 상위 {@value #TOP_SHARE} 비율을 후보로 두고,
+	 * {@code QUIET} 등급만 남긴 뒤 균등 무작위로 뽑는다. 대표 관광지(인기순)에서 고르지 않는다.
+	 *
+	 * <p>코스에 담을 수 없는 분류(축제·음식점·숙박 등)는 뺀다 — 설문 코스와 같은 기준이다.
+	 * 예측 창 밖 날짜면 빈 목록이다. 수를 채우려고 보통인 곳을 섞지 않는다.
+	 */
+	public List<QuietSpotResponse> inRegion(String regionSlug, LocalDate date, int limit) {
+		SupportedRegion region = SupportedRegion.fromSlug(regionSlug);
+		List<QuietCandidate> remaining = new ArrayList<>(quietSpotProvider
+				.quietCandidatesWithin(region.toRegion(), date, 1, TOP_SHARE, MIN_CANDIDATES)
+				.stream()
+				.filter(candidate -> candidate.level() == CongestionLevel.QUIET)
+				.toList());
+
+		List<QuietSpotResponse> picked = new ArrayList<>();
+		Set<String> seen = new HashSet<>();
+		int attempts = 0;
+		while (picked.size() < limit && !remaining.isEmpty() && attempts++ < limit + MAX_RESOLVE_ATTEMPTS) {
+			Optional<QuietCandidate> drawn = picker.pickEvenly(remaining);
+			if (drawn.isEmpty()) {
+				break;
+			}
+			remaining.remove(drawn.get());
+			quietSpotProvider.resolve(region.toRegion(), drawn.get())
+					.filter(spot -> PlaceCategories.isCourseCandidate(spot.place().category()))
+					.filter(spot -> seen.add(spot.place().id()))
+					.ifPresent(spot -> picked.add(QuietSpotResponse.of(spot, region)));
+		}
+		return picked;
+	}
+
 	private Optional<RegionalSpot> representativeOf(SupportedRegion region, LocalDate from) {
 		List<QuietCandidate> remaining = new ArrayList<>(quietSpotProvider
 				.quietCandidatesWithin(region.toRegion(), from, FORECAST_DAYS, TOP_SHARE, MIN_CANDIDATES)

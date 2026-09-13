@@ -190,8 +190,8 @@ function PageHeader() {
         값을 정한 근거
       </h1>
       <p className={LEAD}>
-        PEAKOFF는 한국관광공사 OpenAPI를 <strong className="text-fg font-semibold">실시간으로 호출해</strong>{' '}
-        혼잡을 예측하고, 그 위에서 한적한 대안을 고릅니다. 이 화면은 그 과정과, 화면에 쓰이는
+        PEAKOFF는 한국관광공사 OpenAPI로 <strong className="text-fg font-semibold">관광지 집중률 예측</strong>을{' '}
+        받아, 그 위에서 한적한 대안을 고릅니다. 이 화면은 그 과정과, 화면에 쓰이는
         경계값들이 <strong className="text-fg font-semibold">무엇을 재서 정해졌는지</strong>를 모아 둔
         자리입니다.
       </p>
