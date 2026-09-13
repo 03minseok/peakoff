@@ -9,19 +9,23 @@ import { LEVEL_SOLID } from './levelStyles'
 import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 
 /**
- * 원래 자리가 그날 어떤지 한 마디로. 배지의 등급 이름(한적·보통·붐빔)을 <b>문장에 넣을 수
- * 있는 꼴</b>로 바꾼 것이다.
+ * 장소가 그날 어떤지 한 마디로. 배지의 등급 이름(한적·보통·붐빔)을 <b>문장에 넣을 수
+ * 있는 꼴</b>로 바꾼 줄기다. 뒤에 "것 같아요"(머리글)나 "것으로"(카드)를 붙여 쓴다.
  *
  * <p>등급 자체를 새로 만들지 않는다 — 서버가 정한 세 단계를 그대로 쓰고 어미만 붙인다.
  * 여기서 "조금 붐벼요"와 "많이 붐벼요"를 임의로 가르면 화면이 서버가 재지 않은 것을
  * 말하게 된다.
+ *
+ * <p>⚠️ <b>"평소보다"가 붙는다</b> (2026-09-14). 집중률은 관광지마다 자기 최성수기를 100으로 둔
+ * 상대 수치라, 등급은 그 장소의 평소 대비일 뿐 다른 장소보다 한적하다는 뜻이 아니다.
  */
-const LEVEL_PHRASE: Record<CongestionLevel, string> = {
-  QUIET: '한적할 것 같아요',
-  MODERATE: '조금 붐빌 것 같아요',
-  CROWDED: '많이 붐빌 것 같아요',
+const LEVEL_STEM: Record<CongestionLevel, string> = {
+  QUIET: '평소보다 한적할',
+  MODERATE: '평소보다 조금 붐빌',
+  CROWDED: '평소보다 많이 붐빌',
 }
 
 /**
@@ -533,9 +537,13 @@ export function AlternativeSheet({
                 이 조사를 함께 봐야 한다.
               */}
               {formatMonthDay(visitDate)}은
-              <span className="text-fg font-semibold">{LEVEL_PHRASE[originLevel]}</span>
+              <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
               <span className="text-hint">· 한적 지수 {originQuietness}</span>
             </p>
+          )}
+          {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+          {originLevel !== null && !nearbyMode && (
+            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{RELATIVE_BASIS_NOTE}</p>
           )}
           {/*
             무엇을 기준으로 줄 세웠는지 첫 줄에서 밝힌다.
@@ -571,7 +579,7 @@ export function AlternativeSheet({
             <p className="m-0 text-[13px] leading-[1.6] text-pretty whitespace-pre-line">
               {nearbyMode
                 ? '예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'
-                : '지금도 크게 붐비지는 않는 곳이에요.\n그래도 더 여유로운 곳이 있는지 찾아봤어요.'}
+                : '그날 평소보다 크게 붐비지는 않을 곳이에요.\n그래도 근처에 평소보다 한적할 곳이 있는지 찾아봤어요.'}
             </p>
           )}
         </header>
@@ -683,21 +691,6 @@ export function AlternativeSheet({
           {load.phase === 'loaded' && load.alternatives.length > 0 && (
             <ul className="flex flex-col gap-2.5">
               {load.alternatives.map((alternative) => {
-                /*
-                  지금 자리보다 얼마나 한적해지는가.
-
-                  <b>서버에 요청을 더 하지 않는다</b> — 원래 자리의 한적도는 진단 화면이
-                  이미 넘겨준 값({@code originQuietness})이고, 후보의 한적도는 응답에 있다.
-                  뺄셈은 화면에서 한다. 점수 산출식과는 무관한 표시용 수치라
-                  서버가 내려보낼 것이 없다.
-
-                  <p>{@code originQuietness}가 null인 자리는 이 목록 자체가 뜨지 않는다
-                  (근처 모드로 갈린다). 그래도 null을 받아 두는 것은 타입이 그렇게 생겨서이고,
-                  값이 없으면 <b>아무 말도 하지 않는다.</b>
-                */
-                const quietnessGain =
-                  originQuietness === null ? null : alternative.quietness - originQuietness
-
                 /* 하위 구간이면 null이다 — 그 카드에는 문구 줄이 서지 않는다 */
                 const phrase = tierPhrase(alternative.recommendation)
 
@@ -791,38 +784,26 @@ export function AlternativeSheet({
                         quietness={alternative.quietness}
                         size="sm"
                       />
-                      {/*
-                        ■ 개선폭 — 배지 옆에 붙는 <b>다른 뜻의 수</b>
-
-                        배지의 한적도는 <b>어디로 가는가</b>이고(그 후보의 절대값),
-                        이 수는 <b>얼마나 나아지는가</b>다(지금 자리와의 차). 둘은 같은 말이
-                        아니라서 하나로 뭉갤 수 없다 — 한적도 50은 그 자체로는 어중간해
-                        보이지만 지금 자리가 23이면 <b>+27짜리 이동</b>이다. 추천도가 낮아
-                        보여도 사용자가 판단할 수 있는 것은 이 수 때문이다.
-
-                        <p>brand가 아니라 quiet 색을 쓴다. 나아졌다는 <b>등급 방향의 신호</b>라
-                        브랜드색을 쓰면 강조와 등급이 섞인다(CLAUDE.md).
-
-                        <p>⚠️ 0 이하면 아예 적지 않는다. 서버가 개선폭 하한(5점)을 통과한
-                        후보만 내려보내므로 정상 경로에서는 나올 수 없는 값인데, 그래도
-                        "한적 지수 +0"·"-3" 같은 말이 화면에 서는 일은 없어야 한다.
-                        <b>계산해서 나온 수만 적는다.</b>
-
-                        <p>⚠️ <b>이름은 "한적 지수"다</b> — 진단 화면의 날짜 대안이 쓰는 말과
-                        같다("한적 지수 +4"). PLACE OFF와 TIME OFF는 같은 화면에 나란히 선
-                        두 회피 경로라, 같은 뜻의 수를 다른 이름으로 적으면 <b>형제로 안 읽힌다.</b>
-                        "지금보다 +33"이었던 것을 맞춘 것이다 — 무엇이 33만큼 늘었는지를
-                        그 줄이 혼자 말하지 못했고, 기준("지금")은 바로 위 머리글이
-                        이미 적고 있다(원래 자리의 한적 지수).
-                      */}
-                      {quietnessGain !== null && quietnessGain > 0 && (
-                        <span className="text-quiet-deep text-[12.5px] font-semibold whitespace-nowrap">
-                          {/* 화면에 없는 <b>기준</b>만 남긴다. 지표 이름은 이제 눈에 보인다 */}
-                          <span className="sr-only">원래 장소보다 </span>
-                          한적 지수 +{quietnessGain}
-                        </span>
-                      )}
                     </div>
+
+                    {/*
+                      ■ 두 장소를 <b>빼지 않고 나란히</b> 말한다 (2026-09-14)
+
+                      여기 "한적 지수 +27"(후보 − 원래 자리)이 있었다. 집중률은 관광지마다 자기
+                      최성수기를 100으로 둔 상대 수치라, 두 장소의 값을 뺀 수는 <b>서로 다른 자로 잰
+                      값의 차</b>다 — "사람이 27만큼 적은 곳"으로 읽히지만 우리는 그것을 계산하지 않았다.
+
+                      <p>그래서 차이값 대신 <b>각자 자기 평소 대비</b>를 나란히 적는다. 정렬·점수·
+                      개선폭 하한은 서버에 그대로 있고, 화면이 차이를 근거로 내밀지만 않는다.
+                      원래 자리의 등급을 모르면(근처 모드) 이 목록 자체가 뜨지 않는다.
+                    */}
+                    {originLevel !== null && (
+                      <p className="text-muted m-0 text-[12.5px] leading-[1.55] text-pretty">
+                        {withJosa(originName, '은/는')} 그날 {LEVEL_STEM[originLevel]} 것으로,{' '}
+                        {withJosa(alternative.place.name, '은/는')} {LEVEL_STEM[alternative.level]} 것으로
+                        예측돼요.
+                      </p>
+                    )}
                   </div>
 
                                     {/*

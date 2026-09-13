@@ -8,6 +8,7 @@ import { PlaceDetailSheet } from '../components/PlaceDetailSheet'
 import { PlaceThumbnail } from '../components/PlaceThumbnail'
 import { LEVEL_COLOR_VAR, LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { fetchDateAlternatives } from '../services/api'
@@ -491,6 +492,10 @@ export function DiagnosisPage() {
                   {formatKoreanDate(plan.startDate)} 기준 예측 · 출처: ⓒ한국관광공사
                 </span>
               </div>
+              {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] text-pretty sm:text-left">
+                {RELATIVE_BASIS_NOTE}
+              </p>
 
               {/*
                 총점이 없을 때 "전체적으로 여유로운 코스예요"라고 말하면 <b>거짓말이 된다.</b>
@@ -969,7 +974,7 @@ export function DiagnosisPage() {
                 PLACE OFF
               </span>
               <p className="text-muted m-0 text-[12.5px] leading-[1.6] text-pretty">
-                계획은 그대로, 더 여유로운 여행지를 찾아드려요.
+                계획은 그대로, 그날 평소보다 한적할 여행지를 찾아드려요.
               </p>
             </div>
             <ListEdgeJump targetId="course-bottom" direction="down" label="코스" />

@@ -20,6 +20,7 @@ import { useTrip } from '../state/tripContext'
 import type { CongestionLevel, CourseDiagnosis, DiagnosedSlot, Place } from '../types/api'
 import { formatCompactDate, formatKoreanDate } from '../utils/date'
 import { withJosa } from '../utils/josa'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 한적도가 실제로 매겨진 슬롯.
@@ -994,6 +995,10 @@ export function ResultPage() {
                   ? `원안 ${formatKoreanDate(movedDate.from)} · 개선안 ${formatKoreanDate(movedDate.to)} 기준`
                   : `${formatKoreanDate(plan.startDate)} 기준`}
                 {' 예측 · 출처: ⓒ한국관광공사'}
+              </p>
+              {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              <p className="m-0 text-[11.5px] leading-[1.5] text-pretty text-white/70">
+                {RELATIVE_BASIS_NOTE}
               </p>
             </div>
           </section>
