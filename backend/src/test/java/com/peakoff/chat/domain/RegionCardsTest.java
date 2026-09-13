@@ -71,7 +71,7 @@ class RegionCardsTest {
 		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), Map.of());
 
 		assertThat(cards).extracting(RegionCard::line)
-				.containsOnly("음식점이 많고, 한적한 곳이 많은 편이에요");
+				.containsOnly("음식점이 많고, 평소보다 한적한 곳이 많은 편이에요");
 	}
 
 	@Test
@@ -84,21 +84,22 @@ class RegionCardsTest {
 		List<RegionCard> cards = RegionCards.of(Interest.FOOD, mixed, Map.of());
 
 		assertThat(lineOf(cards, SupportedRegion.TONGYEONG))
-				.isEqualTo("음식점이 많고, 한적한 곳이 많은 편이에요");
+				.isEqualTo("음식점이 많고, 평소보다 한적한 곳이 많은 편이에요");
 		assertThat(lineOf(cards, SupportedRegion.JEJU))
-				.isEqualTo("음식점이 많고, 덜 붐비는 편이에요");
+				.isEqualTo("음식점이 많고, 평소보다 한적한 곳이 많지는 않은 편이에요");
 	}
 
 	/**
 	 * 붐비는 기간에는 <b>말을 사실에 맞춘다</b>(2026-09-08). 18%인데 "한적한 곳이 많은 편"이라고
 	 * 하면 숫자는 적다고 하고 문장은 많다고 해 화면이 스스로 모순된다.
 	 *
-	 * <p>추천을 접을 일은 아니다 — 그 지역이 위쪽 절반이라는 사실은 그대로이므로,
-	 * 양 대신 <b>견주는 말</b>로 옮긴다.
+	 * <p>⚠️ 예전에는 양 대신 "덜 붐비는 편"이라는 <b>견주는 말</b>로 옮겼다. 집중률이 관광지마다
+	 * 자기 최성수기를 100으로 둔 상대 수치라 그 비교는 계산하지 않은 것이어서 걷었다(2026-09-14).
+	 * 적으면 적다고 말한다.
 	 */
 	@Test
 	@DisplayName("한적한 곳이 적으면 \"많다\"고 하지 않는다 — 숫자와 문장이 부딪히면 안 된다")
-	void saysLessCrowdedWhenQuietSpotsAreFew() {
+	void saysNotManyWhenQuietSpotsAreFew() {
 		List<RegionProfile> weekend = List.of(
 				profile(SupportedRegion.SEOGWIPO, 18, 0.30),
 				profile(SupportedRegion.JEJU, 10, 0.30));
@@ -106,7 +107,22 @@ class RegionCardsTest {
 		List<RegionCard> cards = RegionCards.of(Interest.FOOD, weekend, Map.of());
 
 		assertThat(cards).extracting(RegionCard::line)
-				.containsOnly("음식점이 많고, 덜 붐비는 편이에요");
+				.containsOnly("음식점이 많고, 평소보다 한적한 곳이 많지는 않은 편이에요");
+	}
+
+	/**
+	 * 한적도는 <b>그 장소의 평소 대비</b>다(2026-09-14). "덜 붐빈다"·"사람이 적다"는 장소·지역끼리
+	 * 붐빔을 견주는 말이라 우리가 계산하지 않은 것이다. 템플릿이 쓰는 "평소보다"는 걸리면 안 된다.
+	 */
+	@Test
+	@DisplayName("붐빔을 견주는 문장은 버린다 — 한적도는 장소마다 자기 평소 대비다")
+	void rejectsLinesComparingCrowds() {
+		assertThat(RegionCards.isUsable("덜 붐비는 편이에요", SupportedRegion.TONGYEONG)).isFalse();
+		assertThat(RegionCards.isUsable("사람이 적은 바닷가예요", SupportedRegion.TONGYEONG)).isFalse();
+		assertThat(RegionCards.isUsable("다른 지역보다 여유로워요", SupportedRegion.TONGYEONG)).isFalse();
+		assertThat(RegionCards.isUsable("더 한적한 곳이 많아요", SupportedRegion.TONGYEONG)).isFalse();
+
+		assertThat(RegionCards.isUsable("평소보다 한적한 곳이 많은 편이에요", SupportedRegion.TONGYEONG)).isTrue();
 	}
 
 	/**
@@ -120,7 +136,7 @@ class RegionCardsTest {
 		List<RegionCard> cards = RegionCards.of(Interest.NONE, pickedTwo(), Map.of());
 
 		assertThat(cards).extracting(RegionCard::line)
-				.containsOnly("다른 지역보다 한적한 곳이 많은 편이에요");
+				.containsOnly("평소보다 한적한 곳이 많은 편이에요");
 		assertThat(cards).noneSatisfy(card -> assertThat(card.line()).isEqualTo("한적해요"));
 	}
 

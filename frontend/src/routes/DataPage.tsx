@@ -1084,17 +1084,17 @@ function PlaceOffSection() {
             {
               tone: 'quiet' as const,
               label: '이미 한적함',
-              text: '여기는 이미 한적한 편이에요. 굳이 바꾸지 않아도 좋아요.',
+              text: '여기는 그날 이미 평소보다 한적할 것 같아요. 굳이 바꾸지 않아도 좋아요.',
             },
             {
               tone: 'plain' as const,
               label: '코스에 있음',
-              text: '더 한적한 곳들이 이미 이 날 코스에 담겨 있어요.',
+              text: '권할 만한 곳들이 이미 이 날 코스에 담겨 있어요.',
             },
             {
               tone: 'plain' as const,
               label: '개선폭 미달',
-              text: '지금보다 눈에 띄게 한적한 곳을 찾지 못했어요.',
+              text: '비슷한 곳은 있지만, 그날 바꿔 권할 만한 곳은 찾지 못했어요.',
             },
             {
               tone: 'plain' as const,
@@ -1368,7 +1368,8 @@ function RegionOffSection() {
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           ⚠️ 이 값에는 <strong className="text-fg font-semibold">3단계 배지를 붙이지 않습니다.</strong>{' '}
           <Num>65</Num>/<Num>35</Num>는 한적도의 경계라 이 값에는 뜻이 없습니다. 문구를 가르는 기준도
-          따로입니다 — <Num>40%</Num> 이상이면 "한적한 곳이 많은 편이에요", 아래면 "덜 붐비는 편이에요".{' '}
+          따로입니다 — <Num>40%</Num> 이상이면 "평소보다 한적한 곳이 많은 편이에요", 아래면 "평소보다
+          한적한 곳이 많지는 않은 편이에요".{' '}
           <Num>18%</Num>인데 "한적한 곳이 많다"고 하면 <strong className="text-fg font-semibold">화면이
           스스로 모순됩니다.</strong>
         </p>

@@ -15,7 +15,7 @@ import jakarta.validation.constraints.Size;
  *
  * <p>⚠️ 여기 담긴 값으로 <b>카드의 숫자를 다시 그리지 않는다.</b> 화면이 보낸 것이라 믿을 수
  * 없고, 믿을 필요도 없다 — 돌아가는 것은 문장뿐이다. {@code quietShare}는 문장의 말투를
- * 고르는 데만 쓰인다("한적한 곳이 많은 편" / "덜 붐비는 편").
+ * 고르는 데만 쓰인다("평소보다 한적한 곳이 많은 편" / "…많지는 않은 편").
  */
 public record ChatLinesRequest(
 
