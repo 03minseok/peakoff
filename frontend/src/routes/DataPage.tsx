@@ -373,7 +373,7 @@ function FlowSection() {
   return (
     <Section
       id="flow"
-      lead="파일을 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다."
+      lead="공사 데이터는 파일로 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다. 예외는 장소 규모 등급표 하나뿐이고, 그것은 공사 데이터가 아닙니다."
     >
       <div className={`${CARD} p-4.5`}>
         <ol className="m-0 flex list-none flex-col p-0">
@@ -384,7 +384,11 @@ function FlowSection() {
               <>
                 국문 관광정보(장소·분류·좌표·사진) · 집중률 예측(한적도의 원천) · 중심 관광지 ·
                 연관 관광지. 지역과 분류는 <strong className="text-fg font-semibold">법정동 코드와 신분류 코드</strong>로
-                지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다.
+                지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다. 공사 OpenAPI가 아닌 자료는
+                하나입니다 — 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든{' '}
+                <strong className="text-fg font-semibold">장소 규모 등급표</strong>(장소 ID → 소·중·대). 파일로
+                받아 서버에 실어 두며, 아래 PLACE OFF의 여덟째 문에만 씁니다. 표가 없어도 서비스는 그대로
+                돕니다.
               </>
             }
           />
@@ -701,6 +705,46 @@ function ThresholdSection() {
           </p>
         </Evidence>
 
+        {/*
+          ■ 규모 역전 방지 관문의 실측 (2026-09-14)
+
+          "집중률이 상대값이면 작은 곳에서 큰 곳으로 보내는 것 아닌가"에 답하는 자리다.
+          숫자는 analysis/place-scale/b2-runs/20260914_225219 보고서의 사본이다.
+          ⚠️ 이 자료만 공사 OpenAPI가 아니다 — 그 사실을 여기서 숨기지 않는다.
+        */}
+        <Evidence
+          title="작은 곳 자리에 대표 관광지를 권하지 않도록 막은 결과"
+          value={
+            <>
+              소형→대형 노출 <Num>32,569</Num> → <Num>0</Num>
+            </>
+          }
+          measured="2026-09-14 실측"
+        >
+          <p className="m-0">
+            서비스 지역 10곳(여수는 예측 자료가 비어 제외)의 붐빔 자리{' '}
+            <strong className="text-fg font-semibold">9,349개</strong>에서 대안을 40번씩 뽑아 봤습니다. 관문
+            전에는 소형 자리에 대형 후보가 노출의 <Num>2.7%</Num>(서귀포 <Num>5.8%</Num> · 태안{' '}
+            <Num>4.4%</Num>)를 차지했고, 관문 뒤에는 <Num>0</Num>입니다. 경주 계림·월성·향교 자리에 불국사가
+            올라오던 것이 이 경우입니다.
+          </p>
+          <p className="m-0 mt-2">
+            대가는 작습니다 — 후보 3곳을 채우는 자리가 <Num>87.8%</Num>에서 <Num>87.5%</Num>로{' '}
+            <strong className="text-fg font-semibold">27건</strong> 줄었고, 추천에 서는 서로 다른 장소는{' '}
+            <Num>824</Num>곳에서 <Num>827</Num>곳으로 오히려 늘었으며, 1등 고정률은 어느 지역도{' '}
+            <Num>+0.6%p</Num>를 넘지 않았습니다. 후보 등급이 한 칸이라도 높으면 전부 막는 안도 쟀지만 후보의{' '}
+            <Num>14%</Num>가 빠져, 명백한 역전 한 칸만 막기로 했습니다.
+          </p>
+          <p className="m-0 mt-2">
+            규모의 원천은 한국관광 데이터랩 "지역별 관광지 검색순위"(과거 12개월 검색건수)입니다.{' '}
+            <strong className="text-fg font-semibold">검색건수는 방문자 수가 아니라</strong> 제공처 안내대로
+            같은 시군구 안의 상대 서열로만 쓰고, 서버에는 검색건수 없이{' '}
+            <strong className="text-fg font-semibold">장소 ID와 등급(소·중·대)만</strong> 실어 둡니다. 규모를
+            모르는 장소가 지역마다 <Num>13~38%</Num>라 그만큼은 관문이 보지 못합니다 — 이것이 이 장치의 가장 큰
+            한계입니다.
+          </p>
+        </Evidence>
+
         <Evidence
           title="총점을 숫자로 내걸 조건"
           value={
@@ -872,7 +916,7 @@ function PlaceOffSection() {
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
         <CardHead title="① 문을 모두 통과해야 후보가 됩니다" measured="점수 매기기 이전" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-          일곱 개가 <strong className="text-fg font-semibold">순서가 아니라 조건</strong>입니다. 하나라도
+          여덟 개가 <strong className="text-fg font-semibold">순서가 아니라 조건</strong>입니다. 하나라도
           걸리면 그 자리에서 탈락하고, 점수는 통과한 것에만 매깁니다.
         </p>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -926,6 +970,21 @@ function PlaceOffSection() {
           />
           <Gate
             no={6}
+            title="작은 곳 자리에 그 지역의 대표 관광지가 아니다"
+            body={
+              <>
+                집중률은 관광지마다 <strong className="text-fg font-semibold">자기 최성수기를 100으로 둔
+                상대값</strong>이라, 한적도만 보면 작은 유적 자리에 대표 관광지를 권하는 역전이 생깁니다
+                (서귀포 실측에서 노출의 <Num>5.8%</Num>). 데이터랩 검색순위로 지역 안 규모를{' '}
+                <strong className="text-fg font-semibold">상위 20% 대형 · 중간 40% 중형 · 하위 40% 소형</strong>
+                으로 나누고, <strong className="text-fg font-semibold">소형 → 대형 한 칸만</strong> 막습니다.
+                규모를 모르는 장소는 소형으로 두지 않고 판단을 보류합니다 — 자료가 없다는 이유로 막으면
+                산방산 같은 큰 곳이 미상이라 새어 나갑니다. 규모는 점수에 넣지 않습니다.
+              </>
+            }
+          />
+          <Gate
+            no={7}
             title="원래 자리보다 한적도 +5점 이상이다"
             body={
               <>
@@ -938,7 +997,7 @@ function PlaceOffSection() {
             }
           />
           <Gate
-            no={7}
+            no={8}
             title="이미 그 날 코스에 담겨 있지 않다"
             body={
               <>
@@ -1783,6 +1842,10 @@ function RulesSection() {
     {
       title: '계산하지 않은 것을 근거로 말하지 않습니다',
       body: '추천 문구는 실제로 계산한 항목만 반영합니다. 지역 카탈로그에서 고른 후보에게 "함께 많이 찾는 곳"이라 하지 않고, "근처의 비슷한 곳 중에서 골랐어요"라고 말합니다.',
+    },
+    {
+      title: '검색량을 점수에 넣지 않습니다',
+      body: '데이터랩 검색순위는 "얼마나 알려졌나"이지 "얼마나 붐비나"가 아닙니다. 그래서 추천도에 더하거나 가중치로 쓰지 않고, 작은 곳 자리에 대표 관광지를 권하는 것을 막는 문으로만 씁니다. 서버는 검색건수 자체를 들고 있지 않고 등급(소·중·대)만 압니다.',
     },
     {
       title: '좌표를 지어내지 않습니다',
