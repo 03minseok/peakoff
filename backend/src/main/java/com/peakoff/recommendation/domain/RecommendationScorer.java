@@ -111,7 +111,11 @@ public class RecommendationScorer {
 	}
 
 	/** 동선 근접도. 가까울수록 높다. */
-	private static int proximityScore(double km) {
+	/**
+	 * 거리 → 근접도. 발견 슬롯(2+1)이 후보를 뽑을 때도 이 식을 그대로 쓴다 —
+	 * 같은 "가깝다"를 두 식으로 재면 카드마다 다른 거리를 말하게 된다.
+	 */
+	public static int proximityScore(double km) {
 		double score = Scores.MAX - km * PENALTY_PER_KM;
 		return (int) Math.round(Math.clamp(score, Scores.MIN, Scores.MAX));
 	}

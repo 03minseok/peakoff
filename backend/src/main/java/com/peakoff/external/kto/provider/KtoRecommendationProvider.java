@@ -32,6 +32,8 @@ import com.peakoff.recommendation.domain.Alternative;
 import com.peakoff.recommendation.domain.AlternativeStandard;
 import com.peakoff.recommendation.domain.Alternatives;
 import com.peakoff.recommendation.domain.CandidateSource;
+import com.peakoff.recommendation.domain.Discovery;
+import com.peakoff.recommendation.domain.DiscoveryPool;
 import com.peakoff.recommendation.domain.RecommendationProvider;
 import com.peakoff.recommendation.domain.RecommendationScorer;
 import com.peakoff.recommendation.domain.ScaleGate;
@@ -123,6 +125,11 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 	 * 어디서 오는지는 공급자가 정한다 — 지금은 데이터랩 검색순위로 만든 리소스 표다.
 	 */
 	private final ScaleGradeProvider scaleGrades;
+	/**
+	 * 발견 슬롯(2+1)의 후보. 집중률 예측이 없는 작은 곳 — 이 표에 있는 장소만 발견 카드에 오른다.
+	 * 등급표와 같은 파일에서 오지만 스위치가 따로다({@code peakoff.discovery.enabled}).
+	 */
+	private final DiscoveryPool discoveryPool;
 
 	/**
 	 * 연관 관광지 이름을 <b>우리 장소로 이어 놓은 대응표</b>. 지역별로 한 벌 들고 있는다.
@@ -146,7 +153,7 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 	public KtoRecommendationProvider(KtoRelatedClient relatedClient, KtoPlaceClient placeClient,
 			PlaceNameMatcher nameMatcher, CongestionProvider congestionProvider,
 			RecommendationScorer scorer, WeightedPicker picker, ScaleGradeProvider scaleGrades,
-			Clock clock) {
+			DiscoveryPool discoveryPool, Clock clock) {
 		this.relatedClient = relatedClient;
 		this.placeClient = placeClient;
 		this.nameMatcher = nameMatcher;
@@ -154,6 +161,7 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 		this.scorer = scorer;
 		this.picker = picker;
 		this.scaleGrades = scaleGrades;
+		this.discoveryPool = discoveryPool;
 		this.relatedIndex = new RegionCache<>(clock);
 	}
 
@@ -274,6 +282,27 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 		 * <p>⚠️ 화면 문구와 <b>한 몸이다.</b> "추천도가 높은 순"이라고 적어 두면
 		 * 82점 아래 79점이 선 목록이 거짓말이 된다.
 		 */
+		/*
+		 * <b>2+1 발견 슬롯</b>(2026-09-15). 마지막 한 자리를 <b>예측이 없는 작은 곳</b>으로 바꾼다.
+		 *
+		 * <p>예측이 없는 장소는 한적도를 매길 수 없어 위의 문 5(그날 자료)에서 늘 떨어진다 —
+		 * 사용자가 직접 검색하지 않는 한 어떤 추천에도 오르지 못하는 곳들이다. 점수를 아무리
+		 * 바꿔도 구제되지 않아(RESULTS.md 7절), 점수 밖에 자리를 하나 따로 낸다.
+		 *
+		 * <p>순서가 중요하다. <b>기존 뽑기가 끝난 뒤</b>에 한다. 앞의 두 카드는 이 코드가 있기
+		 * 전과 한 글자도 다르지 않아야 한다(실측: 10개 지역 모두 동일). 3장을 다 뽑았으면
+		 * 마지막을 발견으로 갈고, 2장 이하면 빈자리를 발견이 채운다. 발견 후보가 없으면
+		 * 아무 일도 없다 — 3번 카드가 그대로 남는다(fallback).
+		 *
+		 * <p>⚠️ 대안이 하나도 없는 자리에는 발견만 세우지 않는다(ZERO_B, 미정).
+		 * 후보 자격에 쓴 검색량은 방문 수가 아니고, 뽑는 점수는 <b>근접도뿐</b>이다.
+		 */
+		Optional<Discovery> found = limit >= 2
+				? findDiscovery(origin, date, region, skip, drawn)
+				: Optional.empty();
+		if (found.isPresent() && drawn.size() >= limit) {
+			drawn.remove(drawn.size() - 1);
+		}
 		List<Alternative> picked = drawn.stream()
 				.map(candidate -> candidate.withReason(reasonFor(origin,
 						relatedIds.contains(candidate.place().id())
@@ -281,7 +310,56 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 								: CandidateSource.REGIONAL_FALLBACK)))
 				.toList();
 
-		return Alternatives.of(originQuietness, consideredCount, inCourseCount, picked);
+		Alternatives result = Alternatives.of(originQuietness, consideredCount, inCourseCount, picked);
+		return found.map(result::withDiscovery).orElse(result);
+	}
+
+	/**
+	 * 발견 후보를 모아 근접도 가중 무작위로 하나 뽑는다.
+	 *
+	 * <p>거르는 문은 대안과 같되 <b>그날 자료·개선폭·규모 관문이 없다.</b> 자료가 없는 곳이 후보이니
+	 * 자료 문을 둘 수 없고, 개선폭은 잴 값이 없으며, 관문은 대형을 막는 장치인데 후보가 전부 소형이다.
+	 * 대신 <b>표에 있는가</b>가 문 하나를 대신한다 — 표 밖의 예측 없는 장소는 후보가 아니다.
+	 *
+	 * <p>표에 든 뒤 예측이 생긴 장소는 여기서 빠진다({@code hasData}). 그런 곳은 이제 대안 쪽 문을
+	 * 지나야 한다 — 발견 슬롯이 대안의 문을 우회하는 길이 되면 안 된다.
+	 *
+	 * <p>뽑기는 {@link WeightedPicker} 그대로에 점수만 근접도다(Pool 3 · 1.2). 1위 고정은 쓰지 않는다 —
+	 * 같은 자리에서 늘 같은 곳이 나온다(실측 고정률 100%). 검색건수는 뽑기에 쓰지 않는다.
+	 */
+	private Optional<Discovery> findDiscovery(Place origin, LocalDate date, Region region,
+			Set<String> skip, List<ScoredPlace> drawn) {
+		RegionCatalog catalog = placeClient.catalogOf(region);
+		if (catalog.isEmpty()) {
+			return Optional.empty();
+		}
+		Set<String> taken = new HashSet<>(skip);
+		drawn.forEach(scored -> taken.add(scored.place().id()));
+		List<DiscoveryCandidate> pool = new ArrayList<>();
+		for (Place candidate : catalog.all()) {
+			if (!discoveryPool.contains(candidate.id()) || candidate.id().equals(origin.id()) || taken.contains(candidate.id())) {
+				continue;
+			}
+			if (!PlaceCategories.isCourseCandidate(candidate.category())
+					|| !PlaceCategories.compatible(origin.category(), candidate.category())) {
+				continue;
+			}
+			double km = Distances.betweenKm(origin, candidate);
+			if (!AlternativeStandard.isWithinReach(km)) {
+				continue;
+			}
+			if (congestionProvider.hasData(candidate.id(), date)) {
+				continue;
+			}
+			pool.add(new DiscoveryCandidate(candidate, km, RecommendationScorer.proximityScore(km)));
+		}
+		return picker.pick(pool, DiscoveryCandidate::proximity, PICK_BIAS, POOL_SIZE)
+				.map(chosen -> new Discovery(chosen.place(), chosen.km(),
+						"%s 근처에서 아직 잘 알려지지 않은 곳이에요.".formatted(origin.name())));
+	}
+
+	/** 발견 후보 하나. 점수는 근접도뿐이라 {@link ScoredPlace}를 쓰지 않는다 — 그 타입은 한적도를 요구한다. */
+	private record DiscoveryCandidate(Place place, double km, int proximity) {
 	}
 
 	/**

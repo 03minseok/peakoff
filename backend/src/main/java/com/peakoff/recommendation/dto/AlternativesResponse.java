@@ -2,8 +2,10 @@ package com.peakoff.recommendation.dto;
 
 import java.util.List;
 
+import com.peakoff.place.dto.PlaceResponse;
 import com.peakoff.recommendation.domain.AlternativeStandard;
 import com.peakoff.recommendation.domain.Alternatives;
+import com.peakoff.recommendation.domain.Discovery;
 import com.peakoff.recommendation.domain.PlaceOffStatus;
 
 /**
@@ -28,13 +30,17 @@ import com.peakoff.recommendation.domain.PlaceOffStatus;
  *                          상위 후보군에서 가중 무작위로 뽑고 다시 정렬하지 않는다.
  *                          같은 대안이 모두에게 반복 추천되면 그곳이 새로운 혼잡지가 되기 때문이다.
  *                          줄을 세워야 하면 화면이 <b>구간 단위까지만</b> 세운다
+ * @param discovery         발견 슬롯(2+1). 없으면 {@code null}. <b>{@code alternatives}에 섞지 않는다</b> —
+ *                          점수 자리가 빈 카드가 목록에 들어가면 "아직 점수가 안 온 추천"으로 읽힌다.
+ *                          발견이 붙은 응답의 {@code alternatives}는 최대 2곳이다
  */
 public record AlternativesResponse(
 		PlaceOffStatus status,
 		String statusMessage,
 		Integer originQuietness,
 		int minQuietnessGain,
-		List<AlternativeResponse> alternatives) {
+		List<AlternativeResponse> alternatives,
+		DiscoveryResponse discovery) {
 
 	public static AlternativesResponse from(Alternatives alternatives) {
 		return new AlternativesResponse(
@@ -42,6 +48,26 @@ public record AlternativesResponse(
 				alternatives.status().message(),
 				alternatives.originQuietness(),
 				AlternativeStandard.MIN_QUIETNESS_GAIN,
-				alternatives.picked().stream().map(AlternativeResponse::from).toList());
+				alternatives.picked().stream().map(AlternativeResponse::from).toList(),
+				alternatives.discovery() == null ? null : DiscoveryResponse.from(alternatives.discovery()));
+	}
+
+	/**
+	 * 발견 카드. 한적도·추천도·등급이 <b>없다</b> — 예측이 없는 장소라 매길 값이 없다.
+	 * {@link AlternativeResponse}와 일부러 다르게 생겼다. 같은 모양이면 화면이 빈 점수를 그리게 된다.
+	 *
+	 * @param place      장소
+	 * @param distanceKm 원래 장소에서의 직선거리. 이 값 하나로 뽑았다
+	 * @param reason     근거 문구(서버 생성)
+	 * @param note       왜 점수가 없는지. 화면이 그대로 띄운다 — 점수 없는 카드를 설명 없이 내보내지 않는다
+	 */
+	public record DiscoveryResponse(PlaceResponse place, double distanceKm, String reason, String note) {
+
+		static final String NOTE = "예상 혼잡 자료가 없는 곳이라 한적도는 매기지 못했어요.";
+
+		static DiscoveryResponse from(Discovery discovery) {
+			return new DiscoveryResponse(
+					PlaceResponse.from(discovery.place()), discovery.distanceKm(), discovery.reason(), NOTE);
+		}
 	}
 }

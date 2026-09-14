@@ -78,10 +78,42 @@ class ResourceScaleGradeProviderTest {
 	@Test
 	@DisplayName("번들된 등급표를 읽는다 — 10개 지역, 성산일출봉은 대형")
 	void loadsBundledTable() {
-		ResourceScaleGradeProvider provider = new ResourceScaleGradeProvider(true);
+		ResourceScaleGradeProvider provider = new ResourceScaleGradeProvider(true, true);
 
 		assertThat(provider.size()).isGreaterThan(500);
 		assertThat(provider.gradeOf("126435")).isEqualTo(ScaleGrade.LARGE);
+	}
+
+	@Test
+	@DisplayName("발견 후보 목록은 등급과 따로 읽고, 스위치가 꺼지면 후보가 없다")
+	void parsesDiscovery() throws Exception {
+		String table = """
+				{"regions": {"gapyeong": {"period": "202507-202606", "grades": {"126668": 3}, "discovery": ["2027365", "3401111"]}}}
+				""";
+		ResourceScaleGradeProvider.Table parsed = ResourceScaleGradeProvider.parseTable(
+				new ByteArrayInputStream(table.getBytes(StandardCharsets.UTF_8)));
+
+		assertThat(parsed.grades()).containsOnlyKeys("126668");
+		assertThat(parsed.discovery()).containsExactlyInAnyOrder("2027365", "3401111");
+
+		ResourceScaleGradeProvider on = new ResourceScaleGradeProvider(parsed, true, true);
+		assertThat(on.contains("2027365")).isTrue();
+		assertThat(on.contains("126668")).isFalse();
+		assertThat(on.contains(null)).isFalse();
+
+		ResourceScaleGradeProvider off = new ResourceScaleGradeProvider(parsed, true, false);
+		assertThat(off.contains("2027365")).isFalse();
+		assertThat(off.gradeOf("126668")).isEqualTo(ScaleGrade.LARGE);
+	}
+
+	/** 번들 표의 발견 후보. 340곳은 analysis/place-scale/RESULTS.md 10~11절의 실측값이다. */
+	@Test
+	@DisplayName("번들된 표에 발견 후보가 있고, 등급표와 겹치지 않는다")
+	void bundledDiscovery() {
+		ResourceScaleGradeProvider provider = new ResourceScaleGradeProvider(true, true);
+
+		assertThat(provider.discoverySize()).isEqualTo(340);
+		assertThat(provider.contains("126435")).isFalse();
 	}
 
 	@Test
