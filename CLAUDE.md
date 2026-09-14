@@ -26,7 +26,12 @@
    - ⚠️ **빈 응답(200 + 0건)이 멀쩡한 옛 값을 밀어내지 못하게 한다.**
      `RegionCache`의 `usable` 술어가 이 역할을 한다 — 예외로 던지지 않고 옛 값을 지킨다.
      옛 값이 없으면 그 지역만 조용히 빠진다.
-2. **파일 데이터(Excel, CSV) 다운로드 활용 금지.** OpenAPI 호출 형태만 인정된다.
+2. **공사 데이터를 파일(Excel, CSV)로 받아 쓰지 않는다.** 공사 데이터는 OpenAPI 호출 형태만 인정된다.
+   - 예외 하나(사용자 결정 2026-09-14): 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든
+     **장소 규모 등급표** `backend/src/main/resources/scale-grades.json`(장소 ID → 소·중·대만, 검색건수 없음).
+     PLACE OFF의 규모 역전 방지 관문에만 쓰고 **점수에 넣지 않는다.** 공사 OpenAPI를 대체하지 않으며
+     없어도 서비스는 돈다(`PEAKOFF_SCALE_GATE_ENABLED=false`로 끈다). 기능설명서 슬라이드 8에 출처·기준기간을 적는다.
+     갱신은 `analysis/place-scale/search_rank_b2.py` → `build_scale_grades.py --only <통과 지역>`.
 3. **폐기 예정 코드 사용 금지.** 지역/분류 지정은 **법정동 코드 / 신분류 코드**를 쓴다.
    - 사용 금지: 구 `지역코드 조회`, 구 `서비스 분류코드 조회`
    - 코드상 근거: `SupportedRegion`(법정동 10자리), `PlaceCategories`(`lclsSystm1`/`lclsSystm2`)
@@ -289,7 +294,7 @@ peakoff/
 **`[기획]` 두 출처를 함께 보되 자리를 나눈다** — 지역 후보가 연관 후보보다 5~6배 많아
 그냥 섞으면 상위권을 쓸어간다. 품질이 아니라 표본 크기 문제라 가중치가 아니라 자리 보장으로 푼다.
 
-#### 5개의 문 (점수 매기기 **전**)
+#### 6개의 문 (점수 매기기 **전**)
 
 `[코드]` `KtoRecommendationProvider.scoreCandidates` / `.scoreRegional` — 두 출처가 같은 순서
 
@@ -300,8 +305,9 @@ peakoff/
 | 3 | 카테고리 호환 | `PlaceCategories.compatible(origin, candidate)` — **중분류까지 본다** |
 | 4 | 거리 상한 | `AlternativeStandard.isWithinReach` — **15km 직선거리** |
 | 5 | 그 날짜 예측 자료 존재 | `congestionProvider.hasData(id, date)` |
-| 6 | (점수 후) 최소 개선폭 | `AlternativeStandard.isWorthSuggesting` — **+5점 이상** |
-| 7 | (뽑기 전) 코스 중복 | `exclude` 파라미터로 넘어온 id 제외 |
+| 6 | 규모 역전 아님 (2026-09-14) | `ScaleGate.blocks(원래, 후보)` — **원래 장소 소형(1) AND 후보 대형(3)일 때만** 제외. 미상(0)은 통과. 등급은 `ScaleGradeProvider`(지금은 `ResourceScaleGradeProvider` = 데이터랩 검색순위 등급표). 막힌 후보는 `considered`에 세지 않는다 |
+| 7 | (점수 후) 최소 개선폭 | `AlternativeStandard.isWorthSuggesting` — **+5점 이상** |
+| 8 | (뽑기 전) 코스 중복 | `exclude` 파라미터로 넘어온 id 제외 |
 
 | 감사 항목 | 실제 구현 |
 |---|---|
@@ -688,6 +694,8 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 난수원 | `ThreadLocalRandom` 래퍼 — **시드 고정 없음** | `global/config/RandomConfig` |
 | 세션 고정 | 메모리 Map, `planKey` 변경 시 전체 비움 | `services/alternativeCache.ts` |
 | 교체 근거 보존 | `sessionStorage`, 최대 60건 | `services/swapEvidence.ts` |
+| 규모 등급 경계 | 지역 안 상위 **20%** 대형 · 중간 **40%** 중형 · 하위 **40%** 소형 · 표에 없음 = 미상(통과). 동률은 같은 등급 | `analysis/place-scale/build_scale_grades.py` → `resources/scale-grades.json` (10개 지역 667곳, 여수 없음) |
+| 규모 관문 스위치 | `peakoff.scale-gate.enabled` 기본 `true` (`PEAKOFF_SCALE_GATE_ENABLED`) | `ResourceScaleGradeProvider` — `false`면 전부 미상 = 관문 열림 |
 
 ⚠️ **화면이 Pool 크기(3)만큼만 요청한다.** 8개를 요청하면 "다 가져가라"와 같아 Pool이 무의미해진다.
 ⚠️ **뽑은 뒤 점수순으로 다시 정렬하지 않는다.** 정렬은 화면의 **구간 단위**까지만.
@@ -824,6 +832,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | **Kakao 길찾기 API** | — | **사용하지 않는다** | — |
 | **Kakao / Naver OAuth** | 소셜 로그인 | `auth/oauth/` | ❌ |
 | **Google Gemini** | 챗봇 질문 읽기·문장 쓰기만. 지역은 안 고른다 | `external/llm/` | ❌ (꺼져도 서비스는 돈다) |
+| **한국관광 데이터랩 검색순위** (파일 → 등급표) | PLACE OFF 규모 관문의 소·중·대 등급만. 검색건수는 서버에 없다 | `resources/scale-grades.json` · `recommendation/scale/` | ❌ (규모만. 점수·한적도에 안 섞인다. 없어도 돈다) |
 
 **Kakao Local을 혼잡도로 쓰지 않는다는 방향은 코드와 일치한다.** 좌표·주소는 전부 공사 값이다.
 
@@ -1072,6 +1081,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | 소셜 로그인 카카오·네이버 (3층) | 구현 완료 | `auth/oauth/` |
 | 데이터 활용 설명 화면 | 구현 완료 | `/data` (`DataPage.tsx`) |
 | 공사 호출 수 확인 | 구현 완료 | `/api/quotas` · `KtoCallLog` |
+| **규모 역전 방지 관문** (PLACE OFF 문 6) | 구현 완료 (2026-09-14) | `ScaleGate` · `scale-grades.json` · 11개 지역 실측 `analysis/place-scale/b2-runs/20260914_225219` |
 | **5단계 등급** | **미구현 (논의 중)** | `CongestionLevel`은 3단계 |
 | **이동수단별 거리 제한** | **미구현 (의도적 제외)** | 15km 고정 |
 | **선호 유형(여행 스타일) 문항** | **미구현 (의도적 제외)** | 후보가 쪼그라들어 걷어냄 |
@@ -1170,6 +1180,9 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 3. 연관/중심 관광지 `baseYm`을 어떻게 최신으로 유지할 것인가
 4. `/api/quotas` 공개 범위
 5. 대안 세션 고정을 새로고침 너머로 유지할 것인가
+6. 규모 등급표(`scale-grades.json`)를 언제·어떤 기준기간으로 갱신할 것인가 — 지금은 경주·제주시·서귀포 202509~202608,
+   나머지 7곳 202507~202606으로 갈려 있다. 여수는 집중률 자료가 비어 표에 없다. 가평·남원은 3곳 충족 하락이
+   한도(1.5%p)에 가까워(1.11 · 1.24%p) 표를 갈 때마다 다시 본다
 
 그 밖의 열린 결정은 `docs/OPEN_DECISIONS.md`에 모아 두었다.
 
