@@ -342,7 +342,7 @@ function Step({
   tone = 'default',
   last = false,
 }: {
-  no: number | string
+  no: number
   title: string
   body: React.ReactNode
   tone?: 'default' | 'brand'
@@ -872,7 +872,7 @@ function ThresholdSection() {
  * 일이라 세로선으로 잇고, 여기는 <b>모두 통과해야 하는 조건</b>이라 잇지 않는다 —
  * 선을 그으면 "1번 다음에 2번"으로 읽혀 하나만 걸려도 탈락한다는 뜻이 흐려진다.
  */
-function Gate({ no, title, body }: { no: number; title: string; body: React.ReactNode }) {
+function Gate({ no, title, body }: { no: number | string; title: string; body: React.ReactNode }) {
   return (
     <li className="border-line flex gap-2.5 border-t pt-3 first:border-t-0 first:pt-0">
       <span className="bg-fill text-muted grid h-5 w-5 flex-none place-items-center rounded-full font-mono text-[10.5px] font-semibold">
@@ -1013,8 +1013,6 @@ function PlaceOffSection() {
           />
           <Gate
             no="+1"
-            tone="brand"
-            last
             title="세 장 중 한 장은 예측이 없는 작은 곳이다 — 발견 슬롯"
             body={
               <>
