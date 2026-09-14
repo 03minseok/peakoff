@@ -1,0 +1,61 @@
+{
+ "definition": {
+  "spike_threshold": 20,
+  "spike_max_days": 3,
+  "flat_iqr": 10,
+  "min_days": 20
+ },
+ "totals": {
+  "varying": 702,
+  "flat": 74,
+  "spiky": 196
+ },
+ "flat_level": {
+  "QUIET": 33,
+  "CROWDED": 28,
+  "MODERATE": 13
+ },
+ "timeoff_stuck": {
+  "ok": 968,
+  "stuck": 4
+ },
+ "origin_requests": {
+  "varying": 6814,
+  "spiky": 1337,
+  "flat": 805
+ },
+ "candidate_exposures": {
+  "varying": 599643,
+  "spiky": 260693,
+  "flat": 170264
+ },
+ "sensitivity": {
+  "T15_W5_varying": 772,
+  "T15_W10_varying": 726,
+  "T15_W15_varying": 641,
+  "T20_W5_varying": 750,
+  "T20_W10_varying": 702,
+  "T20_W15_varying": 610,
+  "T30_W5_varying": 766,
+  "T30_W10_varying": 704,
+  "T30_W15_varying": 588,
+  "T30_W5_spiky": 179,
+  "T30_W10_spiky": 179,
+  "T30_W15_spiky": 179,
+  "T15_W10_flat": 73,
+  "T15_W15_flat": 158,
+  "T20_W10_flat": 74,
+  "T20_W15_flat": 166,
+  "T15_W5_flat": 27,
+  "T20_W5_flat": 26,
+  "T30_W5_flat": 27,
+  "T30_W10_flat": 89,
+  "T30_W15_flat": 205,
+  "T20_W5_spiky": 196,
+  "T20_W10_spiky": 196,
+  "T20_W15_spiky": 196,
+  "T15_W5_spiky": 173,
+  "T15_W10_spiky": 173,
+  "T15_W15_spiky": 173
+ }
+}
