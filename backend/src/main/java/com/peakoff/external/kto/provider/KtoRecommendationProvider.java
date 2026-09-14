@@ -456,7 +456,7 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 			if (ScaleGate.blocks(originGrade, scaleGrades.gradeOf(candidate.id()))) {
 				/*
 				 * 소형 자리에 대형 후보. 집중률이 장소마다 자기 최성수기=100인 상대값이라,
-				 * 한적도만 보면 작은 곳에서 대표 관광지로 보내는 역전이 생긴다(서귀포 실측 노출의 5.8%).
+				 * 한적도만 보면 작은 곳에서 대표 관광지로 보내는 역전이 생긴다(10개 지역 실측 노출의 2.8%, 서귀포 4.5%).
 				 * 점수로 깎지 않고 문으로 막는다 — 규모를 점수에 넣으면 인기도가 추천에 섞인다.
 				 */
 				blocked++;
