@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { BrandMark } from '../components/BrandMark'
 import { CongestionBadge } from '../components/CongestionBadge'
@@ -45,8 +45,6 @@ interface Change {
    * 상태로 짐작한다 — 점수가 있으면 대안, 예측 대상인데 자료가 없으면 발견 카드, 그 밖은 가까운 곳.
    */
   kind: SwapKind
-  /** 그때의 추천 근거 문구. 대안·발견 카드에만 있다 */
-  reason: string | null
 }
 
 /** 내역 줄의 짧은 이름표. "교체"는 대안 카드로 바꾼 것에만 쓴다 — 발견·근처는 점수 없이 고른 자리다 */
@@ -54,13 +52,6 @@ const KIND_LABEL: Record<SwapKind, string> = {
   alternative: '교체',
   discovery: '발견',
   nearby: '가까운 곳',
-}
-
-/** 내역 줄 아래에 적는 설명. 무엇 대신, 어떤 길로 골랐는지 */
-const KIND_NOTE: Record<SwapKind, string> = {
-  alternative: '대안 카드에서 골랐어요',
-  discovery: '"이런 곳도 있어요"에서 발견한 곳 · 예상 혼잡 자료는 없어요',
-  nearby: '가까운 같은 분류 장소에서 골랐어요 · 예측 대상이 아니에요',
 }
 
 function isScored(slot: DiagnosedSlot): slot is ScoredSlot {
@@ -95,8 +86,7 @@ function diffCourses(before: CourseDiagnosis, after: CourseDiagnosis): Change[] 
           : afterSlot.gap === 'PLACE_NOT_FORECASTED'
             ? 'discovery'
             : 'nearby')
-      const reason = evidence && evidence.kind !== 'nearby' ? evidence.reason : null
-      return { day: afterSlot.day, order: afterSlot.order, before: beforeSlot, after: afterSlot, kind, reason }
+      return { day: afterSlot.day, order: afterSlot.order, before: beforeSlot, after: afterSlot, kind }
     })
     .filter((change): change is Change => change !== null)
 }
@@ -254,8 +244,8 @@ function CourseColumn({
                   null
                 const changed = change !== null
                 return (
-                  <Fragment key={`${slot.day}-${slot.order}`}>
                   <div
+                    key={`${slot.day}-${slot.order}`}
                     className={`rounded-ui flex items-center gap-2.5 px-3 py-2.25 ${
                       changed ? 'bg-quiet-tint/60' : 'bg-bg'
                     }`}
@@ -293,23 +283,6 @@ function CourseColumn({
                       )}
                     </span>
                   </div>
-                  {/*
-                    ■ 무엇 대신, 어떤 길로 — 바뀐 줄 바로 아래 (2026-09-15)
-
-                    이름과 "교체" 표 하나로는 <b>원래 무엇이 있었는지</b>가 없다. 원안 열을 옆에 세워도
-                    좁은 화면에서는 스위치 너머라 맞대어 읽을 수 없다. 그래서 그 줄 아래에
-                    "OO 대신"과 고른 길(대안·발견·가까운 곳)을 적는다. 발견·근처는 점수 없이 고른
-                    자리라 대안과 같은 말("교체")로 부르지 않는다 — 밥집을 바꾼 것과 붐비는 곳을
-                    한적한 곳으로 바꾼 것이 같은 이름표를 달면 총점 변화를 그쪽 탓으로 읽는다.
-                  */}
-                  {change && (
-                    <p className="text-hint m-0 -mt-1 pl-7.5 text-[11.5px] leading-[1.5]">
-                      <span className="text-muted font-medium">{change.before.place.name}</span> 대신 ·{' '}
-                      {KIND_NOTE[change.kind]}
-                      {change.reason ? ` · ${change.reason}` : ''}
-                    </p>
-                  )}
-                  </Fragment>
                 )
               })}
             </div>
