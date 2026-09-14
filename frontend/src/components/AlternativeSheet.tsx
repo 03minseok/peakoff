@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiRequestError, fetchAlternatives, fetchNearby } from '../services/api'
 import { rememberSwapEvidence } from '../services/swapEvidence'
 import { alternativesFor, forgetAlternatives } from '../services/alternativeCache'
-import type { Alternative, CongestionLevel, NearbyPlace } from '../types/api'
+import type { Alternative, CongestionLevel, DiscoveryCard, NearbyPlace } from '../types/api'
 import { ChevronRight } from './icons'
 import { CongestionBadge } from './CongestionBadge'
 import { LEVEL_SOLID } from './levelStyles'
@@ -120,6 +120,8 @@ type LoadState =
   | {
       phase: 'loaded'
       alternatives: Alternative[]
+      /** 발견 카드(2+1). 대안 목록과 따로 든다 — 점수가 없는 카드라 같은 배열에 섞지 않는다 */
+      discovery: DiscoveryCard | null
       emptyMessage: string | null
     }
   | { phase: 'nearby'; nearby: NearbyPlace[] }
@@ -356,7 +358,16 @@ export function AlternativeSheet({
               : result.alternatives.length > 0
                 ? '남은 후보가 이미 이 날 코스에 담겨 있어요.'
                 : result.statusMessage
-          setLoad({ phase: 'loaded', alternatives: selectable, emptyMessage })
+          /*
+           * 발견 카드도 코스에 이미 담긴 곳이면 뺀다. 서버가 코스 목록(exclude)을 받아 거르지만,
+           * 화면이 대안에 거는 같은 필터를 여기에도 건다 — 두 카드가 다른 규칙을 타면 안 된다.
+           * 대안이 하나도 안 남았으면 발견도 세우지 않는다(서버 불변식과 같다).
+           */
+          const discovery =
+            selectable.length > 0 && result.discovery && !excludePlaceIds.includes(result.discovery.place.id)
+              ? result.discovery
+              : null
+          setLoad({ phase: 'loaded', alternatives: selectable, discovery, emptyMessage })
         })
 
     request
@@ -951,6 +962,51 @@ export function AlternativeSheet({
                 )
               })}
             </ul>
+          )}
+
+          {/*
+            ■ 발견 카드 (2+1, 2026-09-15)
+
+            대안 3장 중 마지막 한 장이 <b>집중률 예측이 없는 작은 곳</b>이다. 예측이 없는 장소는
+            한적도를 매길 수 없어 지금까지 어떤 추천에도 오르지 못했다 — 사용자가 직접
+            검색하지 않는 한 영영 보이지 않는 곳들이라, 점수 밖에 자리를 하나 따로 낸다.
+
+            <p><b>대안 카드와 같은 모양으로 그리지 않는다.</b> 구간 문구·한적 배지·추천도가
+            없는데 같은 틀에 넣으면 "점수가 아직 안 온 카드"로 읽힌다. 테두리만 있는 납작한
+            카드에, 왜 점수가 없는지를 서버 문구(note)로 적는다.
+
+            <p>⚠️ "한적한·덜 붐비는·사람 적은"이라고 쓰지 않는다. 예측이 없고, 후보 자격에 쓴
+            검색량은 방문 수가 아니다. 말할 수 있는 것은 "가깝고, 아직 잘 알려지지 않은 곳"까지다.
+            교체 근거(swapEvidence)도 남기지 않는다 — 남길 점수가 없다.
+          */}
+          {load.phase === 'loaded' && load.discovery && (
+            <section
+              className="border-line bg-surface rounded-[18px] border border-dashed p-4 mt-2.5 flex flex-col gap-2.5"
+              aria-label="이런 곳도 있어요"
+            >
+              <span className="text-hint text-[12px] font-semibold">이런 곳도 있어요</span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-fg text-base leading-[1.35] font-semibold tracking-[-0.01em]">
+                  {load.discovery.place.name}
+                </span>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-hint text-[12.5px]">{load.discovery.place.categoryName}</span>
+                  <span className="text-fg font-mono text-[12.5px] font-semibold">
+                    <span className="sr-only">직선거리 </span>
+                    {formatDistance(load.discovery.distanceKm)}
+                  </span>
+                </div>
+              </div>
+              <p className="m-0 text-[13px] leading-[1.6] text-pretty">{load.discovery.reason}</p>
+              <p className="text-hint m-0 text-[12px] leading-[1.5]">{load.discovery.note}</p>
+              <button
+                type="button"
+                className="press border-line text-fg hover:border-brand hover:bg-bg rounded-ui h-11 cursor-pointer border bg-transparent text-[14.5px] font-semibold"
+                onClick={() => onSelect(load.discovery!.place.id)}
+              >
+                이곳으로 가볼래요
+              </button>
+            </section>
           )}
 
           {/*

@@ -183,6 +183,28 @@ export interface Alternatives {
   /** 대안으로 권하려면 필요한 최소 개선폭. 서버가 정한다 */
   minQuietnessGain: number
   alternatives: Alternative[]
+  /**
+   * 발견 카드(2+1). 없으면 null. `alternatives`에 섞여 오지 않는다 —
+   * 점수 자리가 빈 카드가 목록에 들어가면 "아직 점수가 안 온 추천"으로 읽힌다.
+   * 발견이 붙은 응답의 `alternatives`는 최대 2곳이다.
+   */
+  discovery: DiscoveryCard | null
+}
+
+/**
+ * 서버 DiscoveryResponse. 집중률 예측이 없는 작은 곳 — 한적도·추천도·등급이 <b>없다.</b>
+ * {@link Alternative}와 일부러 다르게 생겼다. 화면도 다른 카드로 그린다.
+ *
+ * ⚠️ 문구에 "한적·덜 붐빔·사람 적음"을 쓰지 않는다. 예측이 없고, 후보 자격에 쓴 검색량은 방문 수가 아니다.
+ */
+export interface DiscoveryCard {
+  place: Place
+  /** 원래 장소에서의 직선거리. 이 값 하나로 뽑았다 */
+  distanceKm: number
+  /** 근거 문구. 서버가 만든다 */
+  reason: string
+  /** 왜 점수가 없는지. 서버가 만든다 — 그대로 띄운다 */
+  note: string
 }
 
 
