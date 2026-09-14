@@ -138,6 +138,17 @@ peakoff:
     # 되돌리지 못해 빈 목록이 나온다.
     recommendation: ${KTO_RECOMMENDATION:mock}
 
+  # 장소 교체 추천의 규모 역전 방지 관문(B2).
+  #
+  # 집중률은 관광지마다 자기 최성수기를 100으로 둔 상대값이라, 한적도만 보면 작은 곳 자리에
+  # 대표 관광지를 권하는 역전이 생긴다. 리소스 scale-grades.json(데이터랩 검색순위로 만든
+  # 장소 ID → 규모 등급 표)로 "소형 → 대형"만 막는다. 점수에는 넣지 않는다.
+  #
+  # false면 표를 읽지 않고 모든 장소를 미상으로 봐 관문이 열린다 — 코드를 되돌리지 않는 롤백.
+  # 표가 없어도 같은 동작이다. 등급을 아는 지역만 표에 있고, 나머지 지역은 원래부터 미상이다.
+  scale-gate:
+    enabled: ${PEAKOFF_SCALE_GATE_ENABLED:true}
+
 springdoc:
   swagger-ui:
     # http://localhost:8080/docs 로 연다. 기본 경로(/swagger-ui.html)보다 기억하기 쉽다.
