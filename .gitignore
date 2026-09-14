@@ -137,3 +137,6 @@ analysis/region-chat/today/
 analysis/quietness-scale/*.json
 # 예측 흔들림 측정은 날마다 쌓여 하루 300KB다. 결과만 DRIFT-LOG.md에 남긴다.
 analysis/forecast-drift/*.json
+
+# B2 실험의 공사 응답·서버 진단 스냅샷(실행당 20MB대) — 원자료는 커밋하지 않는다. 결과 CSV·보고서만 남긴다.
+analysis/place-scale/b2-runs/*/snapshots/
