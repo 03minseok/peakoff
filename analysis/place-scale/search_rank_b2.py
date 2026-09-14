@@ -58,6 +58,9 @@ CRIT_FULL3_DROP_PP = 1.5; CRIT_DISTINCT_DROP_PCT = 5.0; CRIT_FIXED_RISE_PP = 2.0
 MID_TO_C1 = {'자연관광': {'NA'}, '문화관광': {'VE', 'EX'}, '역사관광': {'HS', 'VE'}, '체험관광': {'EX'},
              '레저스포츠': {'LS', 'EX'}, '쇼핑': {'SH'}, '음식': {'FD'}, '숙박': {'AC'}}      # 기타관광은 전부 허용
 SMALL_TO_C2 = {'자연경관(산)': {'NA01'}, '자연관광(산)': {'NA01'}, '자연경관(하천/해양)': {'NA02'}, '자연생태': {'NA03'}, '자연공원': {'NA04'}}
+# 검색 행이 장소 이름을 품고, 덧붙은 부분이 부속 시설이면 그 행의 검색량을 본체 규모로 쓰지 않는다 (2026-09-14).
+# "태안해안국립공원기지포탐방지원센터(343)"가 국립공원을 소형으로 만들어, 그 자리에서 만리포·천리포를 잘못 막았다.
+SUB_FACILITY = re.compile(r'안내소|안내센터|지원센터|매표소|제\d+센터|수영장|물놀이장|방파제|스튜디오|워터파크|탐방로|등산로|선착장|주차장|휴게소')
 
 # ── 도구 ───────────────────────────────────────────────────────────────
 def sha256(path):
@@ -276,20 +279,32 @@ def analyze(slug, S, found, run_dir, sims):
         search_before = {p: max(x['count'] for x in rows) for p, rows in before_rows.items() if p in linked}
 
         def cat_ok(r, p): return r['mid'] == '기타관광' or catalog[p]['c1'] in MID_TO_C1.get(r['mid'], set())
+        def sub_facility(r, p):
+            """검색 행이 장소의 부속 시설(안내소·매표소·수영장·방파제·…점)인가 — 서비스 정규화 이름으로 본다."""
+            rn, pn = norm[r['name']], norm[catalog[p]['name']]
+            if not pn or rn == pn or pn not in rn: return False
+            extra = rn.replace(pn, '', 1)
+            return bool(SUB_FACILITY.search(extra)) or extra.endswith('점')
         for r in ranks:
             hit, singles = forward[r['row']]
             if r['sgg'] != label:
                 row_state[r['row']] = ('AUDIT_REGION_MISMATCH', None, False, []); continue
             if hit:
                 pid = by_name[hit]; exact = norm[r['name']] == norm[catalog[pid]['name']]
-                row_state[r['row']] = ('CONFIRMED_SERVICE_EXACT' if exact else 'CONFIRMED_SERVICE_CONTAINS' if cat_ok(r, pid) else 'AUDIT_CATEGORY_MISMATCH', pid, exact, [])
+                if exact: state = 'CONFIRMED_SERVICE_EXACT'
+                elif sub_facility(r, pid): state = 'AUDIT_SUB_FACILITY'
+                elif cat_ok(r, pid): state = 'CONFIRMED_SERVICE_CONTAINS'
+                else: state = 'AUDIT_CATEGORY_MISMATCH'
+                row_state[r['row']] = (state, pid, exact, [])
                 continue
             pool = list(dict.fromkeys(by_name[s] for s in singles))
             narrowed = [p for p in pool if cat_ok(r, p)]
             if len(narrowed) > 1 and r['small'] in SMALL_TO_C2:
                 finer = [p for p in narrowed if catalog[p]['c2'] in SMALL_TO_C2[r['small']]]
                 if finer: narrowed = finer
-            if len(narrowed) == 1: row_state[r['row']] = ('CONFIRMED_CATEGORY', narrowed[0], norm[r['name']] == norm[catalog[narrowed[0]]['name']], pool)
+            if len(narrowed) == 1:
+                p = narrowed[0]; exact = norm[r['name']] == norm[catalog[p]['name']]
+                row_state[r['row']] = ('AUDIT_SUB_FACILITY' if not exact and sub_facility(r, p) else 'CONFIRMED_CATEGORY', p, exact, pool)
             elif len(narrowed) > 1: row_state[r['row']] = ('AUDIT_AMBIGUOUS', None, False, pool)
             else: row_state[r['row']] = ('NONE', None, False, pool)
         place_rows = defaultdict(list)
@@ -515,6 +530,7 @@ def analyze(slug, S, found, run_dir, sims):
             if G_after.get(p): continue
             states = {s for s, _ in audit_by_place.get(p, [])}
             if place_state.get(p, ('',))[0] == 'AUDIT_MULTI': reason = '다중 행 — 대표 행을 정규화 이름으로 확정 못 함'
+            elif 'AUDIT_SUB_FACILITY' in states: reason = '부속 시설 행만 있음 — 안내소·매표소 등의 검색량을 본체 규모로 쓰지 않음'
             elif 'AUDIT_CATEGORY_MISMATCH' in states: reason = '카테고리 불일치로 보류'
             elif 'AUDIT_AMBIGUOUS' in states: reason = '동명·모호 — 검색 행 하나에 여러 장소 후보'
             elif 'AUDIT_REGION_MISMATCH' in states: reason = '행정구역 불일치'

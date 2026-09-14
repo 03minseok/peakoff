@@ -527,18 +527,21 @@
 
 # 6. B2(소형→대형만 차단) — 11개 지역 최종 · 적용
 
-> 측정일 **2026-09-14** · `search_rank_b2.py` · 보고서 **`b2-runs/20260914_225219/FINAL_B2_SCALE_GATE_RESULT.md`**
+> 측정일 **2026-09-14** · `search_rank_b2.py` · 보고서 **`b2-runs/20260914_234313/FINAL_B2_SCALE_GATE_RESULT.md`** (이름 연결 보정본)
 > 5절의 결론("D안 MVP")을 이 절이 대체한다. 파일데이터 사용 여부를 사용자가 결정했고(2026-09-14), 11개 지역 검색순위 CSV를 받았다.
 
 관문을 "등급이 오르면 전부"(B)에서 **"소형 → 대형만"(B2)** 으로 좁혔다. 등급은 같은 시군구 안 검색량 순위(상위 20% = 3 · 중간 40% = 2 · 하위 40% = 1 · 미상 0)이고 미상은 통과다.
 
 | 10개 지역 합 (여수는 집중률 자료 없음 → 측정 불가) | A | B2 |
 |---|--:|--:|
-| 규모 확인된 소형→대형 노출 | 32,569 | **0** |
+| 규모 확인된 소형→대형 노출 | 28,536 | **0** |
 | 후보 3곳 충족 | 87.83% | 87.54% (−27건, 최대 하락 남원 1.24%p) |
-| 추천 고유 장소 | 824 | 827 |
+| 추천 고유 장소 | 824 | 826 |
 | 1위 고정률 상승 | | 최대 +0.6%p |
 
 사전 기준 5개를 10개 지역 모두 통과했다. 가평(4/5건)·남원(6/7건)은 1.5%p 한도에 가깝다 — 등급표를 갈 때마다 다시 본다.
-**서비스 적용**: `ScaleGrade` · `ScaleGate` · `ScaleGradeProvider` · `ResourceScaleGradeProvider` · `resources/scale-grades.json`(장소 ID → 등급만, 667곳) · `KtoRecommendationProvider`/`MockRecommendationProvider` 관문 삽입. 롤백은 `PEAKOFF_SCALE_GATE_ENABLED=false`.
+**서비스 적용**: `ScaleGrade` · `ScaleGate` · `ScaleGradeProvider` · `ResourceScaleGradeProvider` · `resources/scale-grades.json`(장소 ID → 등급만, 659곳) · `KtoRecommendationProvider`/`MockRecommendationProvider` 관문 삽입. 롤백은 `PEAKOFF_SCALE_GATE_ENABLED=false`.
 ⚠️ 기준기간이 둘(경주·제주시·서귀포 202509~202608, 나머지 202507~202606)이다. 다음 표는 같은 기간으로 받는다.
+⚠️ **이름 연결 보정(같은 날).** 첫 실행(`20260914_225219`)은 검색 행이 본체의 부속 시설(탐방지원센터·안내소·매표소·수영장·방파제 …)인데도
+본체에 이어, 태안해안국립공원·제주국제컨벤션센터 등 10곳을 소형으로 잡고 그 자리에서 대형 후보 191건(요청 51개)을 잘못 막았다.
+부속 시설 행을 등급에 쓰지 않도록 고쳐 같은 스냅샷으로 다시 쟀다(`20260914_234313`) — 10개 지역 모두 기준을 그대로 통과한다.
