@@ -716,7 +716,7 @@ function ThresholdSection() {
           title="작은 곳 자리에 대표 관광지를 권하지 않도록 막은 결과"
           value={
             <>
-              소형→대형 노출 <Num>32,569</Num> → <Num>0</Num>
+              소형→대형 노출 <Num>28,536</Num> → <Num>0</Num>
             </>
           }
           measured="2026-09-14 실측"
@@ -724,14 +724,14 @@ function ThresholdSection() {
           <p className="m-0">
             서비스 지역 10곳(여수는 예측 자료가 비어 제외)의 붐빔 자리{' '}
             <strong className="text-fg font-semibold">9,349개</strong>에서 대안을 40번씩 뽑아 봤습니다. 관문
-            전에는 소형 자리에 대형 후보가 노출의 <Num>2.7%</Num>(서귀포 <Num>5.8%</Num> · 태안{' '}
-            <Num>4.4%</Num>)를 차지했고, 관문 뒤에는 <Num>0</Num>입니다. 경주 계림·월성·향교 자리에 불국사가
+            전에는 소형 자리에 대형 후보가 노출의 <Num>2.8%</Num>(서귀포 <Num>4.5%</Num> · 통영{' '}
+            <Num>3.8%</Num>)를 차지했고, 관문 뒤에는 <Num>0</Num>입니다. 경주 계림·월성·향교 자리에 불국사가
             올라오던 것이 이 경우입니다.
           </p>
           <p className="m-0 mt-2">
             대가는 작습니다 — 후보 3곳을 채우는 자리가 <Num>87.8%</Num>에서 <Num>87.5%</Num>로{' '}
             <strong className="text-fg font-semibold">27건</strong> 줄었고, 추천에 서는 서로 다른 장소는{' '}
-            <Num>824</Num>곳에서 <Num>827</Num>곳으로 오히려 늘었으며, 1등 고정률은 어느 지역도{' '}
+            <Num>824</Num>곳에서 <Num>826</Num>곳으로 오히려 늘었으며, 1등 고정률은 어느 지역도{' '}
             <Num>+0.6%p</Num>를 넘지 않았습니다. 후보 등급이 한 칸이라도 높으면 전부 막는 안도 쟀지만 후보의{' '}
             <Num>14%</Num>가 빠져, 명백한 역전 한 칸만 막기로 했습니다.
           </p>
@@ -739,8 +739,10 @@ function ThresholdSection() {
             규모의 원천은 한국관광 데이터랩 "지역별 관광지 검색순위"(과거 12개월 검색건수)입니다.{' '}
             <strong className="text-fg font-semibold">검색건수는 방문자 수가 아니라</strong> 제공처 안내대로
             같은 시군구 안의 상대 서열로만 쓰고, 서버에는 검색건수 없이{' '}
-            <strong className="text-fg font-semibold">장소 ID와 등급(소·중·대)만</strong> 실어 둡니다. 규모를
-            모르는 장소가 지역마다 <Num>13~38%</Num>라 그만큼은 관문이 보지 못합니다 — 이것이 이 장치의 가장 큰
+            <strong className="text-fg font-semibold">장소 ID와 등급(소·중·대)만</strong> 실어 둡니다. 검색 행이
+            안내소·매표소·선착장처럼 <strong className="text-fg font-semibold">본체의 부속 시설</strong>이면 그 검색량을
+            본체 규모로 쓰지 않습니다 — 처음엔 이것을 놓쳐 태안해안국립공원이 "탐방지원센터"의 검색량으로 소형이 되어
+            만리포 같은 후보를 잘못 막았습니다. 규모를 모르는 장소가 지역마다 <Num>16~40%</Num>라 그만큼은 관문이 보지 못합니다 — 이것이 이 장치의 가장 큰
             한계입니다.
           </p>
         </Evidence>
@@ -975,7 +977,7 @@ function PlaceOffSection() {
               <>
                 집중률은 관광지마다 <strong className="text-fg font-semibold">자기 최성수기를 100으로 둔
                 상대값</strong>이라, 한적도만 보면 작은 유적 자리에 대표 관광지를 권하는 역전이 생깁니다
-                (서귀포 실측에서 노출의 <Num>5.8%</Num>). 데이터랩 검색순위로 지역 안 규모를{' '}
+                (서귀포 실측에서 노출의 <Num>4.5%</Num>). 데이터랩 검색순위로 지역 안 규모를{' '}
                 <strong className="text-fg font-semibold">상위 20% 대형 · 중간 40% 중형 · 하위 40% 소형</strong>
                 으로 나누고, <strong className="text-fg font-semibold">소형 → 대형 한 칸만</strong> 막습니다.
                 규모를 모르는 장소는 소형으로 두지 않고 판단을 보류합니다 — 자료가 없다는 이유로 막으면

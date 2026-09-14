@@ -694,7 +694,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 난수원 | `ThreadLocalRandom` 래퍼 — **시드 고정 없음** | `global/config/RandomConfig` |
 | 세션 고정 | 메모리 Map, `planKey` 변경 시 전체 비움 | `services/alternativeCache.ts` |
 | 교체 근거 보존 | `sessionStorage`, 최대 60건 | `services/swapEvidence.ts` |
-| 규모 등급 경계 | 지역 안 상위 **20%** 대형 · 중간 **40%** 중형 · 하위 **40%** 소형 · 표에 없음 = 미상(통과). 동률은 같은 등급 | `analysis/place-scale/build_scale_grades.py` → `resources/scale-grades.json` (10개 지역 667곳, 여수 없음) |
+| 규모 등급 경계 | 지역 안 상위 **20%** 대형 · 중간 **40%** 중형 · 하위 **40%** 소형 · 표에 없음 = 미상(통과). 동률은 같은 등급. 검색 행이 본체의 부속 시설(안내소·매표소·선착장·수영장·방파제 …)이면 등급에 쓰지 않는다(`SUB_FACILITY`) | `analysis/place-scale/build_scale_grades.py` → `resources/scale-grades.json` (10개 지역 659곳, 여수 없음) |
 | 규모 관문 스위치 | `peakoff.scale-gate.enabled` 기본 `true` (`PEAKOFF_SCALE_GATE_ENABLED`) | `ResourceScaleGradeProvider` — `false`면 전부 미상 = 관문 열림 |
 
 ⚠️ **화면이 Pool 크기(3)만큼만 요청한다.** 8개를 요청하면 "다 가져가라"와 같아 Pool이 무의미해진다.
@@ -1081,7 +1081,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | 소셜 로그인 카카오·네이버 (3층) | 구현 완료 | `auth/oauth/` |
 | 데이터 활용 설명 화면 | 구현 완료 | `/data` (`DataPage.tsx`) |
 | 공사 호출 수 확인 | 구현 완료 | `/api/quotas` · `KtoCallLog` |
-| **규모 역전 방지 관문** (PLACE OFF 문 6) | 구현 완료 (2026-09-14) | `ScaleGate` · `scale-grades.json` · 11개 지역 실측 `analysis/place-scale/b2-runs/20260914_225219` |
+| **규모 역전 방지 관문** (PLACE OFF 문 6) | 구현 완료 (2026-09-14) | `ScaleGate` · `scale-grades.json` · 11개 지역 실측 `analysis/place-scale/b2-runs/20260914_234313` (이름 연결 보정본) |
 | **5단계 등급** | **미구현 (논의 중)** | `CongestionLevel`은 3단계 |
 | **이동수단별 거리 제한** | **미구현 (의도적 제외)** | 15km 고정 |
 | **선호 유형(여행 스타일) 문항** | **미구현 (의도적 제외)** | 후보가 쪼그라들어 걷어냄 |
