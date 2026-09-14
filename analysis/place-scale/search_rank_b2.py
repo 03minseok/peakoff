@@ -559,7 +559,9 @@ def analyze(slug, S, found, run_dir, sims):
     csv_info = None
     if found:
         csv_info = {k: found[k] for k in ('folder', 'file', 'period', 'sha256')}; csv_info['rows'] = len(found['rows'])
-    return {'label': label, 'catalog': len(catalog), 'linked': len(linked), 'targets': len(targets), 'dates': [dates[0], dates[-1], len(dates)] if dates else [],
+    return {'_internals': {'cells': cells, 'catalog': catalog, 'grades': G_after, 'search': search_after, 'targets': targets,
+                           'linked': linked, 'quiet': quiet, 'rel_static': rel_static, 'reg_static': reg_static, 'dates': dates},
+            'label': label, 'catalog': len(catalog), 'linked': len(linked), 'targets': len(targets), 'dates': [dates[0], dates[-1], len(dates)] if dates else [],
             'requests': N, 'csv': csv_info, 'region_mismatch_rows': sgg_mismatch, 'grade_info_after': info_after, 'grade_info_before': info_before,
             'link_row_status': dict(Counter(s[0] for s in row_state.values())), 'link_place_status': dict(Counter(s[0] for s in place_state.values())),
             'related': {'origins': len(related_by), 'names': len(all_rel), 'resolved': sum(bool(resolve.get(n)) for n in all_rel)},
@@ -615,7 +617,8 @@ def main():
                'unknown_bypass_exposure_rate', 'rule_violations', 'pass_c1_s2l_blocked', 'pass_c2_full3', 'pass_c3_distinct', 'pass_c4_fixed', 'pass_c5_rules'], rows)
     meta['finished'] = datetime.datetime.now().isoformat(timespec='seconds')
     json.dump(meta, io.open(os.path.join(run_dir, 'metadata.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
-    json.dump(results, io.open(os.path.join(run_dir, 'summary.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
+    json.dump({s: {k: v for k, v in r.items() if not k.startswith('_')} for s, r in results.items()},
+              io.open(os.path.join(run_dir, 'summary.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
     print(f'\n결과 → {run_dir}')
 
 if __name__ == '__main__':
