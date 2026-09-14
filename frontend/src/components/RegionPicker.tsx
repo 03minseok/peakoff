@@ -1,6 +1,23 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { regionNameOf, regionOptions, searchRegions } from '../constants/regions'
+import { isOpenRegion, openRegionOptions, regionNameOf, searchRegions } from '../constants/regions'
+import type { RegionOption } from '../types/api'
 import { TEXT_INPUT } from './styles'
+
+/**
+ * 화살표로 옮겨 갈 다음 줄. <b>준비 중인 지역은 건너뛴다</b> — 짚을 수는 있는데 고를 수 없는 줄은
+ * 막다른 길이다. 끝에서는 반대편으로 돈다. 열린 줄이 하나도 없으면 -1.
+ */
+function nextOpenIndex(options: RegionOption[], current: number, step: 1 | -1): number {
+  // 아무 줄도 안 짚었을 때: 아래로는 첫 줄부터, 위로는 마지막 줄부터 찾는다
+  const start = current < 0 ? (step === 1 ? -1 : 0) : current
+  for (let moved = 1; moved <= options.length; moved++) {
+    const index = (((start + step * moved) % options.length) + options.length) % options.length
+    if (isOpenRegion(options[index])) {
+      return index
+    }
+  }
+  return -1
+}
 
 /**
  * 지역을 <b>검색해서</b> 고르는 칸.
@@ -26,6 +43,12 @@ import { TEXT_INPUT } from './styles'
  * "강원"이라 치면 속초와 춘천이 나와야 하는데 짧은 이름에는 그 글자가 없다.
  * 서버가 {@code searchText}에 짧은 이름·정식 이름·시도·슬러그를 이어서 준다 —
  * 화면이 조립하면 나중에 별칭을 붙일 때 서버와 화면을 함께 고쳐야 한다.
+ *
+ * <h3>준비 중인 지역은 보이되 고를 수 없다 (2026-09-14)</h3>
+ * 공사 집중률 응답이 비어 있는 지역(여수)은 코스를 짜도 진단·날짜 대안·장소 교체가 전부 "자료 없음"이다.
+ * 서버가 그 지역을 {@code available=false}로 내려 주면 줄을 회색으로 두고 시도명 자리에 "준비 중"을 적는다.
+ * <b>목록에서 빼지 않는 이유:</b> "여수"를 쳤는데 아무것도 안 나오면 오타인지 없는 지역인지 알 수 없다.
+ * 판정은 지역 이름을 박지 않고 <b>실제 응답</b>으로 한다 — 공사가 자료를 되돌리면 저절로 열린다.
  */
 export function RegionPicker({
   value,
@@ -73,8 +96,12 @@ export function RegionPicker({
     setActive(-1)
   }
 
-  function pick(slug: string) {
-    onChange(slug)
+  function pick(option: RegionOption) {
+    // 준비 중인 줄은 여기서 한 번 더 막는다. 버튼을 잠갔어도 Enter 경로가 따로 있다
+    if (!isOpenRegion(option)) {
+      return
+    }
+    onChange(option.slug)
     close()
   }
 
@@ -90,22 +117,18 @@ export function RegionPicker({
         return
       }
       const step = event.key === 'ArrowDown' ? 1 : -1
-      setActive((current) => {
-        const next = current + step
-        // 끝에서 반대편으로 돈다. 줄이 여럿이라 끝까지 갔다가 되짚어 오는 편이 길다.
-        return next < 0 ? matched.length - 1 : next >= matched.length ? 0 : next
-      })
+      setActive((current) => nextOpenIndex(matched, current, step))
       return
     }
     if (event.key === 'Enter') {
       event.preventDefault()   // 폼이 통째로 제출되지 않게
       /*
-       * 짚어 둔 줄이 없으면 첫 줄을 고른다. "여수"까지 치고 Enter를 누르는 사람에게
-       * 화살표를 한 번 더 누르게 할 이유가 없다.
+       * 짚어 둔 줄이 없으면 <b>열린 첫 줄</b>을 고른다. "여수"까지 치고 Enter를 누르는 사람에게
+       * 화살표를 한 번 더 누르게 할 이유가 없다 — 다만 그 줄이 준비 중이면 아무것도 고르지 않는다.
        */
-      const target = matched[active >= 0 ? active : 0]
+      const target = active >= 0 ? matched[active] : matched.find(isOpenRegion)
       if (target) {
-        pick(target.slug)
+        pick(target)
       }
     }
   }
@@ -158,12 +181,12 @@ export function RegionPicker({
           {matched.length === 0 ? (
             /*
              * 못 찾았을 때 지원 지역을 함께 적는다. "결과 없음"만 두면 사용자가
-             * 오타를 냈는지 원래 없는 지역인지 알 수 없다.
+             * 오타를 냈는지 원래 없는 지역인지 알 수 없다. <b>지금 고를 수 있는 지역만</b> 적는다.
              */
             <li className="text-hint px-3 py-3 text-[13px] leading-relaxed">
               찾는 지역이 없어요. 지금은{' '}
               <span className="text-fg font-medium">
-                {regionOptions()
+                {openRegionOptions()
                   .map((option) => option.name)
                   .join(' · ')}
               </span>
@@ -172,6 +195,7 @@ export function RegionPicker({
           ) : (
             matched.map((option, index) => {
               const selected = option.slug === value
+              const available = isOpenRegion(option)
               return (
                 <li key={option.slug}>
                   <button
@@ -179,20 +203,39 @@ export function RegionPicker({
                     type="button"
                     role="option"
                     aria-selected={selected}
+                    aria-disabled={!available}
+                    disabled={!available}
                     /* 마우스로 짚은 줄과 키보드로 짚은 줄을 하나로 둔다 — 둘이 동시에 켜지면 어느 것이 골라질지 흐려진다 */
-                    onPointerEnter={() => setActive(index)}
-                    onClick={() => pick(option.slug)}
-                    className={`flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-[10px] border-0 px-3 py-2.5 text-left press ${
-                      index === active ? 'bg-brand-tint' : 'bg-transparent'
+                    onPointerEnter={() => available && setActive(index)}
+                    onClick={() => pick(option)}
+                    className={`flex w-full items-baseline justify-between gap-3 rounded-[10px] border-0 px-3 py-2.5 text-left ${
+                      available
+                        ? `cursor-pointer press ${index === active ? 'bg-brand-tint' : 'bg-transparent'}`
+                        : 'cursor-not-allowed bg-transparent'
                     }`}
                   >
                     <span
-                      className={`text-[15px] ${selected ? 'text-brand-deep font-semibold' : 'text-fg font-medium'}`}
+                      className={`text-[15px] ${
+                        !available
+                          ? 'text-hint font-medium'
+                          : selected
+                            ? 'text-brand-deep font-semibold'
+                            : 'text-fg font-medium'
+                      }`}
                     >
                       {option.name}
                     </span>
-                    {/* 시도명을 함께 적는다. "강원"으로 찾은 사람에게 왜 이 줄이 나왔는지를 보여준다 */}
-                    <span className="text-hint flex-none text-[12px]">{option.province}</span>
+                    {/*
+                      열린 지역은 시도명을 적는다 — "강원"으로 찾은 사람에게 왜 이 줄이 나왔는지를 보여준다.
+                      준비 중인 지역은 그 자리에 이유를 적는다. 회색만으로는 "왜 안 눌리지"에 답하지 못한다.
+                    */}
+                    {available ? (
+                      <span className="text-hint flex-none text-[12px]">{option.province}</span>
+                    ) : (
+                      <span className="bg-bg text-hint rounded-chip flex-none px-2 py-0.5 text-[11.5px] font-medium">
+                        준비 중
+                      </span>
+                    )}
                   </button>
                 </li>
               )

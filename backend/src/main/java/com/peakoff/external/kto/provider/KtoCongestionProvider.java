@@ -1,5 +1,6 @@
 package com.peakoff.external.kto.provider;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -71,6 +72,8 @@ public class KtoCongestionProvider implements CongestionProvider, QuietSpotProvi
 	private final KtoCongestionClient client;
 	private final PlaceProvider placeProvider;
 	private final PlaceNameMatcher nameMatcher;
+	/** "오늘"을 정하는 시계. 서버 시계는 {@code Asia/Seoul}로 고정돼 있다({@code TimeConfig}) */
+	private final Clock clock;
 
 	/**
 	 * 장소가 어느 지역의 예측 목록에 들어 있는지 찾아 낸 결과.
@@ -152,6 +155,25 @@ public class KtoCongestionProvider implements CongestionProvider, QuietSpotProvi
 				.map(region -> client.forecastOf(region).lastForecastDate())
 				.flatMap(Optional::stream)
 				.min(LocalDate::compareTo);
+	}
+
+	/**
+	 * 받아 둔 예측에 <b>오늘 이후 날짜</b>가 하나라도 있는가. 공사를 부르지 않는다.
+	 *
+	 * <p>"비었나"만 보지 않고 날짜까지 본다. 빈 응답은 옛 값을 밀어내지 못하므로(최대 사흘),
+	 * 지난 날짜만 남은 옛 값이 들어 있을 수 있다 — 그러면 지역은 "자료가 있는" 것처럼 보이는데
+	 * 고를 수 있는 날짜에는 한 칸도 진단되지 않는다.
+	 *
+	 * <p>아직 받아 본 적이 없으면 연다({@link CongestionProvider#offersForecast} 주석).
+	 */
+	@Override
+	public boolean offersForecast(Region region) {
+		LocalDate today = LocalDate.now(clock);
+		return client.cachedForecastOf(region)
+				.map(forecast -> forecast.lastForecastDate()
+						.filter(last -> !last.isBefore(today))
+						.isPresent())
+				.orElse(true);
 	}
 
 	/**

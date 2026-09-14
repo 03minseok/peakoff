@@ -209,6 +209,7 @@ peakoff/
 | 기능 | 상태 | 근거 |
 |---|---|---|
 | 지역 목록 | 구현 완료 | `GET /api/regions` ← `SupportedRegion` |
+| 준비 중 지역 닫기 | 구현 완료 (2026-09-14) | `RegionResponse.available` ← `CongestionProvider.offersForecast`. **받아 둔 집중률 캐시에 오늘 이후 날짜가 하나도 없으면** `false` → 화면(`RegionPicker`)이 회색·"준비 중"·선택 불가. 지역 이름을 박지 않고 실제 응답으로 가른다(여수: 9/8부터 0건). **공사를 부르지 않는다**(`TtlCache.peek`). 아직 받아 본 적 없으면 연다. 빈 응답은 옛 값을 최대 사흘 지키므로 닫히기까지 늦을 수 있다. 목업은 늘 열림. 저장 코스·공유 링크는 그대로 열람된다 |
 | 장소 키워드 검색 (지역 내부 한정) | 구현 완료 | `GET /api/places?region=&keyword=` → `RegionCatalog.search` |
 | 검색 전 추천 장소 칩 | 구현 완료 (2026-09-14) | `GET /api/places/quiet?region=&date=&limit=` → `QuietWeekService.inRegion`. 그 지역·그 방문일의 한적 예측 상위 35% 중 QUIET만, 코스 후보 분류만, 균등 무작위 6곳. 화면에는 **이름만**("추천 장소") — 점수·배지·유도 문구 없음. 같은 지역·날짜는 화면이 기억해 다시 뽑지 않는다 |
 | 검색 전 대표 관광지 칩 | **걷어냄 (2026-09-14)** | 인기순 목록이 코스를 붐비는 곳으로 유도해 과제와 어긋났다. 빈 검색창은 목록 없이 코스가 비어 있을 때만 설문 추천(`/recommend`)으로 안내한다. 서버의 keyword 빈값 → `representatives` 경로는 남아 있으나 화면이 부르지 않는다 |

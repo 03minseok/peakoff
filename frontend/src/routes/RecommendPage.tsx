@@ -8,7 +8,7 @@ import { LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
 import { DatePicker } from '../components/DatePicker'
 import { RegionPicker } from '../components/RegionPicker'
-import { regionNameOf, regionOptions } from '../constants/regions'
+import { isRegionOpen, openRegionOptions, regionNameOf } from '../constants/regions'
 import { ApiRequestError, fetchForecastWindow, recommendCourse } from '../services/api'
 import { useTrip } from '../state/tripContext'
 import type {
@@ -128,11 +128,12 @@ type Phase =
  * <p>한적한 곳으로 보내는 일은 <b>지역 안에서</b> 이미 일어난다. 서버가 그 지역의
  * 상위 후보군에서 가중 무작위로 슬롯을 채우므로, 지역까지 기울일 이유가 없다.
  *
- * <p>목록은 서버가 준 것을 그대로 쓴다({@code regionOptions}). 화면에 슬러그를 박아 두면
- * 지역이 늘어도 뽑기에서만 빠진다.
+ * <p>목록은 서버가 준 것을 그대로 쓴다({@code openRegionOptions}). 화면에 슬러그를 박아 두면
+ * 지역이 늘어도 뽑기에서만 빠진다. <b>준비 중인 지역은 뽑지 않는다</b> — 자료가 없는 지역으로
+ * 초안을 만들면 서버가 후보를 못 찾아 "아무 데나"가 오류로 끝난다.
  */
 function drawRegion(): string {
-  const options = regionOptions()
+  const options = openRegionOptions()
   return options[Math.floor(Math.random() * options.length)]?.slug ?? ''
 }
 
@@ -200,7 +201,11 @@ export function RecommendPage() {
    * 주소가 그것을 도로 되돌린다.
    */
   const [searchParams] = useSearchParams()
-  const [region, setRegion] = useState(() => searchParams.get('region') ?? '')
+  // 링크로 넘어온 지역이 준비 중이면 칸을 비운 채 시작한다(PlanPage와 같은 이유)
+  const [region, setRegion] = useState(() => {
+    const requested = searchParams.get('region') ?? ''
+    return requested && isRegionOpen(requested) ? requested : ''
+  })
   const regionName = regionNameOf(region)
   /*
    * ■ <b>"아무 데나 괜찮아요"</b>. 지역을 우리가 뽑는다.
