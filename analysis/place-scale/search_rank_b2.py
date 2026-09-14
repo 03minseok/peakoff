@@ -559,8 +559,10 @@ def analyze(slug, S, found, run_dir, sims):
     csv_info = None
     if found:
         csv_info = {k: found[k] for k in ('folder', 'file', 'period', 'sha256')}; csv_info['rows'] = len(found['rows'])
+    search_all = {p: s[1]['count'] for p, s in place_state.items() if s[1] is not None}      # 예측 없는 장소까지 (발견 추천 실험용)
     return {'_internals': {'cells': cells, 'catalog': catalog, 'grades': G_after, 'search': search_after, 'targets': targets,
-                           'linked': linked, 'quiet': quiet, 'rel_static': rel_static, 'reg_static': reg_static, 'dates': dates},
+                           'linked': linked, 'quiet': quiet, 'rel_static': rel_static, 'reg_static': reg_static, 'dates': dates,
+                           'search_all': search_all, 'status': status, 'grade_info': info_after},
             'label': label, 'catalog': len(catalog), 'linked': len(linked), 'targets': len(targets), 'dates': [dates[0], dates[-1], len(dates)] if dates else [],
             'requests': N, 'csv': csv_info, 'region_mismatch_rows': sgg_mismatch, 'grade_info_after': info_after, 'grade_info_before': info_before,
             'link_row_status': dict(Counter(s[0] for s in row_state.values())), 'link_place_status': dict(Counter(s[0] for s in place_state.values())),

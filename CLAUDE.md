@@ -29,9 +29,14 @@
 2. **공사 데이터를 파일(Excel, CSV)로 받아 쓰지 않는다.** 공사 데이터는 OpenAPI 호출 형태만 인정된다.
    - 예외 하나(사용자 결정 2026-09-14): 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든
      **장소 규모 등급표** `backend/src/main/resources/scale-grades.json`(장소 ID → 소·중·대만, 검색건수 없음).
-     PLACE OFF의 규모 역전 방지 관문에만 쓰고 **점수에 넣지 않는다.** 공사 OpenAPI를 대체하지 않으며
+     PLACE OFF의 규모 역전 방지 관문에 쓰고 **점수에 넣지 않는다.** 공사 OpenAPI를 대체하지 않으며
      없어도 서비스는 돈다(`PEAKOFF_SCALE_GATE_ENABLED=false`로 끈다). 기능설명서 슬라이드 8에 출처·기준기간을 적는다.
      갱신은 `analysis/place-scale/search_rank_b2.py` → `build_scale_grades.py --only <통과 지역>`.
+   - 예외의 확장(사용자 결정 2026-09-15, 분석가 "보완 후 적용"): 같은 파일의 `discovery` 목록(예측 없음 + 지역 안 검색량이
+     중형 하한 미만인 340곳)을 **PLACE OFF 2+1 발견 슬롯의 후보**로 쓴다. 후보 여부만 알고 검색건수는 없다.
+     ⚠️ 이 용도는 파일 자료로 "추천 후보를 만드는" 것이라 관문보다 이용조건에 민감하다 — **데이터랩 이용조건은 아직
+     확인 전**이다. 문제가 되면 `PEAKOFF_DISCOVERY_ENABLED=false`로 끈다(코드 되돌리기 없음). 발견 후보 340곳의
+     품질 감사(`analysis/place-scale/b2-runs/discovery-w-*/discovery_audit_340.csv`)도 미완이다.
 3. **폐기 예정 코드 사용 금지.** 지역/분류 지정은 **법정동 코드 / 신분류 코드**를 쓴다.
    - 사용 금지: 구 `지역코드 조회`, 구 `서비스 분류코드 조회`
    - 코드상 근거: `SupportedRegion`(법정동 10자리), `PlaceCategories`(`lclsSystm1`/`lclsSystm2`)
@@ -294,7 +299,7 @@ peakoff/
 **`[기획]` 두 출처를 함께 보되 자리를 나눈다** — 지역 후보가 연관 후보보다 5~6배 많아
 그냥 섞으면 상위권을 쓸어간다. 품질이 아니라 표본 크기 문제라 가중치가 아니라 자리 보장으로 푼다.
 
-#### 6개의 문 (점수 매기기 **전**)
+#### 6개의 문 (점수 매기기 **전**) — 그리고 점수 밖의 발견 슬롯
 
 `[코드]` `KtoRecommendationProvider.scoreCandidates` / `.scoreRegional` — 두 출처가 같은 순서
 
@@ -308,6 +313,7 @@ peakoff/
 | 6 | 규모 역전 아님 (2026-09-14) | `ScaleGate.blocks(원래, 후보)` — **원래 장소 소형(1) AND 후보 대형(3)일 때만** 제외. 미상(0)은 통과. 등급은 `ScaleGradeProvider`(지금은 `ResourceScaleGradeProvider` = 데이터랩 검색순위 등급표). 막힌 후보는 `considered`에 세지 않는다 |
 | 7 | (점수 후) 최소 개선폭 | `AlternativeStandard.isWorthSuggesting` — **+5점 이상** |
 | 8 | (뽑기 전) 코스 중복 | `exclude` 파라미터로 넘어온 id 제외 |
+| +1 | (뽑은 뒤) **발견 슬롯** (2026-09-15) | `findDiscovery` — 표(`DiscoveryPool`)에 있음 · 코스 가능 분류 · 분류 호환 · 15km · **그날 자료 없음** · 코스/대안에 없음. 근접도만으로 `WeightedPicker`(Pool 3 · 1.2) 한 곳. 있으면 3번 카드를 대신하고(2+1), 없으면 3번 그대로. 앞의 두 카드는 바뀌지 않는다. 대안이 0곳이면 발견도 없다(ZERO_B 미정). 응답은 `discovery` **별도 필드** — `alternatives`에 섞지 않는다 |
 
 | 감사 항목 | 실제 구현 |
 |---|---|
@@ -390,6 +396,8 @@ Pool을 점수 내림차순으로 자른 뒤 그 안에서 확률 비례 추출.
 같은 대분류 + 반경 5km(`NearbyPlaces.DEFAULT_RADIUS_KM`) + 거리순. 점수도 날짜도 없다.
 화면은 `originQuietness === null`일 때 이 경로로 간다 (`AlternativeSheet.nearbyMode`).
 ⚠️ **대안 추천과 엔드포인트를 합치지 말 것** — 점수 자리가 빈 응답은 "아직 점수가 안 온 추천"으로 읽힌다.
+같은 이유로 2+1 발견 카드도 `alternatives` 배열이 아니라 `discovery` 필드로 따로 나가고, 화면도 다른 모양(점선 카드, 배지·추천도 없음)으로 그린다.
+발견 카드 문구에 "한적·덜 붐빔·사람 적음"을 쓰지 않는다 — 예측이 없고, 후보 자격에 쓴 검색량은 방문 수가 아니다.
 
 ### 3.4 FULL PEAKOFF — 설문 기반 코스 생성 `[부분 구현]`
 
@@ -696,6 +704,8 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 교체 근거 보존 | `sessionStorage`, 최대 60건 | `services/swapEvidence.ts` |
 | 규모 등급 경계 | 지역 안 상위 **20%** 대형 · 중간 **40%** 중형 · 하위 **40%** 소형 · 표에 없음 = 미상(통과). 동률은 같은 등급. 검색 행이 본체의 부속 시설(안내소·매표소·선착장·수영장·방파제 …)이면 등급에 쓰지 않는다(`SUB_FACILITY`) | `analysis/place-scale/build_scale_grades.py` → `resources/scale-grades.json` (10개 지역 659곳, 여수 없음) |
 | 규모 관문 스위치 | `peakoff.scale-gate.enabled` 기본 `true` (`PEAKOFF_SCALE_GATE_ENABLED`) | `ResourceScaleGradeProvider` — `false`면 전부 미상 = 관문 열림 |
+| 발견 슬롯 스위치 | `peakoff.discovery.enabled` 기본 `true` (`PEAKOFF_DISCOVERY_ENABLED`) | 같은 클래스 — `false`면 후보 없음 = 대안 3곳 전부 예측 후보(예전 그대로) |
+| 발견 후보 | 예측 없음 AND 지역 안 검색건수 < 중형 하한 AND 코스 가능 분류 AND 이름이 주차장·화장실·안내소·매표소·휴게소가 아님 — 10개 지역 340곳 | `build_scale_grades.py` → `scale-grades.json`의 `regions.*.discovery` |
 
 ⚠️ **화면이 Pool 크기(3)만큼만 요청한다.** 8개를 요청하면 "다 가져가라"와 같아 Pool이 무의미해진다.
 ⚠️ **뽑은 뒤 점수순으로 다시 정렬하지 않는다.** 정렬은 화면의 **구간 단위**까지만.
@@ -1082,6 +1092,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | 데이터 활용 설명 화면 | 구현 완료 | `/data` (`DataPage.tsx`) |
 | 공사 호출 수 확인 | 구현 완료 | `/api/quotas` · `KtoCallLog` |
 | **규모 역전 방지 관문** (PLACE OFF 문 6) | 구현 완료 (2026-09-14) | `ScaleGate` · `scale-grades.json` · 11개 지역 실측 `analysis/place-scale/b2-runs/20260914_234313` (이름 연결 보정본) |
+| **2+1 발견 슬롯** (PLACE OFF) | 구현 완료 (2026-09-15) · **이용조건·후보 감사 미완** | `DiscoveryPool` · `Discovery` · `KtoRecommendationProvider.findDiscovery` · 실측 `analysis/place-scale/RESULTS.md` 10~11절 (새 장소 263곳, 3곳 충족 91.4→95.4%, HHI 0.0299→0.0224). 검색량 가점 안은 7~9절에서 기각 |
 | **5단계 등급** | **미구현 (논의 중)** | `CongestionLevel`은 3단계 |
 | **이동수단별 거리 제한** | **미구현 (의도적 제외)** | 15km 고정 |
 | **선호 유형(여행 스타일) 문항** | **미구현 (의도적 제외)** | 후보가 쪼그라들어 걷어냄 |
@@ -1183,6 +1194,9 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 6. 규모 등급표(`scale-grades.json`)를 언제·어떤 기준기간으로 갱신할 것인가 — 지금은 경주·제주시·서귀포 202509~202608,
    나머지 7곳 202507~202606으로 갈려 있다. 여수는 집중률 자료가 비어 표에 없다. 가평·남원은 3곳 충족 하락이
    한도(1.5%p)에 가까워(1.11 · 1.24%p) 표를 갈 때마다 다시 본다
+7. 2+1 발견 슬롯의 남은 결정 — ① 데이터랩 검색순위 파일을 추천 후보 생성에 써도 되는지(이용조건, 미확인 → 안 되면
+   `PEAKOFF_DISCOVERY_ENABLED=false`) ② 발견 후보 340곳 품질 감사(도로·터널·부속 시설·중복 의심 플래그가 있는 곳)
+   ③ 최소 후보 조건 W1(지금)/W3 — W2는 쏠림이 오히려 커서 제외 ④ 대안이 0곳일 때 발견 카드만 낼지(ZERO_B, 393건 중 191건)
 
 그 밖의 열린 결정은 `docs/OPEN_DECISIONS.md`에 모아 두었다.
 

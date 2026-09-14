@@ -342,7 +342,7 @@ function Step({
   tone = 'default',
   last = false,
 }: {
-  no: number
+  no: number | string
   title: string
   body: React.ReactNode
   tone?: 'default' | 'brand'
@@ -387,8 +387,8 @@ function FlowSection() {
                 지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다. 공사 OpenAPI가 아닌 자료는
                 하나입니다 — 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든{' '}
                 <strong className="text-fg font-semibold">장소 규모 등급표</strong>(장소 ID → 소·중·대). 파일로
-                받아 서버에 실어 두며, 아래 PLACE OFF의 여덟째 문에만 씁니다. 표가 없어도 서비스는 그대로
-                돕니다.
+                받아 서버에 실어 두며, 아래 PLACE OFF의 여섯째 문과 발견 슬롯에만 씁니다. 표가 없어도 서비스는
+                그대로 돕니다.
               </>
             }
           />
@@ -919,7 +919,8 @@ function PlaceOffSection() {
         <CardHead title="① 문을 모두 통과해야 후보가 됩니다" measured="점수 매기기 이전" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           여덟 개가 <strong className="text-fg font-semibold">순서가 아니라 조건</strong>입니다. 하나라도
-          걸리면 그 자리에서 탈락하고, 점수는 통과한 것에만 매깁니다.
+          걸리면 그 자리에서 탈락하고, 점수는 통과한 것에만 매깁니다. 마지막 +1은 문이 아니라{' '}
+          <strong className="text-fg font-semibold">점수 밖의 자리</strong>입니다 — 뽑기가 끝난 뒤에 붙습니다.
         </p>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           <Gate
@@ -1007,6 +1008,26 @@ function PlaceOffSection() {
                 뒤로 미루면 고를 수 없는 곳이 후보군 자리를 차지해 목록이 이유 없이 짧아지고, 자격 심사
                 앞에 두면 "이미 담긴 후보"가 몇이었는지 몰라 <strong className="text-fg font-semibold">더
                 한적한 곳을 찾고도 "찾지 못했다"</strong>고 말하게 됩니다.
+              </>
+            }
+          />
+          <Gate
+            no="+1"
+            tone="brand"
+            last
+            title="세 장 중 한 장은 예측이 없는 작은 곳이다 — 발견 슬롯"
+            body={
+              <>
+                공사가 집중률을 예측하지 않는 장소는 한적도를 매길 수 없어 다섯째 문에서 늘 떨어집니다 —
+                사용자가 직접 검색하지 않는 한 어떤 추천에도 오르지 못하는 곳들입니다. 점수를 바꿔서는
+                구제되지 않아(실측: 작은 곳은 이미 장소 비중 <Num>39.5%</Num>보다 많은 <Num>44.7%</Num> 노출),
+                점수 <strong className="text-fg font-semibold">밖에</strong> 자리를 하나 냅니다. 대안을 다 뽑은 뒤
+                마지막 카드를 <strong className="text-fg font-semibold">예측 없음 + 지역 안 검색량이 중형 하한 미만</strong>인
+                장소(10개 지역 <Num>340</Num>곳)로 바꿉니다. 뽑는 점수는 <strong className="text-fg font-semibold">근접도뿐</strong>이고
+                검색량은 후보 자격에만 씁니다. 앞의 두 카드는 바뀌지 않습니다(실측 10개 지역 동일). 실측에서 새로 보이는 장소{' '}
+                <Num>263</Num>곳, 3곳 충족 <Num>91.4%</Num> → <Num>95.4%</Num>, 전체 노출 쏠림(HHI) <Num>0.030</Num> →{' '}
+                <Num>0.022</Num>. 이 카드에는 한적도·추천도가 없고 화면도 다른 모양으로 그립니다 — 없는 값을 채워
+                "덜 붐빈다"고 말하지 않습니다.
               </>
             }
           />
@@ -1847,7 +1868,7 @@ function RulesSection() {
     },
     {
       title: '검색량을 점수에 넣지 않습니다',
-      body: '데이터랩 검색순위는 "얼마나 알려졌나"이지 "얼마나 붐비나"가 아닙니다. 그래서 추천도에 더하거나 가중치로 쓰지 않고, 작은 곳 자리에 대표 관광지를 권하는 것을 막는 문으로만 씁니다. 서버는 검색건수 자체를 들고 있지 않고 등급(소·중·대)만 압니다.',
+      body: '데이터랩 검색순위는 "얼마나 알려졌나"이지 "얼마나 붐비나"가 아닙니다. 그래서 추천도에 더하거나 가중치로 쓰지 않습니다 — "검색량 적을수록 가점"도 실측해 봤지만 작은 곳 몇 군데로 쏠림이 커져 기각했습니다. 규모는 작은 곳 자리에 대표 관광지를 권하는 것을 막는 문과, 예측 없는 작은 곳을 마지막 카드에 세우는 발견 슬롯의 후보 자격에만 씁니다. 서버는 검색건수 자체를 들고 있지 않고 등급(소·중·대)과 후보 여부만 압니다.',
     },
     {
       title: '좌표를 지어내지 않습니다',
