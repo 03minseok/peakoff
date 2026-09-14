@@ -661,7 +661,11 @@ export function AlternativeSheet({
                   <button
                     type="button"
                     className="press border-line bg-surface hover:border-brand hover:bg-bg rounded-ui flex w-full cursor-pointer items-center gap-3 border px-3.5 py-2.5 text-left"
-                    onClick={() => onSelect(item.place.id)}
+                    onClick={() => {
+                      // 점수는 없지만 <b>어떤 길로 골랐는지</b>는 남긴다. 결과 화면이 대안·발견과 갈라 적는다.
+                      rememberSwapEvidence(item.place.id, { kind: 'nearby', distanceKm: item.distanceKm })
+                      onSelect(item.place.id)
+                    }}
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-fg truncate text-[14.5px] leading-[1.35] font-semibold tracking-[-0.01em]">
@@ -949,6 +953,7 @@ export function AlternativeSheet({
                     */
                     onClick={() => {
                       rememberSwapEvidence(alternative.place.id, {
+                        kind: 'alternative',
                         recommendation: alternative.recommendation,
                         factors: alternative.factors ?? [],
                         reason: alternative.reason,
@@ -977,7 +982,8 @@ export function AlternativeSheet({
 
             <p>⚠️ "한적한·덜 붐비는·사람 적은"이라고 쓰지 않는다. 예측이 없고, 후보 자격에 쓴
             검색량은 방문 수가 아니다. 말할 수 있는 것은 "가깝고, 아직 잘 알려지지 않은 곳"까지다.
-            교체 근거(swapEvidence)도 남기지 않는다 — 남길 점수가 없다.
+            교체 근거(swapEvidence)에는 점수 대신 <b>발견 카드에서 골랐다는 사실</b>과 거리·문구를 남긴다 —
+            진단·결과 화면이 이 자리를 음식점 같은 "예측 대상 아님"과 갈라 말해야 한다.
           */}
           {load.phase === 'loaded' && load.discovery && (
             <section
@@ -1002,7 +1008,16 @@ export function AlternativeSheet({
               <button
                 type="button"
                 className="press border-line text-fg hover:border-brand hover:bg-bg rounded-ui h-11 cursor-pointer border bg-transparent text-[14.5px] font-semibold"
-                onClick={() => onSelect(load.discovery!.place.id)}
+                onClick={() => {
+                  const found = load.discovery!
+                  rememberSwapEvidence(found.place.id, {
+                    kind: 'discovery',
+                    reason: found.reason,
+                    note: found.note,
+                    distanceKm: found.distanceKm,
+                  })
+                  onSelect(found.place.id)
+                }}
               >
                 이곳으로 가볼래요
               </button>

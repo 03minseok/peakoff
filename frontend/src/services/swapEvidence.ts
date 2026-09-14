@@ -39,31 +39,54 @@ const STORAGE_KEY = 'peakoff.swapEvidence'
 const MAX_ENTRIES = 60
 
 /** 교체 한 건의 근거. 대안 시트가 화면에 그린 것과 같은 재료다 */
-export interface SwapEvidence {
-  /** 종합 판단. factors를 반영 비율대로 합친 값 */
-  recommendation: number
-  /** 항목별 점수와 반영 비율. 서버가 준 것을 그대로 둔다 */
-  factors: ScoreFactor[]
-  /** "OO 방문객이 함께 많이 찾는 곳"처럼 그곳이 어떤 곳인지 말하는 문장 */
-  reason: string
-}
+/**
+ * 어디서 고른 장소인가. 결과 화면이 "무엇 대신 어디를"과 함께 <b>어떤 길로</b> 골랐는지를 적는다.
+ * - alternative: PLACE OFF 대안 카드 — 추천도·구성 내역이 있다
+ * - discovery:   "이런 곳도 있어요" 발견 카드(2+1) — 예측 자료가 없어 점수가 없다
+ * - nearby:      점수 없는 자리(음식점·숙박)의 "가까운 곳" 목록 — 거리뿐이다
+ */
+export type SwapKind = 'alternative' | 'discovery' | 'nearby'
+
+export type SwapEvidence =
+  | { kind: 'alternative'; recommendation: number; factors: ScoreFactor[]; reason: string }
+  | { kind: 'discovery'; reason: string; note: string; distanceKm: number }
+  | { kind: 'nearby'; distanceKm: number }
 
 /** 넣은 순서를 지키므로 <b>맨 앞이 가장 오래된 것</b>이다 */
 const memory = new Map<string, SwapEvidence>(load())
 
 /** 저장된 값이 지금 코드가 기대하는 모양인지 본다. 아니면 없는 것으로 친다. */
-function isEntry(value: unknown): value is [string, SwapEvidence] {
+/** kind가 생기기 전에 저장된 대안 근거의 모양. {@link load}가 읽을 때 kind를 채운다 */
+type LegacyEvidence = Omit<Extract<SwapEvidence, { kind: 'alternative' }>, 'kind'> & { kind?: undefined }
+
+function isEntry(value: unknown): value is [string, SwapEvidence | LegacyEvidence] {
   if (!Array.isArray(value) || value.length !== 2 || typeof value[0] !== 'string') {
     return false
   }
   const evidence = value[1] as Record<string, unknown>
-  return (
-    typeof evidence === 'object' &&
-    evidence !== null &&
-    typeof evidence.recommendation === 'number' &&
-    typeof evidence.reason === 'string' &&
-    Array.isArray(evidence.factors)
-  )
+  if (typeof evidence !== 'object' || evidence === null) {
+    return false
+  }
+  switch (evidence.kind) {
+    case 'discovery':
+      return (
+        typeof evidence.reason === 'string' &&
+        typeof evidence.note === 'string' &&
+        typeof evidence.distanceKm === 'number'
+      )
+    case 'nearby':
+      return typeof evidence.distanceKm === 'number'
+    case 'alternative':
+    case undefined:
+      // kind가 없는 것은 이 필드가 생기기 전에 저장된 대안 근거다. load()가 kind를 채운다.
+      return (
+        typeof evidence.recommendation === 'number' &&
+        typeof evidence.reason === 'string' &&
+        Array.isArray(evidence.factors)
+      )
+    default:
+      return false
+  }
 }
 
 function load(): [string, SwapEvidence][] {
@@ -73,7 +96,13 @@ function load(): [string, SwapEvidence][] {
       return []
     }
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter(isEntry) : []
+    if (!Array.isArray(parsed)) {
+      return []
+    }
+    return parsed.filter(isEntry).map(([id, evidence]): [string, SwapEvidence] =>
+      // kind가 없는 것은 이 필드가 생기기 전에 저장된 대안 근거다. 여기서 채워 준다.
+      evidence.kind === undefined ? [id, { kind: 'alternative', ...evidence }] : [id, evidence],
+    )
   } catch {
     // 저장소를 못 쓰는 환경에서도 앱은 돌아가야 한다. 근거 줄만 안 보일 뿐이다.
     return []
