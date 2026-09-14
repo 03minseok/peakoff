@@ -22,6 +22,9 @@ import com.peakoff.recommendation.domain.Alternatives;
 import com.peakoff.recommendation.domain.CandidateSource;
 import com.peakoff.recommendation.domain.RecommendationProvider;
 import com.peakoff.recommendation.domain.RecommendationScorer;
+import com.peakoff.recommendation.domain.ScaleGate;
+import com.peakoff.recommendation.domain.ScaleGrade;
+import com.peakoff.recommendation.domain.ScaleGradeProvider;
 import com.peakoff.recommendation.domain.ScoreWeights;
 import com.peakoff.recommendation.domain.ScoredPlace;
 import com.peakoff.recommendation.domain.WeightedPicker;
@@ -62,11 +65,19 @@ public class MockRecommendationProvider implements RecommendationProvider {
 	private final RecommendationScorer scorer;
 	private final WeightedPicker picker;
 
+	/**
+	 * 규모 관문의 등급. 목업 장소 ID({@code mock-*})는 등급표에 없어 전부 미상이라 결과는
+	 * 바뀌지 않지만, <b>실데이터와 같은 자리에 같은 문을 둔다</b> — 두 공급자가 다른 규칙으로
+	 * 답하면 "대안을 어떻게 고르나요"에 답이 둘이 된다.
+	 */
+	private final ScaleGradeProvider scaleGrades;
+
 	public MockRecommendationProvider(CongestionProvider congestionProvider,
-			RecommendationScorer scorer, WeightedPicker picker) {
+			RecommendationScorer scorer, WeightedPicker picker, ScaleGradeProvider scaleGrades) {
 		this.congestionProvider = congestionProvider;
 		this.scorer = scorer;
 		this.picker = picker;
+		this.scaleGrades = scaleGrades;
 	}
 
 	@Override
@@ -84,6 +95,7 @@ public class MockRecommendationProvider implements RecommendationProvider {
 			return Alternatives.originNotForecasted();
 		}
 		int originQuietness = congestionProvider.quietnessOf(origin.id(), date);
+		ScaleGrade originGrade = scaleGrades.gradeOf(origin.id());
 
 		List<ScoredPlace> considered = GyeongjuMockCatalog.places().stream()
 				.filter(candidate -> !candidate.id().equals(origin.id()))
@@ -92,6 +104,8 @@ public class MockRecommendationProvider implements RecommendationProvider {
 				.filter(candidate -> AlternativeStandard.isWithinReach(
 						Distances.betweenKm(origin, candidate)))
 				.filter(candidate -> congestionProvider.hasData(candidate.id(), date))
+				// 소형 자리에 대형 후보를 넣지 않는다. 미상은 통과다 — 실데이터와 같은 규칙.
+				.filter(candidate -> !ScaleGate.blocks(originGrade, scaleGrades.gradeOf(candidate.id())))
 				.map(candidate -> scorer.scoreAgainst(origin, candidate, date, ScoreWeights.DEFAULT))
 				.toList();
 
