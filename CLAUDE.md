@@ -724,7 +724,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 상수 | 값 | 문구 | 위치 |
 |---|---|---|---|
 | `TIER_GOOD_MIN` | **64** | `✨ 이날 가기 좋아요` | `AlternativeSheet.tsx:150` |
-| `TIER_FAIR_MIN` | **46** | `여기는 어때요` | `AlternativeSheet.tsx:151` |
+| `TIER_FAIR_MIN` | **46** | `여기는 어때요?` | `AlternativeSheet.tsx:151` |
 | 그 아래 | — | `이런 곳도 있어요` (2026-09-15, 발견 카드 제목과 같은 말·같은 카드 모양) | — |
 
 경계는 임의의 70/50이 아니라 **실측 추천도 분포의 1·3분위수**(150건, 2026-08-29).

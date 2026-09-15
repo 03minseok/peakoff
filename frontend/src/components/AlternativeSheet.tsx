@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ApiRequestError, fetchAlternatives, fetchNearby } from '../services/api'
+import { PlaceDetailSheet } from './PlaceDetailSheet'
+import { PlaceThumbnail } from './PlaceThumbnail'
 import { rememberSwapEvidence } from '../services/swapEvidence'
 import { alternativesFor, forgetAlternatives } from '../services/alternativeCache'
 import type { Alternative, CongestionLevel, DiscoveryCard, NearbyPlace } from '../types/api'
@@ -221,7 +224,7 @@ const TIER_FAIR_MIN = 46
  */
 function tierPhrase(recommendation: number): { mark: string | null; text: string } | null {
   if (recommendation >= TIER_GOOD_MIN) return { mark: '✨', text: '이날 가기 좋아요' }
-  if (recommendation >= TIER_FAIR_MIN) return { mark: null, text: '여기는 어때요' }
+  if (recommendation >= TIER_FAIR_MIN) return { mark: null, text: '여기는 어때요?' }
   /*
    * 최하 구간에도 문구를 둔다 (2026-09-15, 사용자 결정). 비워 두니 한 카드만 말이 빠져 고장처럼 보였다.
    * "이런 곳도 있어요"는 깎아내리지도 다른 장소와 견주지도 않는다 — 발견 카드 제목과 같은 말이고,
@@ -309,6 +312,16 @@ export function AlternativeSheet({
    * 다른 일이라, 둘을 구분하지 않으면 목록이 제멋대로 바뀐다.
    */
   const [redrawCount, setRedrawCount] = useState(0)
+  /**
+   * 이름을 눌러 연 장소 상세. 후보를 고르기 전에 <b>어떤 곳인지 사진·소개글로 확인</b>하는 자리다.
+   * 대안 카드는 그날의 한적도를 함께 넘기고, 발견 카드는 예측이 없어 넘기지 않는다(배지가 서지 않는다).
+   */
+  const [detail, setDetail] = useState<{
+    place: DiscoveryCard['place']
+    quietness: number | null
+    level: CongestionLevel | null
+    levelLabel: string | null
+  } | null>(null)
   // 시트가 화면을 다 덮지 않아 아래로 뒤 화면이 비친다 — 잠그지 않으면 그 부분이 따로 스크롤된다.
   // ⚠️ body가 아니라 html에 건다 — 그래야 sticky가 얼지 않는다(useScrollLock 주석).
   useScrollLock()
@@ -410,7 +423,8 @@ export function AlternativeSheet({
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      // 장소 상세가 위에 떠 있으면 그것만 닫는다 — 상세가 스스로 Escape를 듣는다
+      if (event.key === 'Escape' && detail === null) {
         onClose()
       }
     }
@@ -420,7 +434,7 @@ export function AlternativeSheet({
     return () => {
       document.removeEventListener('keydown', handleKey)
     }
-  }, [onClose])
+  }, [onClose, detail])
 
   return (
     <div
@@ -585,6 +599,27 @@ export function AlternativeSheet({
               {'예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'}
             </p>
           )}
+          {/*
+            장소 상세는 body로 띄운다. 이 패널은 열릴 때 transform 애니메이션이 걸려 fixed 자식을 가두고
+            (overflow-hidden에 잘린다), 이 시트가 z-100이라 상세(z-50)가 뒤로 숨는다.
+            포털이어도 React 이벤트는 이 패널을 거쳐 올라오므로, 패널의 stopPropagation이 시트 닫힘을 막는다.
+          */}
+          {detail &&
+            createPortal(
+              <div className="relative z-110">
+                <PlaceDetailSheet
+                  placeId={detail.place.id}
+                  placeName={detail.place.name}
+                  categoryName={detail.place.categoryName}
+                  imageUrl={detail.place.imageUrl}
+                  quietness={detail.quietness}
+                  level={detail.level}
+                  levelLabel={detail.levelLabel}
+                  onClose={() => setDetail(null)}
+                />
+              </div>,
+              document.body,
+            )}
         </header>
 
         {/* overscroll-contain: 목록을 끝까지 내려도 스크롤이 뒤 페이지로 넘어가지 않는다 */}
@@ -776,21 +811,42 @@ export function AlternativeSheet({
                       </span>
                     )}
 
-                    <span className="text-fg text-base leading-[1.35] font-semibold tracking-[-0.01em]">
-                      {alternative.place.name}
-                    </span>
+                    {/*
+                      사진은 왼쪽, 이름·분류·한적도는 오른쪽 (2026-09-15). 이름을 누르면 장소 상세(사진·주소·소개글)가
+                      이 시트 위에 뜬다 — 고르기 전에 어떤 곳인지 확인하는 자리다.
+                    */}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <PlaceThumbnail imageUrl={alternative.place.imageUrl} size="md" />
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <button
+                          type="button"
+                          className="text-fg hover:text-brand-deep cursor-pointer bg-transparent p-0 text-left text-base leading-[1.35] font-semibold tracking-[-0.01em] underline-offset-2 hover:underline"
+                          aria-label={`${alternative.place.name} 상세보기`}
+                          onClick={() =>
+                            setDetail({
+                              place: alternative.place,
+                              quietness: alternative.quietness,
+                              level: alternative.level,
+                              levelLabel: alternative.levelLabel,
+                            })
+                          }
+                        >
+                          {alternative.place.name}
+                        </button>
 
-                    {/* 한적도는 코스 편집 화면과 같은 배지로 담담하게 둔다. 판단의 원본 수치다. */}
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <span className="text-hint text-[12.5px]">
-                        {alternative.place.categoryName}
-                      </span>
-                      <CongestionBadge
-                        level={alternative.level}
-                        label={alternative.levelLabel}
-                        quietness={alternative.quietness}
-                        size="sm"
-                      />
+                        {/* 한적도는 코스 편집 화면과 같은 배지로 담담하게 둔다. 판단의 원본 수치다. */}
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                          <span className="text-hint text-[12.5px]">
+                            {alternative.place.categoryName}
+                          </span>
+                          <CongestionBadge
+                            level={alternative.level}
+                            label={alternative.levelLabel}
+                            quietness={alternative.quietness}
+                            size="sm"
+                          />
+                        </div>
+                      </div>
                     </div>
 
                     {/*
@@ -975,15 +1031,27 @@ export function AlternativeSheet({
                 <span className="text-brand-deep text-[15.5px] leading-[1.35] font-bold tracking-[-0.01em]">
                   이런 곳도 있어요
                 </span>
-                <span className="text-fg text-base leading-[1.35] font-semibold tracking-[-0.01em]">
-                  {load.discovery.place.name}
-                </span>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-                  <span className="text-hint text-[12.5px]">{load.discovery.place.categoryName}</span>
-                  <span className="text-fg font-mono text-[12.5px] font-semibold">
-                    <span className="sr-only">직선거리 </span>
-                    {formatDistance(load.discovery.distanceKm)}
-                  </span>
+                <div className="flex min-w-0 items-center gap-3">
+                  <PlaceThumbnail imageUrl={load.discovery.place.imageUrl} size="md" />
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <button
+                      type="button"
+                      className="text-fg hover:text-brand-deep cursor-pointer bg-transparent p-0 text-left text-base leading-[1.35] font-semibold tracking-[-0.01em] underline-offset-2 hover:underline"
+                      aria-label={`${load.discovery.place.name} 상세보기`}
+                      onClick={() =>
+                        setDetail({ place: load.discovery!.place, quietness: null, level: null, levelLabel: null })
+                      }
+                    >
+                      {load.discovery.place.name}
+                    </button>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                      <span className="text-hint text-[12.5px]">{load.discovery.place.categoryName}</span>
+                      <span className="text-fg font-mono text-[12.5px] font-semibold">
+                        <span className="sr-only">직선거리 </span>
+                        {formatDistance(load.discovery.distanceKm)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <p className="m-0 text-[13px] leading-[1.6] text-pretty">{load.discovery.reason}</p>
