@@ -1,0 +1,173 @@
+{
+ "rows": [
+  {
+   "variant": "NEW",
+   "big3_card_pct": 2.1,
+   "max_region": "통영",
+   "max_region_pct": 23.4,
+   "card_crowded_pct_mean": 33.3,
+   "few_visitors_line_pct": 67.5,
+   "fixed_pair_pct": 31.4,
+   "date_notice_pct": 7.2,
+   "exclusion_levels": {
+    "fill": 4.2,
+    "3": 95.8
+   },
+   "by_window": {
+    "7d": {
+     "fixed_pair_pct": 28.7,
+     "date_notice_pct": 0.0
+    },
+    "weekend": {
+     "fixed_pair_pct": 52.8,
+     "date_notice_pct": 51.9
+    },
+    "30d": {
+     "fixed_pair_pct": 11.1,
+     "date_notice_pct": 0.0
+    }
+   },
+   "region_pct": {
+    "제주시": 0.7,
+    "서귀포": 0.7,
+    "경주": 0.7,
+    "충주": 13.3,
+    "춘천": 17.1,
+    "가평": 5.6,
+    "속초": 13.2,
+    "태안": 13.2,
+    "통영": 23.4,
+    "남원": 12.1
+   }
+  },
+  {
+   "variant": "RELAX",
+   "big3_card_pct": 13.3,
+   "max_region": "통영",
+   "max_region_pct": 19.5,
+   "card_crowded_pct_mean": 33.4,
+   "few_visitors_line_pct": 59.3,
+   "fixed_pair_pct": 0.0,
+   "date_notice_pct": 5.6,
+   "exclusion_levels": {
+    "1": 30.7,
+    "2": 5.0,
+    "3": 64.4
+   },
+   "by_window": {
+    "7d": {
+     "fixed_pair_pct": 0.0,
+     "date_notice_pct": 0.0
+    },
+    "weekend": {
+     "fixed_pair_pct": 0.0,
+     "date_notice_pct": 40.7
+    },
+    "30d": {
+     "fixed_pair_pct": 0.0,
+     "date_notice_pct": 0.0
+    }
+   },
+   "region_pct": {
+    "제주시": 0.0,
+    "서귀포": 10.2,
+    "경주": 3.1,
+    "충주": 12.2,
+    "춘천": 15.2,
+    "가평": 5.7,
+    "속초": 11.7,
+    "태안": 11.3,
+    "통영": 19.5,
+    "남원": 11.2
+   }
+  }
+ ],
+ "windows": 29,
+ "draws_per_case": 444,
+ "seed": 20260915,
+ "fixed_cases": {
+  "NEW": [
+   [
+    "FOOD",
+    [
+     "속초",
+     "통영"
+    ],
+    18
+   ],
+   [
+    "WATER",
+    [
+     "태안",
+     "통영"
+    ],
+    15
+   ],
+   [
+    "NATURE",
+    [
+     "태안",
+     "통영"
+    ],
+    15
+   ],
+   [
+    "EXPERIENCE",
+    [
+     "춘천",
+     "충주"
+    ],
+    15
+   ],
+   [
+    "SHOPPING",
+    [
+     "남원",
+     "춘천"
+    ],
+    14
+   ],
+   [
+    "WATER",
+    [
+     "속초",
+     "통영"
+    ],
+    1
+   ],
+   [
+    "NATURE",
+    [
+     "속초",
+     "통영"
+    ],
+    1
+   ],
+   [
+    "EXPERIENCE",
+    [
+     "속초",
+     "충주"
+    ],
+    1
+   ],
+   [
+    "SHOPPING",
+    [
+     "남원",
+     "속초"
+    ],
+    1
+   ],
+   [
+    "SHOPPING",
+    [
+     "속초",
+     "춘천"
+    ],
+    1
+   ]
+  ],
+  "RELAX": []
+ }
+}

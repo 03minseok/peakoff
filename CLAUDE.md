@@ -566,9 +566,11 @@ LEISURE·EXPERIENCE·SHOPPING·NONE).
 1. 거르기 — 관심사 비율이 **중앙값 이상**인 지역만 (`filtersRegions()`가 true일 때만)
 2. 자르기 — 그 기간 **붐비지 않는(보통+한적, 한적도 ≥ 35) 관측 비율** 순 **위쪽 절반**, 최소 4곳(`MIN_POOL`) (2026-09-15, 한적 비율에서 바꿈)
 3. 비우기 — 공사 OpenAPI 관광빅데이터 기초지자체 방문자 수(`KtoVisitorClient`, 최근 28일 외지인+외국인, 24h 캐시)로 본
-   **방문 규모 상위 3곳을 두 카드 모두에서** 뺀다(`LARGE_REGION_COUNT`). 둘이 안 되면 뺐던 곳으로 채움(실측 4.2%)
+   **방문 규모 상위 3곳을 두 카드 모두에서** 뺀다(`LARGE_REGION_COUNT`). **남은 곳이 3곳 미만이면 2곳 → 1곳 제외로 줄인다**(`MIN_CHOICES`, 가장 큰 곳은 끝까지 빠진다).
+   둘을 뽑는데 남은 곳이 둘이면 매번 같은 조합이라서다(8081 실검증: 음식 질문 20번 모두 속초·통영). 하나만 빼도 모자라면 통 전체
 4. 뽑기 — 남은 곳에서 **균등 무작위** 2장. 가장 작은 곳에 가중하지 않는다(그 지역이 새 쏠림 대상이 된다). 표시는 뽑힌 순서
-   실측 `analysis/region-scale/RESULTS.md`: 상위 3곳 카드 21.1% → 2.1%, 한 지역 최대 23.5%(통영), 카드 붐빔 비율 34.8 → 33.3%.
+   실측 `analysis/region-scale/chat_calm_sim.py`(RESULTS.md 끝 절): 늘 3곳을 빼면 상위 3곳 카드 2.1%지만 조합이 굳는 경우 31.4%(주말 52.8%).
+   줄이는 규칙으로 굳는 경우 0%, 상위 3곳 카드 13.3%(서귀포 10.2 · 경주 3.1 · 제주시 0), 한 지역 최대 19.5%(통영), 카드 붐빔 비율 33.4%.
    스위치 `peakoff.region-scale.enabled`(`PEAKOFF_REGION_SCALE_ENABLED`) — 끄면 체급 제외·방문 규모 줄이 모두 빠진다
 
 **카드에 숫자가 없다** (2026-09-15). 목표가 지역끼리 차이를 보이는 것이 아니라 사람이 덜 몰리는 지역으로 보내는 것이라서다.
@@ -701,7 +703,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 서버 기본 limit | 5 (최대 20) | `PlaceController.DEFAULT_ALTERNATIVE_LIMIT` |
 | FULL Pool·bias | 민감도별 (∞/8/5 · 1.0/1.5/2.0) | `CrowdSensitivity` |
 | FULL 후보 풀 | **100** | `CourseDraftService.POOL_SIZE` |
-| 챗봇 카드 수 / 최소 통 | **2** / **4** | `RegionChatPicker.CARD_COUNT` / `MIN_POOL` |
+| 챗봇 카드 수 / 최소 통 / 제외 후 최소 | **2** / **4** / **3** | `RegionChatPicker.CARD_COUNT` / `MIN_POOL` / `MIN_CHOICES` |
 | 이번주 상위 비율 / 최소 | **0.35** / **5** | `QuietWeekService.TOP_SHARE` / `MIN_CANDIDATES` |
 | 난수원 | `ThreadLocalRandom` 래퍼 — **시드 고정 없음** | `global/config/RandomConfig` |
 | 세션 고정 | 메모리 Map, `planKey` 변경 시 전체 비움 | `services/alternativeCache.ts` |
@@ -779,10 +781,10 @@ MAX_RESOLVE_ATTEMPTS = 12
 |---|---|
 | 요청 | `startYmd`·`endYmd`(오늘−70일 ~ 오늘) · `numOfRows=10000` · `pageNo` 페이지 순회(최대 5) — 지역 파라미터가 없어 **전국이 한 번에** 온다(하루 807행) |
 | 사용 응답 필드 | `signguCode`(앞 5자리로 `SupportedRegion` 매칭) · `baseYmd` · `touDivCd`(1 현지인 · 2 외지인 · 3 외국인) · `touNum` · `totalCount` |
-| 쓰는 기능 | **챗봇 지역 카드의 체급만** — 둘째 카드에서 최근 28일 외지인+외국인 합 상위 3곳을 비운다 |
+| 쓰는 기능 | **챗봇 지역 카드의 체급만** — 최근 28일 외지인+외국인 합 상위 3곳을 두 카드 모두에서 비우고(남은 곳이 3곳 미만이면 2→1곳), 중앙값 아래 지역에 "최근 4주 방문이 적은 편" 줄을 붙인다 |
 | 캐시 | 24h(`TtlCache`, 빈 표 방어). 실패 시 옛 값(≤3일), 없으면 빈 표 → 체급 없이 동작 |
 | 성격 | **과거 실적**(최신 값이 조회일보다 약 한 달 늦다). 그래서 "이번 주" 판단에는 쓰지 않고 지역 크기에만 쓴다 |
-| 여수 | 응답에 없다(전남광주통합특별시 행정코드 개편 추정) → 체급 미상 = 둘째 카드 제외 대상이 아니다 |
+| 여수 | 응답에 없다(전남광주통합특별시 행정코드 개편 추정) → 체급 미상 = 제외 대상도 "방문 적은 편" 대상도 아니다 |
 
 ⚠️ **점수에 넣지 않는다.** 한적 비율과 섞으면 카드에 없는 값으로 순위가 정해진다. 자리 하나의 조건이다(PLACE OFF 2+1과 같은 문법).
 
