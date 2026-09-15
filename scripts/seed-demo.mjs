@@ -1,0 +1,212 @@
+/**
+ * 시연용 데이터를 실제 API로 넣는다 — 계정 · 저장 코스 · 여행 묶음 · 찜.
+ *
+ * DB에 직접 쓰지 않는다. 비밀번호 해시·장소 이름 스냅샷·공유 토큰을 서버가 채우게 두고,
+ * 코스 점수는 진단 API(/api/courses/diagnose)로 실제 값을 받아 저장한다 — 그래야 홈의
+ * "다른 사람들의 여행"에 진짜 점수로 뜬다. 공사 API 호출 이력도 그 과정에서 실제로 남는다.
+ *
+ * 실행:
+ *   SEED_PASSWORD=원하는비밀번호 node scripts/seed-demo.mjs
+ *   BASE_URL=https://서버주소 SEED_PASSWORD=… node scripts/seed-demo.mjs   # 배포 서버
+ *
+ * 환경변수:
+ *   BASE_URL       기본 http://localhost:8080
+ *   SEED_PASSWORD  필수. 모든 시연 계정이 같은 비밀번호를 쓴다 (8자 이상)
+ *   SEED_ACCOUNTS  기본 10
+ *
+ * 다시 돌리면 같은 계정으로 로그인해서 그 계정의 코스·여행·찜을 지우고 새로 넣는다.
+ * 의존성 없음 — Node 18+의 내장 fetch만 쓴다.
+ */
+
+const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+const PASSWORD = process.env.SEED_PASSWORD
+const ACCOUNTS = Number(process.env.SEED_ACCOUNTS ?? 10)
+
+if (!PASSWORD || PASSWORD.length < 8) {
+  console.error('SEED_PASSWORD 환경변수가 필요합니다 (8자 이상).')
+  process.exit(1)
+}
+
+/** 닉네임은 12자 이하(Member.NICKNAME_MAX_LENGTH). 홈 카드에 그대로 보인다 */
+const NICKNAMES = [
+  '여행하는 민지', '느긋한 도윤', '주말탐험가', '바다보러가자', '역사덕후 서준',
+  '한적한길', '뚜벅이 지우', '카페투어 하은', '산책하는 준서', '새벽출발',
+  '골목여행자', '사진찍는 수아',
+]
+
+/** 코스 이름 재료. 지역 이름 뒤에 붙인다 (30자 이하) */
+const COURSE_THEMES = ['느긋한 하루', '역사 산책', '바다와 노을', '골목 탐방', '가족 나들이', '혼자 떠나는', '주말 소풍', '천천히 걷기']
+const TRIP_THEMES = ['가을 여행', '주말 나들이', '올해의 여행', '다음 휴가', '부모님과']
+
+// ─── HTTP ────────────────────────────────────────────────────────────────
+
+async function api(method, path, { token, body } = {}) {
+  const response = await fetch(`${BASE_URL}/api${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await response.text()
+  const json = text ? JSON.parse(text) : {}
+  if (!response.ok || json.success === false) {
+    const error = new Error(`${method} ${path} → ${response.status} ${json.error?.message ?? text.slice(0, 200)}`)
+    error.status = response.status
+    throw error
+  }
+  return json.data
+}
+
+// ─── 무작위 ──────────────────────────────────────────────────────────────
+
+const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1))
+const pick = (items) => items[randomInt(0, items.length - 1)]
+function sample(items, count) {
+  const pool = [...items]
+  const out = []
+  while (out.length < count && pool.length > 0) {
+    out.push(pool.splice(randomInt(0, pool.length - 1), 1)[0])
+  }
+  return out
+}
+
+const addDays = (isoDate, days) => {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+
+// ─── 서버 상태 ────────────────────────────────────────────────────────────
+
+/** 코스에 담을 만한 곳만. 서버 PlaceCategories.isCourseCandidate와 CoursePage의 칩 필터를 따른다 */
+const isCourseCandidate = (place) =>
+  !['FD', 'AC', 'EV'].includes(place.categoryCode) && !/리조트|콘도/.test(place.name)
+
+async function loadCatalog() {
+  const regions = (await api('GET', '/regions')).filter((region) => region.available)
+  if (regions.length === 0) throw new Error('열린 지역이 없습니다.')
+
+  const window = await api('GET', '/dates/forecast-window')
+  // 예측 창 안의 날짜여야 점수가 나온다. 창 끝을 모르면 일주일 안으로 잡는다.
+  const lastDate = window.lastDate ?? addDays(window.firstDate, 7)
+
+  const placesByRegion = new Map()
+  for (const region of regions) {
+    const places = (await api('GET', `/places?region=${region.slug}&limit=100`)).filter(isCourseCandidate)
+    if (places.length >= 4) placesByRegion.set(region.slug, places)
+  }
+  return { regions: regions.filter((r) => placesByRegion.has(r.slug)), placesByRegion, firstDate: window.firstDate, lastDate }
+}
+
+// ─── 계정 하나 ────────────────────────────────────────────────────────────
+
+async function signupOrLogin(email, nickname) {
+  try {
+    const auth = await api('POST', '/auth/signup', {
+      body: { email, password: PASSWORD, passwordConfirm: PASSWORD, nickname, termsAgreed: true },
+    })
+    return { token: auth.token, created: true }
+  } catch (error) {
+    if (error.status !== 409) throw error
+    const auth = await api('POST', '/auth/login', { body: { email, password: PASSWORD } })
+    return { token: auth.token, created: false }
+  }
+}
+
+/** 다시 돌려도 쌓이지 않게 그 계정의 것을 전부 지운다 */
+async function clearAccount(token) {
+  for (const trip of await api('GET', '/trips', { token })) await api('DELETE', `/trips/${trip.id}`, { token })
+  for (const course of await api('GET', '/courses', { token })) await api('DELETE', `/courses/${course.id}`, { token })
+  for (const favorite of await api('GET', '/favorites', { token })) {
+    await api('DELETE', `/favorites/${encodeURIComponent(favorite.placeId)}`, { token })
+  }
+}
+
+async function buildCourse(token, catalog, region) {
+  const places = catalog.placesByRegion.get(region.slug)
+  const nights = randomInt(0, 2)
+  // 시작일: 창 안에서 여행 마지막 날까지 들어가게. 오늘 당일은 피한다.
+  const latestStart = addDays(catalog.lastDate, -nights)
+  const span = Math.max(0, daysBetween(catalog.firstDate, latestStart) - 1)
+  const startDate = addDays(catalog.firstDate, 1 + randomInt(0, span))
+
+  const slots = []
+  const used = new Set()
+  for (let day = 1; day <= nights + 1; day++) {
+    const count = randomInt(3, 5)
+    const chosen = sample(places.filter((p) => !used.has(p.id)), count)
+    chosen.forEach((place, index) => {
+      used.add(place.id)
+      slots.push({ day, order: index + 1, placeId: place.id })
+    })
+  }
+
+  const diagnosis = await api('POST', '/courses/diagnose', { body: { region: region.slug, startDate, nights, slots } })
+  const name = `${region.name} ${pick(COURSE_THEMES)}`.slice(0, 30)
+  return api('POST', '/courses', {
+    token,
+    body: {
+      name,
+      region: region.slug,
+      startDate,
+      nights,
+      totalQuietness: diagnosis.totalQuietness,
+      diagnosedCount: diagnosis.diagnosedCount,
+      forecastTargetCount: diagnosis.forecastTargetCount,
+      isPublic: Math.random() < 0.7,
+      slots,
+    },
+  })
+}
+
+async function seedAccount(index, catalog) {
+  const email = `demo${String(index).padStart(2, '0')}@peakoff.test`
+  const nickname = NICKNAMES[(index - 1) % NICKNAMES.length]
+  const { token, created } = await signupOrLogin(email, nickname)
+  await clearAccount(token)
+
+  // 한 계정이 한두 지역에 몰리게 — 실제 사용자처럼
+  const homeRegions = sample(catalog.regions, randomInt(1, 2))
+  const courses = []
+  for (let i = 0; i < randomInt(2, 4); i++) {
+    courses.push(await buildCourse(token, catalog, pick(homeRegions)))
+  }
+
+  const trips = []
+  for (let i = 0; i < randomInt(1, 2); i++) {
+    const trip = await api('POST', '/trips', { token, body: { name: `${pick(homeRegions).name} ${pick(TRIP_THEMES)}`.slice(0, 30) } })
+    for (const course of sample(courses, randomInt(1, courses.length))) {
+      await api('POST', `/trips/${trip.id}/courses`, { token, body: { courseId: course.id } })
+    }
+    trips.push(trip)
+  }
+
+  const favoritePool = homeRegions.flatMap((region) => catalog.placesByRegion.get(region.slug))
+  const favorites = sample(favoritePool, randomInt(3, 5))
+  for (const place of favorites) await api('PUT', `/favorites/${encodeURIComponent(place.id)}`, { token })
+
+  const scored = courses.filter((c) => c.totalQuietness !== null).length
+  console.log(
+    `${created ? '가입' : '로그인'} ${email} (${nickname}) — 코스 ${courses.length}개(점수 ${scored}개) · 여행 ${trips.length}개 · 찜 ${favorites.length}곳 · ${homeRegions.map((r) => r.name).join('/')}`,
+  )
+}
+
+// ─── main ────────────────────────────────────────────────────────────────
+
+const catalog = await loadCatalog()
+console.log(`${BASE_URL} — 지역 ${catalog.regions.length}곳, 예측 창 ${catalog.firstDate} ~ ${catalog.lastDate}`)
+
+let failed = 0
+for (let i = 1; i <= ACCOUNTS; i++) {
+  try {
+    await seedAccount(i, catalog)
+  } catch (error) {
+    failed++
+    console.error(`demo${String(i).padStart(2, '0')} 실패: ${error.message}`)
+  }
+}
+console.log(failed === 0 ? `\n완료. 비밀번호는 전부 SEED_PASSWORD 값입니다.` : `\n${failed}개 계정 실패.`)
+process.exit(failed === 0 ? 0 : 1)
