@@ -36,6 +36,9 @@ const DEBOUNCE_MS = 250
 /** 검색 전에 보여줄 추천 장소 수 */
 const PICK_COUNT = 6
 
+/** 그중 펼치지 않아도 보이는 수. 390px에서 칩 두 줄 안쪽이다 */
+const PICK_PREVIEW_COUNT = 3
+
 /** 추천 장소를 섞어 뽑을 대표 관광지 수. 서버 검색 limit 상한(100)과 같다 */
 const REPRESENTATIVE_POOL = 100
 
@@ -63,25 +66,65 @@ function shuffle<T>(items: T[]): T[] {
 const ICON_BUTTON =
   'press grid h-9 w-9 place-items-center cursor-pointer rounded-chip bg-transparent text-[15px] text-muted hover:bg-bg hover:text-fg disabled:cursor-not-allowed disabled:text-line disabled:hover:bg-transparent'
 
-/** 검색 전 장소 칩 한 줄. 누르면 지금 일차에 담는다. 담긴 곳은 체크로 알려만 준다 */
+/**
+ * 검색 전 장소 칩 한 무리. 누르면 지금 일차에 담고, 체크된 칩을 다시 누르면 그날에서 뺀다.
+ *
+ * <p><b>previewCount</b>만큼만 먼저 보이고 나머지는 펼쳐야 보인다. 0이면 제목만 선 채 접혀 있다 —
+ * 칩이 길게 늘어서면 아래의 코스 목록이 첫 화면 밖으로 밀려난다.
+ */
 function PlaceChips({
   title,
   places,
-  chosenCounts,
-  onAdd,
+  addedIds,
+  onToggle,
+  previewCount,
 }: {
   title: string
   places: Place[]
-  chosenCounts: Map<string, number>
-  onAdd: (placeId: string) => void
+  /** 지금 일차에 담긴 장소 id. 체크 표시는 여행 전체가 아니라 이 날 기준이다 — 누르면 이 날에서 빠지므로 */
+  addedIds: readonly string[]
+  onToggle: (placeId: string) => void
+  previewCount: number
 }) {
+  const [open, setOpen] = useState(false)
+  const hiddenCount = places.length - previewCount
+  const shown = open ? places : places.slice(0, previewCount)
   return (
-    <>
-      <p className="text-hint mb-2 text-[12.5px]">{title}</p>
-      <ul className="mb-3 flex flex-wrap gap-2">
-        {places.map((place) => {
-          const addedCount = chosenCounts.get(place.id) ?? 0
-          const added = addedCount > 0
+    <div className="mb-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-hint m-0 text-[12.5px]">
+          {title}
+          {previewCount === 0 && ` ${places.length}곳`}
+        </p>
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+            className="touch-hitbox text-brand-deep inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[12.5px] font-semibold"
+          >
+            {open ? '접기' : previewCount === 0 ? '펼치기' : `${hiddenCount}곳 더 보기`}
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`transition-transform ${open ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            >
+              <path d="M2 3.5 5 6.5l3-3" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {shown.length > 0 && (
+      <ul className="flex flex-wrap gap-2">
+        {shown.map((place) => {
+          const added = addedIds.includes(place.id)
           return (
             <li key={place.id} className="max-w-full">
               <button
@@ -91,10 +134,9 @@ function PlaceChips({
                     ? 'border-brand-soft bg-brand-tint text-brand-deep'
                     : 'border-line bg-surface text-fg hover:border-brand-soft'
                 }`}
-                onClick={() => onAdd(place.id)}
-                aria-label={
-                  added ? `${place.name} 한 번 더 담기 (${addedCount}번 담김)` : `${place.name} 담기`
-                }
+                onClick={() => onToggle(place.id)}
+                aria-pressed={added}
+                aria-label={added ? `${place.name} 빼기` : `${place.name} 담기`}
               >
                 <svg
                   width="12"
@@ -116,7 +158,8 @@ function PlaceChips({
           )
         })}
       </ul>
-    </>
+      )}
+    </div>
   )
 }
 
@@ -294,6 +337,24 @@ export function CoursePage() {
   const currentDayPlaceIds = useMemo(
     () => state.days[currentDay - 1] ?? [],
     [state.days, currentDay],
+  )
+
+  /**
+   * 칩 누르기 — 이 날에 없으면 담고, 있으면 뺀다.
+   *
+   * <p>같은 곳이 이 날 두 번 담겼으면 <b>마지막 것</b>만 뺀다. 칩은 방금 담은 것을 되돌리는 자리라
+   * 먼저 짜 둔 앞쪽 칸을 건드리지 않는다. 검색 결과의 "추가" 버튼은 그대로 여러 번 담는다.
+   */
+  const togglePlace = useCallback(
+    (placeId: string) => {
+      const index = currentDayPlaceIds.lastIndexOf(placeId)
+      if (index >= 0) {
+        removePlace(currentDay, index)
+      } else {
+        addPlace(currentDay, placeId)
+      }
+    },
+    [currentDayPlaceIds, currentDay, addPlace, removePlace],
   )
 
   /**
@@ -493,32 +554,37 @@ export function CoursePage() {
           )}
 
           {/*
-            ■ 검색 전: 찜한 장소 → 추천 장소(대표 관광지 무작위) → 설문 추천 입구
+            ■ 검색 전: 추천 장소(3곳 + 더 보기) → 찜한 장소(접힘) → 설문 추천 입구
+
+            칩을 다 펼쳐 두면 아래 코스 목록이 첫 화면 밖으로 밀려나, 담은 결과가 안 보인다.
+            추천은 몇 곳만 먼저 보이고, 찜은 제목만 선다.
 
             <p>설문 추천 입구는 ⚠️ <b>코스가 비어 있을 때만</b> 보인다 — 설문 추천은 코스를
             새로 만들어 통째로 갈아 끼우므로, 이미 담기 시작한 사람을 보내면 담은 것을 잃는다.
           */}
+          {!keyword.trim() && picks.length > 0 && (
+            <PlaceChips
+              title="추천 장소"
+              places={picks}
+              addedIds={currentDayPlaceIds}
+              onToggle={togglePlace}
+              previewCount={PICK_PREVIEW_COUNT}
+            />
+          )}
+
           {/*
             찜한 장소 (2026-09-15). 로그인 회원만, <b>이 코스의 지역에 든 찜만</b> 세운다 —
             검색이 지역 안으로 닫혀 있어 다른 지역 장소를 담으면 진단·교체가 엇갈린다.
             찜 목록은 FavoriteProvider가 이미 들고 있어 따로 부르지 않는다.
+            추천 칩과 같은 곳이 겹쳐도 체크 표시가 같은 값을 보므로 어긋나지 않는다.
           */}
           {!keyword.trim() && favoritePlaces.length > 0 && (
             <PlaceChips
               title="찜한 장소"
               places={favoritePlaces}
-              chosenCounts={chosenCounts}
-              onAdd={(placeId) => addPlace(currentDay, placeId)}
-            />
-          )}
-
-          {!keyword.trim() && picks.length > 0 && (
-            <PlaceChips
-              title="추천 장소"
-              /* 찜한 줄에 이미 선 곳은 한 번만 보인다 */
-              places={picks.filter((pick) => !favoritePlaces.some((place) => place.id === pick.id))}
-              chosenCounts={chosenCounts}
-              onAdd={(placeId) => addPlace(currentDay, placeId)}
+              addedIds={currentDayPlaceIds}
+              onToggle={togglePlace}
+              previewCount={0}
             />
           )}
 
