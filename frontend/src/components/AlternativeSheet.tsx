@@ -374,7 +374,13 @@ export function AlternativeSheet({
               ? null
               : result.alternatives.length > 0
                 ? '남은 후보가 이미 이 날 코스에 담겨 있어요.'
-                : result.statusMessage
+                : result.status === 'ALREADY_QUIET'
+                  ? /*
+                     * 서버 문구는 "여기는 그날 이미…"다. "여기"가 어디인지 시트 안에서 흐려서
+                     * 장소 이름으로 바꿔 쓰고, 날짜는 시트 머리에 있어 "그날"도 뺀다(2026-09-15).
+                     */
+                    `${withJosa(originName, '은/는')} 이미 평소보다 한적할 것 같아요.\n굳이 바꾸지 않아도 좋아요.`
+                  : result.statusMessage
           /*
            * 발견 카드도 코스에 이미 담긴 곳이면 뺀다. 서버가 코스 목록(exclude)을 받아 거르지만,
            * 화면이 대안에 거는 같은 필터를 여기에도 건다 — 두 카드가 다른 규칙을 타면 안 된다.
