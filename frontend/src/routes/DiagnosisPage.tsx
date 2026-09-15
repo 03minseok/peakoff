@@ -888,7 +888,7 @@ export function DiagnosisPage() {
                               ? 'border-line bg-surface text-fg hover:bg-bg border'
                               : 'bg-fg hover:bg-fg/85 text-white'
                           }`}
-                          onClick={() => applyDate(row.date, row.base)}
+                          onClick={() => applyDate(row.date, row.base === true)}
                         >
                           {row.base ? '되돌리기' : '이 날짜로'}
                         </button>
