@@ -140,3 +140,6 @@ analysis/forecast-drift/*.json
 
 # B2 실험의 공사 응답·서버 진단 스냅샷(실행당 20MB대) — 원자료는 커밋하지 않는다. 결과 CSV·보고서만 남긴다.
 analysis/place-scale/b2-runs/*/snapshots/
+
+# 집중률 곡선 검토 원자료 (2026-09-15) — 집계는 RESULTS.md
+analysis/concentration-curve/snapshots/
