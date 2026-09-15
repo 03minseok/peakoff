@@ -125,26 +125,67 @@ async function clearAccount(token) {
   }
 }
 
-async function buildCourse(token, catalog, region) {
-  const places = catalog.placesByRegion.get(region.slug)
-  const nights = randomInt(0, 2)
+/** 한적 등급의 하한. 서버 CongestionLevel.QUIET_THRESHOLD와 같다 */
+const QUIET_THRESHOLD = 65
+
+/**
+ * 시연 코스 중 한적 코스의 몫 (2026-09-16).
+ *
+ * 무작위로 담으면 평균이 거의 늘 "보통"이라 홈의 "다른 사람들의 여행"이 한 가지 색이었다.
+ * 이 몫만큼은 <b>그 방문일에 실제로 한적 예측인 곳</b>(/api/places/quiet)으로 담고, 진단 점수가
+ * 한적이 나올 때까지 날짜를 바꿔 다시 짠다. 점수를 지어내지 않는다 — 전부 진단 API가 준 값이다.
+ */
+const QUIET_COURSE_SHARE = 0.6
+const QUIET_ATTEMPTS = 5
+
+function randomStart(catalog, nights) {
   // 시작일: 창 안에서 여행 마지막 날까지 들어가게. 오늘 당일은 피한다.
   const latestStart = addDays(catalog.lastDate, -nights)
   const span = Math.max(0, daysBetween(catalog.firstDate, latestStart) - 1)
-  const startDate = addDays(catalog.firstDate, 1 + randomInt(0, span))
+  return addDays(catalog.firstDate, 1 + randomInt(0, span))
+}
 
+function randomSlots(places, nights) {
   const slots = []
   const used = new Set()
   for (let day = 1; day <= nights + 1; day++) {
-    const count = randomInt(3, 5)
-    const chosen = sample(places.filter((p) => !used.has(p.id)), count)
+    const chosen = sample(places.filter((p) => !used.has(p.id)), randomInt(3, 5))
     chosen.forEach((place, index) => {
       used.add(place.id)
       slots.push({ day, order: index + 1, placeId: place.id })
     })
   }
+  return slots
+}
 
-  const diagnosis = await api('POST', '/courses/diagnose', { body: { region: region.slug, startDate, nights, slots } })
+/** 날마다 그날 한적 예측인 곳에서 3~4곳. 모자라면 그날은 있는 만큼만 담는다 */
+async function quietSlots(region, startDate, nights) {
+  const slots = []
+  const used = new Set()
+  for (let day = 1; day <= nights + 1; day++) {
+    const date = addDays(startDate, day - 1)
+    const spots = (await api('GET', `/places/quiet?region=${region.slug}&date=${date}&limit=6`))
+      .map((spot) => spot.place)
+      .filter((place) => isCourseCandidate(place) && !used.has(place.id))
+    sample(spots, randomInt(3, 4)).forEach((place, index) => {
+      used.add(place.id)
+      slots.push({ day, order: index + 1, placeId: place.id })
+    })
+  }
+  return slots
+}
+
+async function buildCourse(token, catalog, region, wantQuiet) {
+  const places = catalog.placesByRegion.get(region.slug)
+  let nights, startDate, slots, diagnosis
+  for (let attempt = 1; attempt <= (wantQuiet ? QUIET_ATTEMPTS : 1); attempt++) {
+    nights = wantQuiet ? randomInt(0, 1) : randomInt(0, 2)
+    startDate = randomStart(catalog, nights)
+    slots = wantQuiet ? await quietSlots(region, startDate, nights) : randomSlots(places, nights)
+    if (slots.length < 2) slots = randomSlots(places, nights)
+    diagnosis = await api('POST', '/courses/diagnose', { body: { region: region.slug, startDate, nights, slots } })
+    if (!wantQuiet || (diagnosis.totalQuietness ?? 0) >= QUIET_THRESHOLD) break
+  }
   const name = `${region.name} ${pick(COURSE_THEMES)}`.slice(0, 30)
   return api('POST', '/courses', {
     token,
@@ -222,11 +263,14 @@ for (let i = 1; i <= ACCOUNTS; i++) {
  * 실제로 그랬다(2026-09-16). 돌아가며 넣으면 마지막 12개가 열 사람 것이 된다.
  */
 const rounds = Math.max(0, ...accounts.map((a) => a.courseTarget))
+let courseIndex = 0
 for (let round = 0; round < rounds; round++) {
   for (const account of accounts) {
     if (account.courses.length >= account.courseTarget) continue
+    // 다섯 개 중 셋이 한적 코스 — 저장 순서 전체에 고르게 섞여 홈의 최근 12개에도 반 넘게 든다
+    const wantQuiet = (courseIndex++ % 5) < Math.round(QUIET_COURSE_SHARE * 5)
     try {
-      account.courses.push(await buildCourse(account.token, catalog, pick(account.homeRegions)))
+      account.courses.push(await buildCourse(account.token, catalog, pick(account.homeRegions), wantQuiet))
     } catch (error) {
       console.error(`${account.email} 코스 저장 실패: ${error.message}`)
     }
@@ -242,5 +286,8 @@ for (const account of accounts) {
     console.error(`${account.email} 실패: ${error.message}`)
   }
 }
+const allCourses = accounts.flatMap((a) => a.courses)
+const quietCourses = allCourses.filter((c) => (c.totalQuietness ?? 0) >= QUIET_THRESHOLD).length
+console.log(`\n코스 ${allCourses.length}개 중 한적(${QUIET_THRESHOLD}+) ${quietCourses}개`)
 console.log(failed === 0 ? `\n완료. 비밀번호는 전부 SEED_PASSWORD 값입니다.` : `\n${failed}개 계정 실패.`)
 process.exit(failed === 0 ? 0 : 1)
