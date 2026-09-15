@@ -332,6 +332,31 @@ public final class PlaceCategories {
 	}
 
 	/**
+	 * 장소 단위로 묻는다 — 분류로는 말을 걸지 않는 쇼핑이라도 <b>이름에 "시장"이 들면 관광지로 친다</b>
+	 * (2026-09-16).
+	 *
+	 * <p>쇼핑을 침묵시킨 이유는 상점·기념품 가게였다({@link #ANNOUNCE_MISSING}). 그런데 공사가
+	 * 예측하는 쇼핑은 시장뿐이고, 시장은 관광 대상으로 담는 곳이다. 한데 묶어 두니 예측이 없는
+	 * 시장이 진단에서 아무 설명 없이 점수 칸만 비었다.
+	 *
+	 * <p>⚠️ 이름 연결은 그대로 완전 일치만이다({@link #requiresExactNameMatch}). 여기서 바꾸는 것은
+	 * "자료가 없을 때 말을 거는가"와 그에 따른 총점 분모뿐이다.
+	 */
+	public static boolean announcesMissingForecast(Place place) {
+		if (place == null) {
+			return false;
+		}
+		return announcesMissingForecast(place.category())
+				|| (isShopping(place.category()) && place.name().contains(MARKET_WORD));
+	}
+
+	private static final String MARKET_WORD = "시장";
+
+	private static boolean isShopping(PlaceCategory category) {
+		return category != null && "SH".equals(category.code());
+	}
+
+	/**
 	 * 설문 코스의 슬롯에 올릴 수 있는 분류인가.
 	 *
 	 * <p>분류를 모르는 장소({@code null})는 <b>올리지 않는다.</b> 무엇인지 모르는 것을
