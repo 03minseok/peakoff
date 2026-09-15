@@ -162,19 +162,25 @@ async function buildCourse(token, catalog, region) {
   })
 }
 
-async function seedAccount(index, catalog) {
+async function prepareAccount(index, catalog) {
   const email = `demo${String(index).padStart(2, '0')}@peakoff.test`
   const nickname = NICKNAMES[(index - 1) % NICKNAMES.length]
   const { token, created } = await signupOrLogin(email, nickname)
   await clearAccount(token)
-
-  // 한 계정이 한두 지역에 몰리게 — 실제 사용자처럼
-  const homeRegions = sample(catalog.regions, randomInt(1, 2))
-  const courses = []
-  for (let i = 0; i < randomInt(2, 4); i++) {
-    courses.push(await buildCourse(token, catalog, pick(homeRegions)))
+  return {
+    email,
+    nickname,
+    token,
+    created,
+    // 한 계정이 한두 지역에 몰리게 — 실제 사용자처럼
+    homeRegions: sample(catalog.regions, randomInt(1, 2)),
+    courseTarget: randomInt(2, 4),
+    courses: [],
   }
+}
 
+async function finishAccount(account, catalog) {
+  const { token, homeRegions, courses } = account
   const trips = []
   for (let i = 0; i < randomInt(1, 2); i++) {
     const trip = await api('POST', '/trips', { token, body: { name: `${pick(homeRegions).name} ${pick(TRIP_THEMES)}`.slice(0, 30) } })
@@ -190,7 +196,7 @@ async function seedAccount(index, catalog) {
 
   const scored = courses.filter((c) => c.totalQuietness !== null).length
   console.log(
-    `${created ? '가입' : '로그인'} ${email} (${nickname}) — 코스 ${courses.length}개(점수 ${scored}개) · 여행 ${trips.length}개 · 찜 ${favorites.length}곳 · ${homeRegions.map((r) => r.name).join('/')}`,
+    `${account.created ? '가입' : '로그인'} ${account.email} (${account.nickname}) — 코스 ${courses.length}개(점수 ${scored}개) · 여행 ${trips.length}개 · 찜 ${favorites.length}곳 · ${homeRegions.map((r) => r.name).join('/')}`,
   )
 }
 
@@ -199,13 +205,41 @@ async function seedAccount(index, catalog) {
 const catalog = await loadCatalog()
 console.log(`${BASE_URL} — 지역 ${catalog.regions.length}곳, 예측 창 ${catalog.firstDate} ~ ${catalog.lastDate}`)
 
-let failed = 0
+const accounts = []
 for (let i = 1; i <= ACCOUNTS; i++) {
   try {
-    await seedAccount(i, catalog)
+    accounts.push(await prepareAccount(i, catalog))
+  } catch (error) {
+    console.error(`demo${String(i).padStart(2, '0')} 준비 실패: ${error.message}`)
+  }
+}
+
+/*
+ * 코스는 계정을 돌아가며 한 개씩 저장한다.
+ *
+ * 홈의 "다른 사람들의 여행"은 <b>최근 저장된 12개</b>에서 공개 코스를 고른다. 계정 순서대로
+ * 몰아 넣으면 마지막 한두 계정의 코스만 그 12개에 들어가 홈에 두 사람만 보인다 —
+ * 실제로 그랬다(2026-09-16). 돌아가며 넣으면 마지막 12개가 열 사람 것이 된다.
+ */
+const rounds = Math.max(0, ...accounts.map((a) => a.courseTarget))
+for (let round = 0; round < rounds; round++) {
+  for (const account of accounts) {
+    if (account.courses.length >= account.courseTarget) continue
+    try {
+      account.courses.push(await buildCourse(account.token, catalog, pick(account.homeRegions)))
+    } catch (error) {
+      console.error(`${account.email} 코스 저장 실패: ${error.message}`)
+    }
+  }
+}
+
+let failed = ACCOUNTS - accounts.length
+for (const account of accounts) {
+  try {
+    await finishAccount(account, catalog)
   } catch (error) {
     failed++
-    console.error(`demo${String(i).padStart(2, '0')} 실패: ${error.message}`)
+    console.error(`${account.email} 실패: ${error.message}`)
   }
 }
 console.log(failed === 0 ? `\n완료. 비밀번호는 전부 SEED_PASSWORD 값입니다.` : `\n${failed}개 계정 실패.`)
