@@ -857,7 +857,7 @@ export function askRegionChat(question: string, signal?: AbortSignal): Promise<C
 export function fetchChatLines(
   question: string,
   interest: string | null,
-  regions: { slug: string; quietShare: number | null }[],
+  regions: { slug: string }[],
   signal?: AbortSignal,
 ): Promise<ChatLines> {
   return apiRequest<ChatLines>('/chat/regions/lines', {
