@@ -9,7 +9,7 @@ import { LEVEL_SOLID } from './levelStyles'
 import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { PEAK_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 장소가 그날 어떤지 한 마디로. 배지의 등급 이름(한적·보통·붐빔)을 <b>문장에 넣을 수
@@ -304,9 +304,6 @@ export function AlternativeSheet({
    * 다른 일이라, 둘을 구분하지 않으면 목록이 제멋대로 바뀐다.
    */
   const [redrawCount, setRedrawCount] = useState(0)
-  /** 한적도 기준 설명(ⓘ)을 폈는가. 시트를 열 때마다 접힌 채로 시작한다 */
-  const [basisOpen, setBasisOpen] = useState(false)
-
   // 시트가 화면을 다 덮지 않아 아래로 뒤 화면이 비친다 — 잠그지 않으면 그 부분이 따로 스크롤된다.
   // ⚠️ body가 아니라 html에 건다 — 그래야 sticky가 얼지 않는다(useScrollLock 주석).
   useScrollLock()
@@ -546,24 +543,11 @@ export function AlternativeSheet({
               <span className="text-hint">·</span>
               <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
               <span className="text-hint">· 한적도 {originQuietness}</span>
-              {/*
-                한적도 기준 설명은 <b>눌러야 편다</b> (2026-09-15). 매번 한 줄을 차지하던 문장이라
-                시트 머리가 길었다. 모바일에서 hover 툴팁은 안 보이므로 버튼으로 연다.
-              */}
-              <button
-                type="button"
-                className="text-hint hover:text-fg inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[13px] leading-none"
-                aria-label="한적도 기준 설명"
-                aria-expanded={basisOpen}
-                onClick={() => setBasisOpen((open) => !open)}
-              >
-                ⓘ
-              </button>
             </p>
           )}
-          {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
-          {basisOpen && originLevel !== null && !nearbyMode && (
-            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{RELATIVE_BASIS_NOTE}</p>
+          {/* 한적도가 무엇을 기준으로 한 값인지 — 문장은 constants/copy 한 곳에만 있다 */}
+          {originLevel !== null && !nearbyMode && (
+            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{PEAK_BASIS_NOTE}</p>
           )}
           {/*
             무엇을 기준으로 줄 세웠는지 첫 줄에서 밝힌다.
