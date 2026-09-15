@@ -1,3 +1,4 @@
+import { DATALAB_ATTRIBUTION } from '../constants/copy'
 import { useEffect, useState } from 'react'
 import { CongestionBadge } from '../components/CongestionBadge'
 import { defaultRegionSlug, regionNameOf, regionOptions } from '../constants/regions'
@@ -373,7 +374,7 @@ function FlowSection() {
   return (
     <Section
       id="flow"
-      lead="공사 데이터는 파일로 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다. 예외는 장소 규모 등급표 하나뿐이고, 그것은 공사 데이터가 아닙니다."
+      lead="공사 데이터는 파일로 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다. 예외는 장소 규모 등급표 하나뿐이고, 그것은 OpenAPI가 아니라 한국관광 데이터랩에서 내려받은 파일을 가공한 것입니다."
     >
       <div className={`${CARD} p-4.5`}>
         <ol className="m-0 flex list-none flex-col p-0">
@@ -388,7 +389,8 @@ function FlowSection() {
                 하나입니다 — 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든{' '}
                 <strong className="text-fg font-semibold">장소 규모 등급표</strong>(장소 ID → 소·중·대). 파일로
                 받아 서버에 실어 두며, 아래 PLACE OFF의 여섯째 문과 발견 슬롯에만 씁니다. 표가 없어도 서비스는
-                그대로 돕니다.
+                그대로 돕니다. 이용 조건은 한국관광공사에 문의해 확인했습니다(2026-09-15 회신 — 출처 표기 후 이용 가능).
+                표기: <span className="text-fg">{DATALAB_ATTRIBUTION}</span>
               </>
             }
           />

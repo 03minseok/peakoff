@@ -1,3 +1,4 @@
+import { DATALAB_ATTRIBUTION } from '../constants/copy'
 import { Link, Outlet } from 'react-router'
 import { BrandLockup } from './BrandMark'
 import { HeaderAboutLink, HeaderAuthAction, HeaderNav, MobileMenu } from './Nav'
@@ -87,8 +88,13 @@ export function Layout() {
         <p>형식은 공고 FAQ 그대로 {@code 출처: ⓒ한국관광공사}(콜론). 텍스트만 — 공사 CI/BI
         이미지는 쓸 수 없다. {@code TourAPI}처럼 API 이름 단독 표기는 지양.
       */}
-      <footer className="max-w-app text-hint mx-auto w-full px-4.5 pb-6 text-center text-[11px] md:px-6 lg:px-8">
-        출처: ⓒ한국관광공사
+      {/*
+        데이터랩 표기를 한 줄 더 둔다(2026-09-15). PLACE OFF의 규모 관문과 발견 카드가 데이터랩 검색순위를
+        가공해 쓰고, 공사 회신이 "출처 표기 후 이용"을 조건으로 걸었다. 형식은 constants/copy 한 곳에 있다.
+      */}
+      <footer className="max-w-app text-hint mx-auto flex w-full flex-col items-center gap-0.5 px-4.5 pb-6 text-center text-[11px] md:px-6 lg:px-8">
+        <span>출처: ⓒ한국관광공사</span>
+        <span>{DATALAB_ATTRIBUTION}</span>
       </footer>
     </div>
   )

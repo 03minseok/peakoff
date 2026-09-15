@@ -34,9 +34,11 @@
      갱신은 `analysis/place-scale/search_rank_b2.py` → `build_scale_grades.py --only <통과 지역>`.
    - 예외의 확장(사용자 결정 2026-09-15, 분석가 "보완 후 적용"): 같은 파일의 `discovery` 목록(예측 없음 + 지역 안 검색량이
      중형 하한 미만인 340곳)을 **PLACE OFF 2+1 발견 슬롯의 후보**로 쓴다. 후보 여부만 알고 검색건수는 없다.
-     ⚠️ 이 용도는 파일 자료로 "추천 후보를 만드는" 것이라 관문보다 이용조건에 민감하다 — **데이터랩 이용조건은 아직
-     확인 전**이다. 문제가 되면 `PEAKOFF_DISCOVERY_ENABLED=false`로 끈다(코드 되돌리기 없음). 발견 후보 340곳의
-     품질 감사(`analysis/place-scale/b2-runs/discovery-w-*/discovery_audit_340.csv`)도 미완이다.
+     **이용조건 확인됨 (2026-09-15, 한국관광공사 관광데이터허브팀 회신)**: 출처 표기 후 이용 가능. 우리는 등급으로 가공해 쓰므로
+     표기 형식은 `데이터 제공 : 한국관광공사(한국관광 데이터랩), 지역별 관광지 검색순위(데이터제공사)` — 이 표기를 화면에 둔다
+     (사이트 하단 · /data). 원본 수치를 쓰면 `출처 : 한국관광 데이터랩 (검색일: YYYY-M-D)` 형식이지만 우리는 원본을 노출하지 않는다.
+     공모전 접수페이지의 파일데이터 조항은 이 회신과 별개로 미확인. 끄는 스위치 `PEAKOFF_DISCOVERY_ENABLED` · `PEAKOFF_SCALE_GATE_ENABLED`는 그대로 둔다.
+     발견 후보 340곳의 품질 감사(`analysis/place-scale/b2-runs/discovery-w-*/discovery_audit_340.csv`)는 미완이다.
 3. **폐기 예정 코드 사용 금지.** 지역/분류 지정은 **법정동 코드 / 신분류 코드**를 쓴다.
    - 사용 금지: 구 `지역코드 조회`, 구 `서비스 분류코드 조회`
    - 코드상 근거: `SupportedRegion`(법정동 10자리), `PlaceCategories`(`lclsSystm1`/`lclsSystm2`)
