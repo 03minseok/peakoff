@@ -9,7 +9,7 @@ import { LEVEL_SOLID } from './levelStyles'
 import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { QUIETNESS_BASIS_NOTE, RECOMMENDATION_NOTE } from '../constants/copy'
 
 /**
  * 장소가 그날 어떤지 한 마디로. 배지의 등급 이름(한적·보통·붐빔)을 <b>문장에 넣을 수
@@ -528,13 +528,13 @@ export function AlternativeSheet({
             날짜를 적어 두면 아래 후보들의 한적도가 <b>같은 날 기준</b>이라는 것도 함께 전해진다.
 
             점은 색 자체가 신호인 자리라 {@code LEVEL_SOLID}를 쓴다. 색만 두면 색각 이상에서
-            갈리지 않으므로 <b>등급 이름과 한적 지수를 글자로 함께</b> 적는다 —
+            갈리지 않으므로 <b>등급 이름과 한적도를 글자로 함께</b> 적는다 —
             CLAUDE.md가 3단계를 색과 명도로 함께 가르는 것과 같은 이유다.
 
-            ⚠️ <b>"한적도"가 아니라 "한적 지수"다.</b> 코드와 문서는 이 값을 한적도라 부르지만
-            화면에 서는 이름은 줄곧 "한적 지수"였다(홈·마이페이지·진단·저장 카드·약관).
-            여기만 안쪽 이름이 새어 나와 있었고, 바로 아래 개선폭이 "한적 지수 +33"이 되면서
-            <b>같은 수의 이름이 한 시트 안에서 둘</b>이 될 참이었다.
+            ⚠️ <b>"예상 한적도"다 (2026-09-15, 분석가 피드백).</b> 처음엔 "현재 지수"였다 — 날짜가 앞에 있어도
+            "현재"는 실시간처럼 읽히고, 집중률은 갱신되며 바뀌는 예측값이다. 그 뒤 "한적 지수"로 바꿨는데
+            화면마다 "한적지수·한적·한적도"가 섞여 있어 <b>화면 이름을 "한적도" 하나로 통일</b>했다
+            (진단·결과·저장 카드·약관·공유 문구까지). 코드·문서와 같은 이름이라 /data의 정의와 바로 이어진다.
           */}
           {originLevel !== null && originQuietness !== null && (
             <p className="text-muted m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]">
@@ -549,12 +549,16 @@ export function AlternativeSheet({
               */}
               {formatMonthDay(visitDate)}은
               <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
-              <span className="text-hint">· 한적 지수 {originQuietness}</span>
+              <span className="text-hint">· 예상 한적도 {originQuietness}</span>
             </p>
           )}
-          {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+          {/*
+            위의 72와 아래 후보의 78이 <b>기준점이 다른 값</b>이라는 것을 여기서 한 번 말한다 —
+            문장은 constants/copy 한 곳에만 있다. 예전에는 진단 화면과 같은 "그날" 문장이었는데,
+            바로 위 원래 자리 문장이 이미 그날을 말하고 있어 <b>지표</b>를 말하는 쪽으로 바꿨다(2026-09-15).
+          */}
           {originLevel !== null && !nearbyMode && (
-            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{RELATIVE_BASIS_NOTE}</p>
+            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{QUIETNESS_BASIS_NOTE}</p>
           )}
           {/*
             무엇을 기준으로 줄 세웠는지 첫 줄에서 밝힌다.
@@ -921,6 +925,10 @@ export function AlternativeSheet({
                       </ul>
                     ) : null}
 
+                    {/* 이 숫자가 무엇인지 — "75% 추천"이 아니다. 문장은 constants/copy 한 곳에만 있다 */}
+                    <p className="text-hint border-line m-0 mt-2.5 border-t pt-2.5 text-[11.5px] leading-[1.5] text-pretty">
+                      {RECOMMENDATION_NOTE}
+                    </p>
                   </details>
 
                   {/*

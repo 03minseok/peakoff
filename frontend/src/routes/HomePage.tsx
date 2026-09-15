@@ -343,7 +343,7 @@ function OtherCourseCard({ course, onOpen }: { course: PublicCourse; onOpen: () 
     >
       <div className="flex w-full items-center gap-3">
         {/*
-          동그라미 한적 지수. 겹창·시트와 같은 원형 게이지를 작게 줄인 것이다 —
+          동그라미 한적도. 겹창·시트와 같은 원형 게이지를 작게 줄인 것이다 —
           같은 값이 화면마다 다른 모양으로 나오면 같은 값으로 읽히지 않는다.
 
           색은 CSS 변수로 넘긴다. 값이 실행 중에 정해져 클래스로 만들 수 없지만,

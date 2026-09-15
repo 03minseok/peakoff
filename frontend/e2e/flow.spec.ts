@@ -95,7 +95,7 @@ test.describe('게스트가 한 바퀴 돈다', () => {
       '진단이 끝나지 않았다 — 공사 자료가 안 왔을 수 있다',
     ).toBeVisible({ timeout: SLOW })
     // 한 칸이라도 진단됐으면 배지가 선다. 전부 "자료 없음"이면 이 길의 의미가 없다.
-    await expect(page.getByText(/한적 지수 \d+/).first()).toBeVisible()
+    await expect(page.getByText(/한적도 \d+/).first()).toBeVisible()
   })
 
   test('4. 대안 시트에서 다른 곳으로 바꾼다', async () => {

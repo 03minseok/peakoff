@@ -476,7 +476,7 @@ export function DiagnosisPage() {
                 >
                   {showTotal ? diagnosis.totalQuietness : '·'}
                 </span>
-                <span className="text-hint text-[11.5px] leading-none">한적 지수</span>
+                <span className="text-hint text-[11.5px] leading-none">한적도</span>
               </div>
             </div>
 
@@ -631,7 +631,7 @@ export function DiagnosisPage() {
               더 낫다는 약속이 아니다.
 
               <p>얼마나 나은지는 <b>약속이 아니라 그 화면에서</b> 말한다. 대안 카드마다
-              구간 문구와 개선폭("한적 지수 +27")이 붙어 있다 — 이 카드의 날짜 대안과
+              구간 문구와 개선폭("한적도 +27")이 붙어 있다 — 이 카드의 날짜 대안과
               <b>같은 이름의 수</b>다.
 
               "더 한적한 날짜"는 <b>지표 이름</b>이지 사용자가 할 일이 아니었다. 이름을
@@ -739,7 +739,7 @@ export function DiagnosisPage() {
             {toggleableDates && !datesOpen && bestDate && (
               <p className="bg-bg rounded-ui m-0 px-3.5 py-2.5 text-[13px] leading-[1.55] lg:hidden">
                 {formatCompactDate(bestDate.date)} {formatWeekday(bestDate.date)}로 옮기면{' '}
-                <strong className="text-quiet-deep">한적 지수 +{bestDate.improvement}</strong>
+                <strong className="text-quiet-deep">한적도 +{bestDate.improvement}</strong>
               </p>
             )}
 
