@@ -304,6 +304,8 @@ export function AlternativeSheet({
    * 다른 일이라, 둘을 구분하지 않으면 목록이 제멋대로 바뀐다.
    */
   const [redrawCount, setRedrawCount] = useState(0)
+  /** 한적도 기준 설명(ⓘ)을 폈는가. 시트를 열 때마다 접힌 채로 시작한다 */
+  const [basisOpen, setBasisOpen] = useState(false)
 
   // 시트가 화면을 다 덮지 않아 아래로 뒤 화면이 비친다 — 잠그지 않으면 그 부분이 따로 스크롤된다.
   // ⚠️ body가 아니라 html에 건다 — 그래야 sticky가 얼지 않는다(useScrollLock 주석).
@@ -540,18 +542,27 @@ export function AlternativeSheet({
                 className={`h-2.5 w-2.5 flex-none rounded-full ${LEVEL_SOLID[originLevel]}`}
                 aria-hidden="true"
               />
-              {/*
-                날짜 뒤에 "은"을 붙여 쓴다. formatMonthDay는 늘 "…일"로 끝나고
-                "일"에는 받침이 있어 조사가 갈릴 일이 없다 — 다른 날짜 포맷을 넣으려거든
-                이 조사를 함께 봐야 한다.
-              */}
-              {formatMonthDay(visitDate)}은
+              {formatMonthDay(visitDate)}
+              <span className="text-hint">·</span>
               <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
               <span className="text-hint">· 한적도 {originQuietness}</span>
+              {/*
+                한적도 기준 설명은 <b>눌러야 편다</b> (2026-09-15). 매번 한 줄을 차지하던 문장이라
+                시트 머리가 길었다. 모바일에서 hover 툴팁은 안 보이므로 버튼으로 연다.
+              */}
+              <button
+                type="button"
+                className="text-hint hover:text-fg inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[13px] leading-none"
+                aria-label="한적도 기준 설명"
+                aria-expanded={basisOpen}
+                onClick={() => setBasisOpen((open) => !open)}
+              >
+                ⓘ
+              </button>
             </p>
           )}
           {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
-          {originLevel !== null && !nearbyMode && (
+          {basisOpen && originLevel !== null && !nearbyMode && (
             <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{RELATIVE_BASIS_NOTE}</p>
           )}
           {/*
@@ -576,19 +587,13 @@ export function AlternativeSheet({
             {@code CLAUDE.md}의 "추천 분산" 참고.
           */}
           {/*
-            ⚠️ <b>붐비는 자리에서는 아무 말도 하지 않는다.</b> "더 여유롭게 즐길 수 있는
-            장소들로 찾아봤어요"가 있었는데, 바로 위 상태 줄("9월 5일은 많이 붐빌 것
-            같아요")과 아래 후보 카드들이 이미 그 말을 하고 있었다.
-
-            <p>남은 두 갈래는 <b>말하지 않으면 알 수 없는 것</b>이라 남긴다 —
-            근처 모드는 "왜 추천이 아니라 거리순인가"를, 붐비지 않는 자리는
-            "원래 자리가 이미 괜찮다"를 알린다. 둘 다 화면의 다른 것으로는 유추되지 않는다.
+            ⚠️ <b>추천 모드에서는 안내 문장을 두지 않는다</b> (2026-09-15). "그날 평소보다 크게 붐비지는 않을
+            곳이에요. 그래도 근처에…"가 있었는데 바로 위 상태 줄과 같은 말이었다.
+            근처 모드 안내만 남긴다 — "왜 추천이 아니라 거리순인가"는 화면의 다른 것으로 유추되지 않는다.
           */}
-          {originLevel !== 'CROWDED' && (
+          {nearbyMode && (
             <p className="m-0 text-[13px] leading-[1.6] text-pretty whitespace-pre-line">
-              {nearbyMode
-                ? '예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'
-                : '그날 평소보다 크게 붐비지는 않을 곳이에요.\n그래도 근처에 평소보다 한적할 곳이 있는지 찾아봤어요.'}
+              {'예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'}
             </p>
           )}
         </header>
@@ -800,23 +805,12 @@ export function AlternativeSheet({
                     </div>
 
                     {/*
-                      ■ 두 장소를 <b>빼지 않고 나란히</b> 말한다 (2026-09-14)
+                      ■ 차이값(+N)도, 두 장소를 나란히 적은 문장도 두지 않는다 (2026-09-15)
 
-                      여기 "한적 지수 +27"(후보 − 원래 자리)이 있었다. 집중률은 관광지마다 자기
-                      최성수기를 100으로 둔 상대 수치라, 두 장소의 값을 뺀 수는 <b>서로 다른 자로 잰
-                      값의 차</b>다 — "사람이 27만큼 적은 곳"으로 읽히지만 우리는 그것을 계산하지 않았다.
-
-                      <p>그래서 차이값 대신 <b>각자 자기 평소 대비</b>를 나란히 적는다. 정렬·점수·
-                      개선폭 하한은 서버에 그대로 있고, 화면이 차이를 근거로 내밀지만 않는다.
-                      원래 자리의 등급을 모르면(근처 모드) 이 목록 자체가 뜨지 않는다.
+                      "한적 지수 +27"(후보 − 원래 자리)은 서로 다른 자로 잰 값의 차라 9/14에 걷었다.
+                      그 자리를 채운 "○○은 그날 …할 것으로, △△는 …할 것으로 예측돼요"도 걷었다 —
+                      원래 자리 상태는 시트 맨 위에, 후보 상태는 바로 위 배지에 이미 있다.
                     */}
-                    {originLevel !== null && (
-                      <p className="text-muted m-0 text-[12.5px] leading-[1.55] text-pretty">
-                        {withJosa(originName, '은/는')} 그날 {LEVEL_STEM[originLevel]} 것으로,{' '}
-                        {withJosa(alternative.place.name, '은/는')} {LEVEL_STEM[alternative.level]} 것으로
-                        예측돼요.
-                      </p>
-                    )}
                   </div>
 
                                     {/*
