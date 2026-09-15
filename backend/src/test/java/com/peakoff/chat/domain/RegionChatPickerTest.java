@@ -24,11 +24,12 @@ class RegionChatPickerTest {
 		return new RegionProfile(region, Map.of(Interest.FOOD, foodShare), calmShare, 100);
 	}
 
-	private static RegionScaleProvider largest(Set<SupportedRegion> large) {
+	/** 방문 규모가 큰 순서. {@code largest(n)}은 앞에서 n곳이다. */
+	private static RegionScaleProvider largestFirst(SupportedRegion... order) {
 		return new RegionScaleProvider() {
 			@Override
 			public Set<SupportedRegion> largest(int count) {
-				return large;
+				return Set.copyOf(List.of(order).subList(0, Math.min(count, order.length)));
 			}
 
 			@Override
@@ -120,12 +121,17 @@ class RegionChatPickerTest {
 	@Test
 	@DisplayName("두 카드 모두 방문 규모 상위 지역을 비운다")
 	void bothCardsSkipLargestRegions() {
-		Set<SupportedRegion> large = Set.of(SupportedRegion.GYEONGJU, SupportedRegion.JEJU);
-		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()), largest(large));
+		Set<SupportedRegion> large = Set.of(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU);
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
+				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
+		// 열한 곳의 위쪽 절반 = 여섯 곳(경주·제주시·서귀포시·통영·남원·가평) → 상위 3곳을 빼도 셋이 남아 줄이지 않는다
 		List<RegionProfile> profiles = List.of(
 				profile(SupportedRegion.GYEONGJU, 80, 0.3), profile(SupportedRegion.JEJU, 78, 0.3),
-				profile(SupportedRegion.TONGYEONG, 75, 0.3), profile(SupportedRegion.NAMWON, 72, 0.3),
-				profile(SupportedRegion.GAPYEONG, 70, 0.3), profile(SupportedRegion.CHUNGJU, 68, 0.3));
+				profile(SupportedRegion.SEOGWIPO, 77, 0.3), profile(SupportedRegion.TONGYEONG, 75, 0.3),
+				profile(SupportedRegion.NAMWON, 72, 0.3), profile(SupportedRegion.GAPYEONG, 70, 0.3),
+				profile(SupportedRegion.CHUNGJU, 40, 0.3), profile(SupportedRegion.SOKCHO, 38, 0.3),
+				profile(SupportedRegion.TAEAN, 36, 0.3), profile(SupportedRegion.CHUNCHEON, 30, 0.3),
+				profile(SupportedRegion.YEOSU, 28, 0.3));
 
 		for (int i = 0; i < 500; i++) {
 			List<RegionProfile> cards = scaled.pick(profiles, Interest.NONE);
@@ -134,20 +140,46 @@ class RegionChatPickerTest {
 		}
 	}
 
+	/**
+	 * 8081 실검증(2026-09-15)의 음식 질문 그대로 — 상위 3곳을 빼면 속초·통영만 남아 20번 모두 같은 답이었다.
+	 * 둘이면 조합이 하나뿐이므로 3위(경주)만 풀어 셋에서 뽑는다. 1·2위는 여전히 빠진다.
+	 */
 	@Test
-	@DisplayName("상위를 빼면 둘이 안 될 때는 뺐던 곳으로 채운다 — 빈 카드보다 낫다")
-	void fillsFromLargestWhenTooFewRemain() {
+	@DisplayName("상위를 빼고 셋이 안 남으면 빼는 수를 줄인다 — 가장 큰 곳은 끝까지 빠진다")
+	void relaxesExclusionWhenFewerThanThreeRemain() {
 		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
-				largest(Set.of(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO)));
+				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
+		List<RegionProfile> food = List.of(
+				profile(SupportedRegion.TONGYEONG, 75, 0.35), profile(SupportedRegion.GYEONGJU, 65, 0.34),
+				profile(SupportedRegion.SOKCHO, 65, 0.40), profile(SupportedRegion.SEOGWIPO, 64, 0.32),
+				profile(SupportedRegion.JEJU, 62, 0.35));
+
+		Set<String> combinations = new HashSet<>();
+		for (int i = 0; i < 300; i++) {
+			List<RegionProfile> cards = scaled.pick(food, Interest.NONE);
+			assertThat(cards).hasSize(2);
+			assertThat(cards).noneMatch(card -> card.region() == SupportedRegion.JEJU || card.region() == SupportedRegion.SEOGWIPO);
+			combinations.add(cards.stream().map(card -> card.region().slug()).sorted().toList().toString());
+		}
+		assertThat(combinations).hasSize(3);
+	}
+
+	@Test
+	@DisplayName("하나만 빼도 셋이 안 되면 통 전체에서 뽑는다 — 빈 카드보다 낫다")
+	void usesWholePoolWhenEvenOneExclusionLeavesTooFew() {
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
+				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
 		List<RegionProfile> profiles = List.of(
 				profile(SupportedRegion.JEJU, 70, 0.3), profile(SupportedRegion.SEOGWIPO, 65, 0.3),
 				profile(SupportedRegion.TONGYEONG, 60, 0.3));
 
-		for (int i = 0; i < 100; i++) {
+		Set<SupportedRegion> seen = new HashSet<>();
+		for (int i = 0; i < 200; i++) {
 			List<RegionProfile> cards = scaled.pick(profiles, Interest.NONE);
 			assertThat(cards).hasSize(2);
-			assertThat(cards).anyMatch(card -> card.region() == SupportedRegion.TONGYEONG);
+			cards.forEach(card -> seen.add(card.region()));
 		}
+		assertThat(seen).containsExactlyInAnyOrder(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.TONGYEONG);
 	}
 
 	@Test
