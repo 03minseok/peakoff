@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import search_rank_b2 as b2
 
 SNAP = os.path.join(HERE, 'b2-runs', '20260914_225219')
-OUT = os.path.join(HERE, 'b2-runs', 'scale-adjust-' + datetime.datetime.now().strftime('%Y%m%d_%H%M%S')); os.makedirs(OUT)
+OUT = os.path.join(HERE, 'b2-runs', ('scale-adjust-fixed-' if os.environ.get('FIXED') == '1' else 'scale-adjust-') + datetime.datetime.now().strftime('%Y%m%d_%H%M%S')); os.makedirs(OUT)
 TMP = os.path.join(tempfile.gettempdir(), 'peakoff-search-rank', 'scale-adjust-tmp'); os.makedirs(os.path.join(TMP, 'snapshots'), exist_ok=True)
 SLUGS = ['gyeongju', 'jeju', 'seogwipo', 'sokcho', 'taean', 'chuncheon', 'gapyeong', 'chungju', 'tongyeong', 'namwon']
 SIMS, LIMIT, POOL, BIAS, SEED = 40, 3, 3, 1.2, 20260914
@@ -43,7 +43,17 @@ VARIANTS = {'BASE': (None, None, None), 'A1': ('A', 1.0, None), 'A05': ('A', 0.5
             'Q1': ('Q', 1.0, None), 'Q05': ('Q', 0.5, None),
             # E = 기존 +5 유지 OR 등급 예외 (둘 다 등급 확인일 때). (최소 단계 차, 후보 한적도 하한). 클로드웹 제안 2026-09-15.
             # 사전 기준: "작은데 붐빔" 노출이 늘면서 붐빔 착지 11~12%에 머물면 성공
-            'E1': ('E', 1, None), 'E2': ('E', 2, None), 'E3': ('E', 1, 20)}    # Q = 문은 BASE 그대로, 추천도의 한적도 항목만 규모 보정 한적도(지역·그날 A 백분위)로 대체
+            'E1': ('E', 1, None), 'E2': ('E', 2, None), 'E3': ('E', 1, 20),
+            'E1R': ('ER', 1, None)}   # 분석가 회신 2026-09-15: E1 + 후보 상대 한적도가 원래 장소보다 나쁘지 않을 것 (q_c ≥ q_o)
+ONLY = set(os.environ.get('VARIANTS', '').split(',')) - {''}
+if ONLY: VARIANTS = {k: v for k, v in VARIANTS.items() if k in ONLY}
+FIXED = os.environ.get('FIXED') == '1'   # KtoCongestionProvider.locate 수정(05c6449)을 스냅샷에 반영 — 검증에서 확인된 17곳의 연결 결과대로
+# 장소 ID → 자기 지역 예측 이름 (None = 예측 없음으로). 유지 5곳(한라산·영실·백록담·1100고지습지·뒤굽은이오름)은 값이 같아 손대지 않는다.
+FIX_LINKS = {'tongyeong': {'127104': '우도(통영)', '2370207': '통영시립박물관', '584891': None},
+             'chungju': {'300083': '대원사(충주)', '322909': '신흥사(충주)'},
+             'namwon': {'337509': '연화사(남원)', '126355': '용담사(남원)'},
+             'gyeongju': {'3032546': None}, 'jeju': {'129620': None},
+             'chuncheon': {'1947118': None, '2774559': None, '131840': None}}    # Q = 문은 BASE 그대로, 추천도의 한적도 항목만 규모 보정 한적도(지역·그날 A 백분위)로 대체
 GNAME = {0: '미상', 1: '소형', 2: '중형', 3: '대형'}
 
 
@@ -72,9 +82,27 @@ def draw(rel, reg):
     return drawn
 
 
+def apply_fix(slug, I):
+    """수정된 연결대로 한적도 시계열을 갈고(자기 지역 공사 원자료에서 다시 계산), 붐빔 요청 셀을 다시 만든다."""
+    items = json.load(io.open(os.path.join(SNAP, 'snapshots', slug, 'congestion_items.json'), encoding='utf-8'))
+    by_name = defaultdict(dict)
+    for it in items:
+        d = str(it.get('baseYmd', '')).strip(); n = (it.get('tAtsNm') or '').strip()
+        if len(d) == 8 and n: by_name[n][f'{d[:4]}-{d[4:6]}-{d[6:]}'] = b2.half_up(max(0.0, min(100.0, 100 - float(it['cnctrRate']))))
+    for pid, name in FIX_LINKS.get(slug, {}).items():
+        if name is None: I['quiet'].pop(pid, None); I['linked'] = [p for p in I['linked'] if p != pid]
+        else:
+            assert name in by_name, (slug, name); I['quiet'][pid] = {d: v for d, v in by_name[name].items() if d in I['dates']}
+            if pid not in I['linked']: I['linked'].append(pid)
+    I['cells'] = [(o, d, I['quiet'][o][d], None, None) for d in I['dates'] for o in I['linked'] if d in I['quiet'].get(o, {}) and I['quiet'][o][d] < b2.CROWDED_BELOW]
+    return I
+
+
 def load_region(slug):
     cache = os.path.join(TMP, f'{slug}.pkl')
-    if os.path.exists(cache): return pickle.load(open(cache, 'rb'))
+    if os.path.exists(cache):
+        I = pickle.load(open(cache, 'rb'))
+        return apply_fix(slug, I) if FIXED else I
     S, _ = b2.load_or_fetch(slug, SNAP, os.path.join(TMP, 'snapshots'), datetime.date.today())
     with contextlib.redirect_stdout(io.StringIO()):
         R = b2.analyze(slug, S, b2.find_csv(b2.REGIONS[slug][0]), TMP, SIMS)
@@ -87,9 +115,9 @@ def load_region(slug):
 def qualifies(variant, o, c, oq, qc, search, grades=None):
     kind, beta, m = VARIANTS[variant]
     base = qc - oq >= b2.MIN_GAIN
-    if kind == 'E':
+    if kind in ('E', 'ER'):
         go, gc = grades.get(o, 0), grades.get(c, 0)
-        return base or (go > 0 and gc > 0 and go - gc >= beta and (m is None or qc >= m))
+        return base or (go > 0 and gc > 0 and go - gc >= beta and (m is None or qc >= m) and (kind == 'E' or qc >= oq))
     if kind is None or kind == 'Q' or o not in search or c not in search: return base
     ao, ac = A_of(search[o], oq, beta), A_of(search[c], qc, beta)
     if kind == 'A': return base and ac < ao
@@ -119,9 +147,9 @@ def run(I, variant):
     for o, d, oq, _, _ in I['cells']:
         n_cells += 1
         R, G = I['rel_static'][o], I['reg_static'][o]
-        rel = [(score(c, d, quiet[c][d], dd), c, quiet[c][d], dd) for c, dd in R['reach'] if d in quiet[c] and qualifies(variant, o, c, oq, quiet[c][d], search, grades)]
+        rel = [(score(c, d, quiet[c][d], dd), c, quiet[c][d], dd) for c, dd in R['reach'] if d in quiet.get(c, {}) and qualifies(variant, o, c, oq, quiet[c][d], search, grades)]
         rel_ids = {x[1] for x in rel}
-        reg = [(score(c, d, quiet[c][d], dd), c, quiet[c][d], dd) for c, dd in G['reach'] if d in quiet[c] and c not in rel_ids and qualifies(variant, o, c, oq, quiet[c][d], search, grades)]
+        reg = [(score(c, d, quiet[c][d], dd), c, quiet[c][d], dd) for c, dd in G['reach'] if d in quiet.get(c, {}) and c not in rel_ids and qualifies(variant, o, c, oq, quiet[c][d], search, grades)]
         r2 = [x for x in rel if not (grades.get(o, 0) == 1 and grades.get(x[1], 0) == 3)]
         g2 = [x for x in reg if not (grades.get(o, 0) == 1 and grades.get(x[1], 0) == 3)]
         if not (r2 or g2): continue
@@ -153,7 +181,7 @@ R = {}
 for s in SLUGS:
     for v in VARIANTS:
         R[(s, v)] = run(regions[s], v)
-    print(f'[{regions[s]["label"]}] ' + ' · '.join(f'{v} 역전 {100*(R[(s,v)]["reversal"] or 0):.0f}% 3곳 {100*R[(s,v)]["full3"]:.0f}% 붐빔착지 {100*R[(s,v)]["crowded"]:.0f}%' for v in ('BASE', 'B1m0', 'E1', 'E2', 'E3')), flush=True)
+    print(f'[{regions[s]["label"]}] ' + ' · '.join(f'{v} 역전 {100*(R[(s,v)]["reversal"] or 0):.0f}% 3곳 {100*R[(s,v)]["full3"]:.0f}% 붐빔착지 {100*R[(s,v)]["crowded"]:.0f}%' for v in VARIANTS if v in ('BASE', 'E1', 'E1R', 'B1m0')), flush=True)
 
 
 def agg(v):
