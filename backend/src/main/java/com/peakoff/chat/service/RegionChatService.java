@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -24,6 +25,7 @@ import com.peakoff.chat.domain.RegionCards;
 import com.peakoff.chat.domain.RegionChatPicker;
 import com.peakoff.chat.domain.RegionProfile;
 import com.peakoff.chat.domain.RegionProfileProvider;
+import com.peakoff.chat.domain.RegionScaleProvider;
 import com.peakoff.chat.dto.ChatLinesRequest;
 import com.peakoff.chat.dto.ChatLinesResponse;
 import com.peakoff.chat.dto.ChatResponse;
@@ -82,6 +84,8 @@ public class RegionChatService {
 	private final CongestionProvider congestionProvider;
 
 	private final RegionChatPicker picker;
+	/** 체급. 실데이터 모드에서만 있다 — 없으면 카드에 방문 규모 줄이 붙지 않는다. */
+	private final Optional<RegionScaleProvider> scaleProvider;
 	private final IntentReader intentReader;
 	private final CardLineWriter cardLineWriter;
 	private final CallLimiter limiter;
@@ -199,8 +203,8 @@ public class RegionChatService {
 		 * 이 경로는 새로 만든 것이 아니라 <b>이미 있던 길</b>이다 — 하루 상한이 닳으면 지금도
 		 * 이렇게 답한다. 모델 문장은 화면이 {@code /regions/lines}로 따로 받아 조용히 갈아끼운다.
 		 */
-		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of());
-		return ChatResponse.ok(basis, interest, crowdedPeriod(profiles), moreLines(), cards);
+		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of(), fewVisitors());
+		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), moreLines(interest), cards);
 	}
 
 	/**
@@ -231,7 +235,7 @@ public class RegionChatService {
 			return ChatLinesResponse.empty();
 		}
 		List<RegionCard> cards = RegionCards.of(
-				interest, profiles, writeLines(request.question(), interest, profiles));
+				interest, profiles, writeLines(request.question(), interest, profiles), fewVisitors());
 		return ChatLinesResponse.of(cards);
 	}
 
@@ -247,7 +251,7 @@ public class RegionChatService {
 			try {
 				profiles.add(new RegionProfile(
 						SupportedRegion.fromSlug(region.slug()), Map.of(),
-						region.quietShare(), 0));
+						null, 0));
 			}
 			catch (RuntimeException e) {
 				// 화면이 보낸 값이라 못 믿는다. 하나가 이상해도 나머지 문장은 나가야 한다.
@@ -258,24 +262,30 @@ public class RegionChatService {
 	}
 
 	/** 문장을 더 받아 갈 수 있는가. 모델이 꺼져 있거나 상한이 닳았으면 화면은 묻지 않는다. */
-	private boolean moreLines() {
-		return cardLineWriter.isAvailable() && budget.hasRoom();
+	private boolean moreLines(Interest interest) {
+		// 관심사가 없으면 모델이 옮길 사실이 없다 — 카드의 관심사 줄 자체가 없다
+		return interest.filtersRegions() && cardLineWriter.isAvailable() && budget.hasRoom();
 	}
 
 	/**
-	 * 그 기간이 <b>어디나 붐비는가</b>.
+	 * 뽑힌 카드가 <b>모두</b> 그 기간 붐비는 날이 과반인가(2026-09-15, 과반 규칙).
 	 *
-	 * <p>⚠️ <b>뽑힌 둘이 아니라 열한 곳 전부</b>를 본다. 카드 둘만 보면 거짓이 되는 경우가
-	 * 있다 — "사람 적은 바다"를 물으면 뽑힌 둘이 34%·20%로 낮은데, 그것은 <b>기간이
-	 * 붐벼서가 아니라 바닷가 지역이 붐벼서</b>다. 같은 기간에 통영은 55%다.
-	 * 그 상태로 "이 기간은 어디나 붐빈다"고 하면 화면이 거짓을 말한다.
+	 * <p>카드에 숫자가 없으므로 추천한 곳이 붐빌 것 같을 때 그 사실을 말할 자리가 챗봇의 앞말뿐이다.
+	 * 그때 화면은 "날짜를 옮겨 보면 더 여유로워요"라고 먼저 말한다.
 	 *
-	 * <p>실측(2026-09-05 스냅샷)에서 이 판정이 두 상태를 정확히 갈랐다 —
-	 * 30일 창은 최고 52%(붐비지 않음), 주말 이틀은 최고 22%(어디나 붐빔).
+	 * <p>⚠️ 예전에는 <b>열한 곳 전부</b>가 한적 40% 미만인지를 봤다. 40은 스냅샷 하나로 고른 값이라 걷어냈다.
+	 * 뽑힌 둘만 보면 "기간이 붐벼서가 아니라 그 관심사의 지역이 붐벼서"인 경우가 섞이므로, 화면은
+	 * "어디나 붐빈다"가 아니라 <b>"골라 본 곳도 붐비는 날이 많다"</b>고만 말한다.
+	 *
+	 * <p>스냅샷(2026-09-14): 30일 창은 열 곳 모두 붐비지 않음 63~79%라 안내가 뜨지 않고, 주말은 36~64%라 자주 뜬다.
 	 */
-	private static boolean crowdedPeriod(List<RegionProfile> profiles) {
-		return profiles.stream().anyMatch(RegionProfile::isRankable)
-				&& profiles.stream().noneMatch(RegionProfile::hasManyQuietSpots);
+	private static boolean crowdedPeriod(List<RegionProfile> picked) {
+		return !picked.isEmpty() && picked.stream().allMatch(RegionProfile::isMostlyCrowded);
+	}
+
+	/** 카드가 "최근 4주 방문이 적은 편"이라고 말해도 되는 지역. 체급 자료가 없으면 빈 집합. */
+	private Set<SupportedRegion> fewVisitors() {
+		return scaleProvider.map(RegionScaleProvider::smallerHalf).orElse(Set.of());
 	}
 
 	/**
@@ -315,7 +325,7 @@ public class RegionChatService {
 	private Map<SupportedRegion, String> writeLines(
 			String question, Interest interest, List<RegionProfile> picked) {
 
-		if (!cardLineWriter.isAvailable() || !budget.tryConsume()) {
+		if (interest == null || !interest.filtersRegions() || !cardLineWriter.isAvailable() || !budget.tryConsume()) {
 			return Map.of();
 		}
 		return cardLineWriter.write(question, interest, picked);

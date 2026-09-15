@@ -34,7 +34,6 @@ public record ChatLinesRequest(
 	/** 앞 응답의 카드 하나. 화면이 그대로 옮겨 담는다 */
 	public record Region(
 			@NotBlank(message = "지역이 필요합니다.")
-			String slug,
-			Integer quietShare) {
+			String slug) {
 	}
 }

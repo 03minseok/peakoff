@@ -126,7 +126,7 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 		Map<Interest, Double> shares = shareCache.get(region, this::sharesOf);
 		Window window = windowOf(congestionClient.forecastOf(region), from, days);
 
-		return new RegionProfile(supported, shares, window.quietShare(), window.places());
+		return new RegionProfile(supported, shares, window.calmShare(), window.places());
 	}
 
 	/**
@@ -160,7 +160,7 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 	}
 
 	/**
-	 * 창 안의 예측에서 <b>한적한 관측이 몇 할인지</b>.
+	 * 창 안의 예측에서 <b>붐비지 않는(보통+한적) 관측이 몇 할인지</b>. 2026-09-15까지는 한적(65+)만 셌다 — {@code RegionProfile} 참고.
 	 *
 	 * <p>평균이 아니라 비율인 이유는 {@link RegionProfile}에 적어 두었다 —
 	 * 11곳의 평균이 48~63으로 전부 "보통"이라, 평균으로는 카드가 서로 구분되지 않는다.
@@ -190,7 +190,7 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 				}
 				seen = true;
 				observed++;
-				if (Quietness.of(rate.getAsDouble()) >= CongestionLevel.QUIET_THRESHOLD) {
+				if (Quietness.of(rate.getAsDouble()) >= CongestionLevel.MODERATE_THRESHOLD) {
 					quiet++;
 				}
 			}
@@ -206,6 +206,6 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 	}
 
 	/** 창 요약. 비율과 모수를 함께 든다 — 비율만 내걸면 몇 곳을 본 값인지 알 수 없다. */
-	private record Window(Integer quietShare, int places) {
+	private record Window(Integer calmShare, int places) {
 	}
 }

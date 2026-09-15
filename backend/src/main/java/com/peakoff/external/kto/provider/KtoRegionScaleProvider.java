@@ -18,9 +18,9 @@ import com.peakoff.place.domain.SupportedRegion;
 
 /**
  * 공사 방문자 수로 지역 체급을 답한다. 실데이터 모드에서만 뜬다 — 목업에서는 빈이 없어
- * {@link RegionScaleProvider#NONE}이 자리를 지킨다({@code RegionChatPicker}의 생성자).
+ * {@link RegionScaleProvider#NONE}이 자리를 지킨다.
  *
- * <p>공사에 닿지 못하면 <b>빈 집합</b>이다. 챗봇은 그때 체급 없이 예전처럼 고른다 — 지역 카드가
+ * <p>공사에 닿지 못하면 <b>빈 집합</b>이다. 챗봇은 그때 체급 없이 고른다 — 지역 카드가
  * 방문자 수 API 하나 때문에 통째로 죽으면 안 된다.
  *
  * <p>롤백: {@code peakoff.region-scale.enabled=false}({@code PEAKOFF_REGION_SCALE_ENABLED}).
@@ -45,21 +45,45 @@ public class KtoRegionScaleProvider implements RegionScaleProvider {
 
 	@Override
 	public Set<SupportedRegion> largest(int count) {
-		if (!enabled || count < 1) {
+		if (count < 1) {
 			return Set.of();
 		}
-		Map<SupportedRegion, Double> visitors;
-		try {
-			visitors = client.recentVisitors();
-		}
-		catch (KtoApiException e) {
-			log.warn("지역 방문자 수를 받지 못해 이번에는 체급을 보지 않습니다. {}", e.getMessage());
-			return Set.of();
-		}
-		return visitors.entrySet().stream()
+		return visitors().entrySet().stream()
 				.sorted(Map.Entry.<SupportedRegion, Double>comparingByValue(Comparator.reverseOrder()))
 				.limit(count)
 				.map(Map.Entry::getKey)
 				.collect(Collectors.toUnmodifiableSet());
+	}
+
+	@Override
+	public Set<SupportedRegion> smallerHalf() {
+		Map<SupportedRegion, Double> visitors = visitors();
+		if (visitors.size() < 2) {
+			return Set.of();
+		}
+		double median = median(visitors.values().stream().mapToDouble(Double::doubleValue).sorted().toArray());
+		return visitors.entrySet().stream()
+				.filter(entry -> entry.getValue() < median)
+				.map(Map.Entry::getKey)
+				.collect(Collectors.toUnmodifiableSet());
+	}
+
+	/** 짝수 개면 가운데 둘의 평균. 관심사 필터의 중앙값과 같은 규칙이다. */
+	static double median(double[] sorted) {
+		int middle = sorted.length / 2;
+		return sorted.length % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+	}
+
+	private Map<SupportedRegion, Double> visitors() {
+		if (!enabled) {
+			return Map.of();
+		}
+		try {
+			return client.recentVisitors();
+		}
+		catch (KtoApiException e) {
+			log.warn("지역 방문자 수를 받지 못해 이번에는 체급을 보지 않습니다. {}", e.getMessage());
+			return Map.of();
+		}
 	}
 }

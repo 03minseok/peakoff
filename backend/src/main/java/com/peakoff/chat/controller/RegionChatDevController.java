@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,8 +24,10 @@ import com.peakoff.chat.domain.RegionCards;
 import com.peakoff.chat.domain.RegionChatPicker;
 import com.peakoff.chat.domain.RegionProfile;
 import com.peakoff.chat.domain.RegionProfileProvider;
+import com.peakoff.chat.domain.RegionScaleProvider;
 import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.global.response.ApiResponse;
+import com.peakoff.place.domain.SupportedRegion;
 
 /**
  * 챗봇이 <b>지역을 고르는 부분만</b> LLM 없이 들여다보는 자리. 개발 기기 전용.
@@ -50,11 +53,14 @@ public class RegionChatDevController {
 	/** 예측이 어디까지 닿는지. <b>챗봇과 같은 자리에서 읽어야</b> 여기 값이 화면과 맞는다 */
 	private final CongestionProvider congestionProvider;
 	private final Clock clock;
+	/** 체급. 챗봇과 같은 값으로 방문 규모 줄을 붙여 보여야 여기 카드가 화면과 맞는다 */
+	private final Optional<RegionScaleProvider> scaleProvider;
 
 	public RegionChatDevController(
 			Optional<RegionProfileProvider> profileProvider, RegionChatPicker picker,
-			CongestionProvider congestionProvider, Clock clock) {
+			CongestionProvider congestionProvider, Clock clock, Optional<RegionScaleProvider> scaleProvider) {
 		this.profileProvider = profileProvider;
+		this.scaleProvider = scaleProvider;
 		this.picker = picker;
 		this.congestionProvider = congestionProvider;
 		this.clock = clock;
@@ -96,7 +102,9 @@ public class RegionChatDevController {
 		 * 카드까지 만들어 보여준다. LLM은 부르지 않으므로 여기 보이는 문장은 전부
 		 * <b>서버 템플릿</b>이다 — 인증키가 없거나 상한에 닿았을 때 화면에 서는 그 문장이다.
 		 */
-		List<RegionCard> cards = RegionCards.of(read, picker.pick(profiles, read), Map.of());
+		Set<SupportedRegion> fewVisitors = scaleProvider.map(RegionScaleProvider::smallerHalf).orElse(Set.of());
+		body.put("fewVisitors", fewVisitors.stream().map(SupportedRegion::shortName).sorted().toList());
+		List<RegionCard> cards = RegionCards.of(read, picker.pick(profiles, read), Map.of(), fewVisitors);
 		body.put("picked", cards.stream().map(RegionChatDevController::cardRow).toList());
 		return ApiResponse.ok(body);
 	}
@@ -105,10 +113,9 @@ public class RegionChatDevController {
 		Map<String, Object> row = new LinkedHashMap<>();
 		row.put("region", card.region().slug());
 		row.put("name", card.region().shortName());
-		row.put("quietShare", card.quietShare());
-		row.put("forecastSize", card.forecastSize());
 		row.put("line", card.line());
-		row.put("lineSource", card.lineSource().name());
+		row.put("lineSource", card.lineSource() == null ? null : card.lineSource().name());
+		row.put("scaleLine", card.scaleLine());
 		return row;
 	}
 
@@ -116,7 +123,8 @@ public class RegionChatDevController {
 		Map<String, Object> row = new LinkedHashMap<>();
 		row.put("region", profile.region().slug());
 		row.put("name", profile.region().shortName());
-		row.put("quietShare", profile.quietShare());
+		row.put("calmShare", profile.calmShare());
+		row.put("mostlyCrowded", profile.isMostlyCrowded());
 		row.put("forecastSize", profile.forecastSize());
 		row.put("share", Math.round(profile.shareOf(interest) * 1000) / 10.0);
 		return row;

@@ -21,6 +21,7 @@ public record ChatLinesResponse(List<Line> lines) {
 
 	public static ChatLinesResponse of(List<RegionCard> cards) {
 		return new ChatLinesResponse(cards.stream()
+				.filter(card -> card.line() != null)
 				.map(card -> new Line(card.region().slug(), card.line()))
 				.toList());
 	}

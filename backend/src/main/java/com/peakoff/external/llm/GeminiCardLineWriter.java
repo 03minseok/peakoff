@@ -23,7 +23,8 @@ import com.peakoff.place.domain.SupportedRegion;
  * 카드 문장을 LLM에게 <b>옮겨 적게</b> 한다. 판단은 이미 끝나 있다.
  *
  * <h2>모델이 받는 것과 못 받는 것</h2>
- * 받는 것: 지역 이름 · 그 지역의 관심사 몫 순위 · 카드들 중 한적한 순위 · 사용자의 질문.
+ * 받는 것: 지역 이름 · 그 지역의 관심사 몫이 높은 편이라는 사실 · 사용자의 질문. <b>혼잡도 방문 규모도 넘기지 않는다</b>(2026-09-15) —
+ * 붐비는 기간은 챗봇의 앞말이, 방문 규모는 서버 템플릿이 말한다.
  * <b>못 받는 것: 지역에 대한 어떤 사실도.</b> 무엇이 유명한지, 무엇을 파는지, 어떤 풍경인지를
  * 우리가 넘기지 않으므로 모델이 그것을 말하면 <b>자기 지식으로 말하는 것</b>이고,
  * 그런 문장은 {@code RegionCards}의 검증에서 버려진다.
@@ -66,25 +67,18 @@ public class GeminiCardLineWriter implements CardLineWriter {
 
 			- ⚠️⚠️ <b>시점을 "지금"이라고 말하지 마라.</b> 우리가 아는 것은 <b>앞으로 며칠</b>
 			  예측뿐이다. "지금", "현재", "오늘", "실시간", "요즘"은 쓰면 안 된다.
-			  → 나쁨: "지금 아주 한적해요"   좋음: "바닷가 명소가 많고 평소보다 한적한 편이에요"
+			  → 나쁨: "지금 음식점이 많아요"   좋음: "음식점이 많은 편이에요"
 			- ⚠️ <b>기간을 적지 마라</b>("이번 주"·"이번 달"). 어느 기간을 본 값인지는
 			  화면이 따로 말한다. 네가 적으면 두 곳이 다른 기간을 말하게 된다.
 
 			- ⚠️⚠️ <b>지역들끼리 견주지 마라.</b> 여기 오는 지역은 <b>모두</b> 그 기간에
-			  한적한 쪽으로 추려진 곳이다. 어느 하나를 "덜 한적하다"고 하면 사용자는
+			  붐비지 않는 쪽으로 추려진 곳이다. 어느 하나를 "덜 한적하다"고 하면 사용자는
 			  고를 것이 하나뿐이라고 읽는다. 둘 다 같은 결로 써라.
-			  → 나쁨: "이 중 덜 한적해요"   좋음: "평소보다 한적한 곳이 많은 편이에요"
+			  → 나쁨: "이 중 명소가 더 많아요"   좋음: "바닷가·물가 명소가 많아요"
 
-			- ⚠️⚠️ <b>한적함은 그 장소의 평소 대비다.</b> 관광지마다 자기 가장 붐비는 시기를
-			  기준으로 잰 값이라, 어디가 사람이 더 적은지는 모른다.
-			  "덜 붐빈다", "더 한적하다", "사람이 적다", "다른 곳보다"는 쓰면 안 된다.
-
-			- ⚠️⚠️ <b>한적하다고 단정하지 마라.</b> 우리가 센 것은 지역이 한적하다는 사실이
-			  아니라 <b>그 기간에 평소보다 한적한 곳이 얼마나 되는가</b>다. 그리고 그 값이 낮은
-			  기간에는 <b>"많다"고도 하지 마라</b> — 숫자는 적다고 하는데 문장이 많다고 하면
-			  화면이 스스로 모순된다. 각 지역에 준 <b>예측 기간=</b> 값을 그대로 따라라.
-			  → "평소보다 한적한 곳이 많은 편"을 받았으면:       "평소보다 한적한 곳이 많은 편이에요"
-			  → "평소보다 한적한 곳이 많지는 않은 편"을 받았으면: "평소보다 한적한 곳이 많지는 않은 편이에요"
+			- ⚠️⚠️ <b>한적함·붐빔·여유를 말하지 마라.</b> 우리는 이 문장에 혼잡 정보를 주지 않았다 — 붐비는 기간과
+			  방문 규모는 화면이 따로 말한다. "한적", "한산", "붐비", "여유"는 쓰면 안 된다.
+			  → 나쁨: "바닷가가 많고 한산해요"   좋음: "바닷가·물가 명소가 많아요"
 
 			- ⚠️⚠️ <b>사람 수를 말하지 마라.</b> "방문객이 많다", "관광객이 몰린다"처럼
 			  쓰면 안 된다 — 우리는 사람 수를 세지 않는다. 순위만 안다.
@@ -109,7 +103,7 @@ public class GeminiCardLineWriter implements CardLineWriter {
 	public Map<SupportedRegion, String> write(
 			String question, Interest interest, List<RegionProfile> picked) {
 
-		if (!isAvailable() || picked == null || picked.isEmpty()) {
+		if (!isAvailable() || interest == null || !interest.filtersRegions() || picked == null || picked.isEmpty()) {
 			return Map.of();
 		}
 		try {
@@ -138,7 +132,7 @@ public class GeminiCardLineWriter implements CardLineWriter {
 			prompt.append("사용자 관심사: ").append(interest.noun()).append('\n');
 		}
 		else {
-			prompt.append("사용자 관심사: 없음 (평소보다 한적한 곳을 찾는 질문)\n");
+			prompt.append("사용자 관심사: 없음\n");
 		}
 		// "한적한 순"이라고 적지 않는다 — 순서를 주면 모델이 지역끼리 견주는 문장을 쓴다(2026-09-14)
 		prompt.append("\n지역들:\n");
@@ -149,11 +143,7 @@ public class GeminiCardLineWriter implements CardLineWriter {
 			if (interest != null && interest.filtersRegions()) {
 				prompt.append(", ").append(interest.noun()).append(" 비중=높은 편");
 			}
-			prompt.append(", 예측 기간=")
-					.append(profile.hasManyQuietSpots()
-							? "평소보다 한적한 곳이 많은 편"
-							: "평소보다 한적한 곳이 많지는 않은 편")
-					.append('\n');
+			prompt.append('\n');
 		}
 		return prompt.toString();
 	}
