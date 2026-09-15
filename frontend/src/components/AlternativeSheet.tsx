@@ -815,8 +815,8 @@ export function AlternativeSheet({
                       사진은 왼쪽, 이름·분류·한적도는 오른쪽 (2026-09-15). 이름을 누르면 장소 상세(사진·주소·소개글)가
                       이 시트 위에 뜬다 — 고르기 전에 어떤 곳인지 확인하는 자리다.
                     */}
-                    <div className="flex min-w-0 items-center gap-3">
-                      <PlaceThumbnail imageUrl={alternative.place.imageUrl} size="md" />
+                    <div className="flex min-w-0 items-start gap-3.5">
+                      <PlaceThumbnail imageUrl={alternative.place.imageUrl} size="lg" />
                       <div className="flex min-w-0 flex-col gap-1.5">
                         <button
                           type="button"
@@ -1029,8 +1029,8 @@ export function AlternativeSheet({
                 <span className="text-brand-deep text-[15.5px] leading-[1.35] font-bold tracking-[-0.01em]">
                   이런 곳도 있어요
                 </span>
-                <div className="flex min-w-0 items-center gap-3">
-                  <PlaceThumbnail imageUrl={load.discovery.place.imageUrl} size="md" />
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <PlaceThumbnail imageUrl={load.discovery.place.imageUrl} size="lg" />
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <button
                       type="button"
