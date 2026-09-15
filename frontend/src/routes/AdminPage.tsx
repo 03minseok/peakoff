@@ -1,0 +1,447 @@
+import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router'
+import { ApiRequestError, fetchAdminSummary, fetchQuotas } from '../services/api'
+import { useAuth } from '../state/authContext'
+import type { AdminBucket, AdminPlaceCount, AdminSummary, QuotaSummary } from '../types/api'
+import { regionNameOf } from '../constants/regions'
+import { NotFoundPage } from './NotFoundPage'
+
+/**
+ * 관리자 페이지 — 추천이 <b>정말 분산되는지</b>, 사용자가 <b>실제로 바꾸는지</b>, 진단이
+ * <b>얼마나 매겨지는지</b>를 최근 N일 사용 기록으로 본다(2026-09-16).
+ *
+ * <h3>감시용이지 조정용이 아니다</h3>
+ * "자주 뜨는 곳"을 보고 그곳을 더 밀면 2차 쏠림이다. 이 화면의 숫자는 분산 장치(가중 무작위·
+ * 자리 보장·발견 슬롯)가 <b>일하고 있는지 확인</b>하는 계기판이고, 그 문장을 머리에 박아 둔다.
+ *
+ * <h3>누가 보나</h3>
+ * 서버 허용목록({@code PEAKOFF_ADMIN_EMAILS})에 든 계정. 화면은 {@code member.admin}으로
+ * 링크를 가릴 뿐이고, 아닌 사람이 주소로 들어오면 서버가 404로 답한다 — 그때 이 화면도
+ * 404를 그린다. 관리자 경로가 있다는 것을 알려주지 않는다.
+ *
+ * <h3>{@code /data}와 다른 점</h3>
+ * 저쪽은 <b>값을 정한 근거</b>(기록·측정일)를 심사위원에게 설명하는 곳이고, 여기는
+ * <b>지금 쌓이는 기록</b>을 팀이 읽는 곳이다. 숫자 하나도 여기서 정해지지 않는다.
+ */
+
+const PERIODS = [7, 30, 90] as const
+const DEFAULT_DAYS = 30
+
+const KICKER = 'text-brand-deep m-0 text-[11px] font-semibold tracking-[0.14em]'
+const SECTION_TITLE = 'text-fg m-0 text-[17px] font-bold tracking-[-0.02em]'
+const LEAD = 'text-muted m-0 text-[13px] leading-[1.65]'
+const CARD = 'bg-surface shadow-rest rounded-card'
+
+/** 상태 코드를 읽는 말로. 서버 enum과 짝이고, 모르는 값은 코드 그대로 선다 */
+const STATUS_LABEL: Record<string, string> = {
+  RECOMMENDED: '추천함',
+  ALREADY_QUIET: '이미 한적',
+  NO_VALID_CANDIDATE: '후보 없음',
+  NO_MEANINGFUL_IMPROVEMENT: '개선폭 부족',
+  ALL_CANDIDATES_IN_COURSE: '전부 코스에 있음',
+  ORIGIN_NOT_FORECASTED: '원래 자리 예측 없음',
+  CURRENT_BEST: '선택일이 최선',
+  MARGINAL: '차이 작음',
+  INSUFFICIENT_DATA: '자료 부족',
+  OK: '답함',
+  OFF_TOPIC: '여행 질문 아님',
+  TOO_FAR: '창 밖 기간',
+  UNAVAILABLE: '챗봇 쉼',
+}
+
+const SOURCE_LABEL: Record<string, string> = {
+  RELATED: '연관 관광지',
+  REGIONAL_FALLBACK: '지역 후보',
+  DISCOVERY: '발견 슬롯',
+}
+
+type LoadState =
+  | { phase: 'loading' }
+  | { phase: 'loaded'; summary: AdminSummary }
+  | { phase: 'forbidden' }
+  | { phase: 'error'; message: string }
+
+export function AdminPage() {
+  const { member, loading: authLoading } = useAuth()
+  const [days, setDays] = useState<number>(DEFAULT_DAYS)
+  const [load, setLoad] = useState<LoadState>({ phase: 'loading' })
+  const [quota, setQuota] = useState<QuotaSummary | null>(null)
+
+  const isAdmin = member?.admin === true
+
+  useEffect(() => {
+    if (!isAdmin) {
+      return
+    }
+    const controller = new AbortController()
+    setLoad({ phase: 'loading' })
+    fetchAdminSummary(days, controller.signal)
+      .then((summary) => setLoad({ phase: 'loaded', summary }))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return
+        }
+        if (error instanceof ApiRequestError && error.code === 'NOT_FOUND') {
+          setLoad({ phase: 'forbidden' })
+          return
+        }
+        setLoad({
+          phase: 'error',
+          message: error instanceof ApiRequestError ? error.message : '통계를 불러오지 못했어요.',
+        })
+      })
+    return () => controller.abort()
+  }, [isAdmin, days])
+
+  useEffect(() => {
+    if (!isAdmin) {
+      return
+    }
+    const controller = new AbortController()
+    fetchQuotas(controller.signal).then(setQuota).catch(() => setQuota(null))
+    return () => controller.abort()
+  }, [isAdmin])
+
+  if (authLoading) {
+    return null
+  }
+  if (!member) {
+    return <Navigate to="/login" replace />
+  }
+  // 서버가 404로 답하는 사람에게는 화면도 404다 — 관리자 경로가 있다는 것을 알려주지 않는다.
+  if (!isAdmin || load.phase === 'forbidden') {
+    return <NotFoundPage />
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 pb-4">
+      <header className="flex flex-col gap-2 pt-1">
+        <p className={KICKER}>ADMIN</p>
+        <h1 className="text-fg m-0 text-[24px] font-bold tracking-[-0.025em]">
+          추천이 분산되고 있는가
+        </h1>
+        <p className={LEAD}>
+          최근 사용 기록으로 분산 장치가 일하는지, 사용자가 실제로 바꾸는지, 진단이 얼마나 매겨지는지를
+          봅니다. <strong className="text-fg font-semibold">감시용이지 추천을 조정하는 도구가 아닙니다</strong>
+          {' '}— 자주 뜨는 곳을 더 밀면 2차 쏠림이 됩니다. 기록은 익명이고 공사 원값은 담지 않습니다.
+        </p>
+      </header>
+
+      <div className="flex items-center gap-2" role="group" aria-label="집계 기간">
+        {PERIODS.map((period) => (
+          <button
+            key={period}
+            type="button"
+            aria-pressed={days === period}
+            onClick={() => setDays(period)}
+            className={`press rounded-chip min-h-9 cursor-pointer border px-3.5 text-[13px] font-semibold ${
+              days === period
+                ? 'border-brand-soft bg-brand-tint text-brand-deep'
+                : 'border-line bg-surface text-fg hover:border-brand-soft'
+            }`}
+          >
+            최근 {period}일
+          </button>
+        ))}
+        {load.phase === 'loaded' && (
+          <span className="text-hint ml-auto text-[12px]">기록 {load.summary.period.eventCount.toLocaleString()}건</span>
+        )}
+      </div>
+
+      {load.phase === 'loading' && <p className={`${CARD} p-4 text-center text-[13px]`}>불러오는 중…</p>}
+      {load.phase === 'error' && (
+        <p className={`${CARD} text-crowded-deep p-4 text-center text-[13px] whitespace-pre-line`}>{load.message}</p>
+      )}
+
+      {load.phase === 'loaded' && (
+        <>
+          <DistributionSection summary={load.summary} />
+          <PlaceOffSection summary={load.summary} />
+          <TimeOffSection summary={load.summary} />
+          <DiagnosisSection summary={load.summary} />
+          <UsageSection summary={load.summary} quota={quota} />
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ──────────────────────────────────────────────────────────────
+   절
+   ────────────────────────────────────────────────────────────── */
+
+function DistributionSection({ summary }: { summary: AdminSummary }) {
+  const d = summary.distribution
+  return (
+    <Section kicker="DISTRIBUTION" title="추천 분산" lead="PLACE OFF에 뜬 카드가 몇 곳에 얼마나 몰렸는가. 같은 곳으로 모두를 보내지 않는다는 주장의 실측이다.">
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="뜬 카드" value={num(d.shownCards)} unit="장" />
+        <Tile label="서로 다른 장소" value={num(d.distinctPlaces)} unit="곳" />
+        <Tile
+          label="집중도 (HHI)"
+          value={d.hhi === null ? '—' : d.hhi.toFixed(3)}
+          note="1이면 한 곳만 떴고, 고르게 퍼질수록 0에 가깝다"
+        />
+        <Tile label="가장 자주 뜬 한 곳" value={pct(d.topShare)} note="전체 노출에서 차지한 비율" />
+        <Tile label="발견 슬롯이 뜬 비율" value={pct(d.discoveryShare)} note="예측 없는 작은 곳 (2+1)" />
+        <Tile label="발견 카드 선택률" value={pct(d.discoveryAccept)} note="발견 노출 대비" />
+      </div>
+      <RankedList title="노출 상위 장소" rows={d.topPlaces} empty="아직 뜬 카드가 없어요" />
+    </Section>
+  )
+}
+
+function PlaceOffSection({ summary }: { summary: AdminSummary }) {
+  const p = summary.placeOff
+  return (
+    <Section kicker="PLACE OFF" title="장소 교체 전환" lead="시트가 열려 답이 나간 뒤, 실제로 자리를 바꾼 비율. 추천할 것이 없던 이유도 함께 센다.">
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="시트 열림" value={num(p.opened)} unit="회" />
+        <Tile label="추천이 있던 답" value={num(p.recommended)} unit="회" />
+        <Tile label="자리를 바꿈" value={num(p.accepted)} unit="회" />
+        <Tile label="수락률" value={pct(p.acceptRate)} note="바꿈 ÷ 추천이 있던 답" />
+      </div>
+      <StatusList title="답의 상태" counts={p.statusCounts} total={p.opened} />
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <BucketTable title="출처별" rows={p.bySource} labelOf={(key) => SOURCE_LABEL[key] ?? key} />
+        <BucketTable title="카드 자리별" rows={p.byPosition} labelOf={(key) => `${key}번째`} />
+      </div>
+      <RankedList title="자주 교체된 원래 자리" rows={p.topOrigins} empty="아직 바꾼 자리가 없어요" />
+    </Section>
+  )
+}
+
+function TimeOffSection({ summary }: { summary: AdminSummary }) {
+  const t = summary.timeOff
+  return (
+    <Section kicker="TIME OFF" title="날짜 이동 전환" lead="더 한적한 날이 있다고 답한 뒤, 실제로 날짜를 옮긴 비율.">
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="답이 나감" value={num(t.opened)} unit="회" />
+        <Tile label="더 나은 날 있음" value={num(t.recommended)} unit="회" />
+        <Tile label="날짜를 옮김" value={num(t.accepted)} unit="회" />
+        <Tile label="수락률" value={pct(t.acceptRate)} note="옮김 ÷ 더 나은 날 있음" />
+        <Tile label="평균 이동" value={t.avgDayShift === null ? '—' : t.avgDayShift.toFixed(1)} unit="일" />
+        <Tile
+          label="권했을 때 평균 개선폭"
+          value={t.avgImprovement === null ? '—' : `+${t.avgImprovement.toFixed(1)}`}
+          note="코스 한적도 평균의 차이 (파생값)"
+        />
+      </div>
+      <StatusList title="답의 상태" counts={t.statusCounts} total={t.opened} />
+    </Section>
+  )
+}
+
+function DiagnosisSection({ summary }: { summary: AdminSummary }) {
+  const g = summary.diagnosis
+  return (
+    <Section kicker="COVERAGE" title="진단 커버리지" lead="코스 칸 중 한적도가 매겨진 비율. 예측 없음이 많은 지역은 이름 매칭이 새고 있다는 신호다.">
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="진단" value={num(g.count)} unit="회" />
+        <Tile label="칸" value={num(g.slots)} unit="개" />
+        <Tile label="매겨진 비율" value={pct(g.diagnosedRate)} note="예측 대상 칸 중" />
+        <Tile label="관광지인데 예측 없음" value={num(g.notForecasted)} unit="칸" />
+        <Tile label="날짜가 창 밖" value={num(g.outOfDate)} unit="칸" />
+        <Tile label="예측 대상 아님" value={num(g.notTargeted)} unit="칸" note="음식점·숙박·상점" />
+      </div>
+      <div className={`${CARD} flex flex-col gap-2 p-4`}>
+        <p className="text-fg m-0 text-[13px] font-semibold">지역별</p>
+        {g.byRegion.length === 0 ? (
+          <p className="text-hint m-0 text-[12.5px]">아직 진단 기록이 없어요</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {g.byRegion.map((row) => (
+              <li key={row.region} className="flex flex-col gap-1">
+                <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                  <span className="text-fg font-medium">{regionNameOf(row.region) || row.region}</span>
+                  <span className="text-muted font-mono text-[12px]">
+                    {row.count}회 · {row.diagnosed}/{row.slots}칸 · {pct(row.diagnosedRate)}
+                  </span>
+                </div>
+                <Bar share={row.diagnosedRate ?? 0} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Section>
+  )
+}
+
+function UsageSection({ summary, quota }: { summary: AdminSummary; quota: QuotaSummary | null }) {
+  const u = summary.usage
+  return (
+    <Section kicker="USAGE" title="사용량과 공사 호출" lead="저장과 챗봇은 기간 안 기록, 저장 코스 수는 전체 누적이다. 공사 호출은 오늘치다.">
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="저장된 코스 (누적)" value={num(u.savedCourses)} unit="개" />
+        <Tile label="홈에 나갈 수 있는 코스" value={num(u.publicCourses)} unit="개" note="공개 · 진단됨" />
+        <Tile label="챗봇 질문" value={num(u.chatAsked)} unit="회" />
+        <Tile
+          label="오늘 공사 API 호출"
+          value={quota ? num(quota.totalAllApis) : '—'}
+          unit="회"
+          note={quota ? `가정 한도 ${quota.assumedDailyLimit.toLocaleString()}회 · ${quota.date}` : '집계를 받지 못했어요'}
+        />
+      </div>
+      <StatusList title="챗봇 답의 상태" counts={u.chatStatus} total={u.chatAsked} />
+      {quota && (
+        <div className={`${CARD} flex flex-col gap-2 p-4`}>
+          <p className="text-fg m-0 text-[13px] font-semibold">활용신청 단위로 센 호출</p>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {quota.apis.map((row) => (
+              <li key={row.api} className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-muted">{row.api}</span>
+                <span className="text-fg font-mono">
+                  {row.total}
+                  {row.failure > 0 && <span className="text-crowded-deep"> (실패 {row.failure})</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Section>
+  )
+}
+
+/* ──────────────────────────────────────────────────────────────
+   조각
+   ────────────────────────────────────────────────────────────── */
+
+function Section({
+  kicker,
+  title,
+  lead,
+  children,
+}: {
+  kicker: string
+  title: string
+  lead?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <p className={KICKER}>{kicker}</p>
+        <h2 className={SECTION_TITLE}>{title}</h2>
+        {lead && <p className={LEAD}>{lead}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** 숫자는 고정폭, 한글 값은 아니다 — 한글에 고정폭을 씌우면 자간이 벌어져 낱말이 쪼개진다 */
+function Tile({ label, value, unit, note }: { label: string; value: string; unit?: string; note?: string }) {
+  return (
+    <div className={`${CARD} flex flex-col gap-1 p-3.5`}>
+      <p className="text-hint m-0 text-[11.5px]">{label}</p>
+      <p className="text-fg m-0 flex items-baseline gap-0.5">
+        <span className="font-mono text-[20px] leading-none font-semibold tracking-[-0.02em]">{value}</span>
+        {unit && <span className="text-muted text-[12px] font-semibold">{unit}</span>}
+      </p>
+      {note && <p className="text-hint m-0 text-[11px] leading-[1.5]">{note}</p>}
+    </div>
+  )
+}
+
+function Bar({ share }: { share: number }) {
+  return (
+    <div className="bg-line h-1.5 overflow-hidden rounded-full">
+      <div className="bg-brand h-full rounded-full" style={{ width: `${Math.round(Math.min(1, share) * 100)}%` }} />
+    </div>
+  )
+}
+
+function RankedList({ title, rows, empty }: { title: string; rows: AdminPlaceCount[]; empty: string }) {
+  return (
+    <div className={`${CARD} flex flex-col gap-2 p-4`}>
+      <p className="text-fg m-0 text-[13px] font-semibold">{title}</p>
+      {rows.length === 0 ? (
+        <p className="text-hint m-0 text-[12.5px]">{empty}</p>
+      ) : (
+        <ol className="m-0 flex list-none flex-col gap-2 p-0">
+          {rows.map((row, index) => (
+            <li key={row.placeId} className="flex flex-col gap-1">
+              <div className="flex items-baseline gap-2 text-[13px]">
+                <span className="text-hint w-5 flex-none font-mono text-[11px]">{index + 1}</span>
+                <span className="text-fg min-w-0 flex-1 truncate font-medium">{row.name}</span>
+                <span className="text-muted flex-none font-mono text-[12px]">
+                  {row.count}회 · {pct(row.share)}
+                </span>
+              </div>
+              <div className="pl-7">
+                <Bar share={row.share} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+function StatusList({ title, counts, total }: { title: string; counts: Record<string, number>; total: number }) {
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1])
+  return (
+    <div className={`${CARD} flex flex-col gap-2 p-4`}>
+      <p className="text-fg m-0 text-[13px] font-semibold">{title}</p>
+      {entries.length === 0 ? (
+        <p className="text-hint m-0 text-[12.5px]">아직 기록이 없어요</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {entries.map(([status, count]) => (
+            <li key={status} className="flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="text-muted">
+                {STATUS_LABEL[status] ?? status}
+                <span className="text-hint ml-1.5 font-mono text-[11px]">{status}</span>
+              </span>
+              <span className="text-fg font-mono">
+                {count} <span className="text-hint text-[11.5px]">({pct(total > 0 ? count / total : null)})</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function BucketTable({
+  title,
+  rows,
+  labelOf,
+}: {
+  title: string
+  rows: AdminBucket[]
+  labelOf: (key: string) => string
+}) {
+  return (
+    <div className={`${CARD} flex flex-col gap-2 p-4`}>
+      <p className="text-fg m-0 text-[13px] font-semibold">{title}</p>
+      {rows.length === 0 ? (
+        <p className="text-hint m-0 text-[12.5px]">아직 기록이 없어요</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="text-muted">{labelOf(row.key)}</span>
+              <span className="text-fg font-mono">
+                {row.accepted}/{row.shown} <span className="text-hint text-[11.5px]">({pct(row.rate)})</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function num(value: number): string {
+  return value.toLocaleString()
+}
+
+/** 0~1 비율을 %로. 분모가 0이면 서버가 null을 주고, 그때는 줄표다 — 0%와 "잴 수 없음"은 다른 말이다 */
+function pct(value: number | null): string {
+  return value === null ? '—' : `${Math.round(value * 100)}%`
+}

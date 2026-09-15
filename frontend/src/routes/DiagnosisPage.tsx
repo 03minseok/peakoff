@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { AlternativeSheet } from '../components/AlternativeSheet'
+import type { AcceptedPick } from '../components/AlternativeSheet'
 import { CongestionBadge } from '../components/CongestionBadge'
 import { CourseMap } from '../components/CourseMap'
 import { ListEdgeJump } from '../components/ListEdgeJump'
@@ -11,12 +12,12 @@ import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../
 import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
-import { fetchDateAlternatives } from '../services/api'
+import { fetchDateAlternatives, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
 import { useTrip } from '../state/tripContext'
 import type { CongestionLevel, DateAlternatives, DiagnosedSlot } from '../types/api'
 import { recallSwapEvidence } from '../services/swapEvidence'
-import { formatCompactDate, formatKoreanDate, formatWeekday, today } from '../utils/date'
+import { daysBetween, formatCompactDate, formatKoreanDate, formatWeekday, today } from '../utils/date'
 
 /**
  * 기준 날짜 앞뒤로 며칠씩 살펴볼지. 3이면 창은 7일이다.
@@ -317,13 +318,40 @@ export function DiagnosisPage() {
     return before !== undefined && before !== placeId
   }
 
-  function handleSelectAlternative(placeId: string) {
+  function handleSelectAlternative(placeId: string, pick?: AcceptedPick) {
     if (!sheet) {
       return
     }
     replacePlace(sheet.day, sheet.index, placeId)
     setSheet(null)
     // days가 바뀌면 useDiagnosis가 다시 돌아 자동으로 재진단된다.
+
+    // 관리자 통계의 수락 기록(익명). 추천 카드를 골랐을 때만 — 근처 장소는 추천이 아니다.
+    if (pick) {
+      reportUsageEvent({
+        type: 'PLACE_OFF_ACCEPTED',
+        recommendationId: pick.recommendationId,
+        placeId,
+        position: pick.position,
+      })
+    }
+  }
+
+  /**
+   * 날짜를 옮긴다. 장소는 그대로.
+   *
+   * <p>원안으로 <b>되돌리는</b> 것은 수락이 아니라 기록하지 않는다 — 되돌리기까지 세면
+   * 한 번의 이동이 두 번의 수락이 된다. 옮긴 일수는 서버가 답한 기준일에서 잰다.
+   */
+  function applyDate(date: string, isBase: boolean) {
+    changeStartDate(date)
+    if (!isBase && dates?.recommendationId) {
+      reportUsageEvent({
+        type: 'TIME_OFF_ACCEPTED',
+        recommendationId: dates.recommendationId,
+        dayShift: daysBetween(dates.selectedDate, date),
+      })
+    }
   }
 
   /*
@@ -860,7 +888,7 @@ export function DiagnosisPage() {
                               ? 'border-line bg-surface text-fg hover:bg-bg border'
                               : 'bg-fg hover:bg-fg/85 text-white'
                           }`}
-                          onClick={() => changeStartDate(row.date)}
+                          onClick={() => applyDate(row.date, row.base)}
                         >
                           {row.base ? '되돌리기' : '이 날짜로'}
                         </button>

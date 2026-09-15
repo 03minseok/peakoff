@@ -178,6 +178,22 @@ const MY_PAGE: Item = {
  * 자리만 위아래로 갈린다 — 저쪽은 경고, 이쪽은 알림이다. 둘이 같은 화면에 함께 서는
  * 일이 없어 이 차이로 충분하다.
  */
+/**
+ * 관리자 통계. <b>허용목록 계정에게만</b> 선다({@code member.admin}) — 링크를 가리는 것은
+ * 화면의 편의이고, 권한은 서버가 요청마다 본다. 계정 자리 옆(넓은 화면)·메뉴 끝(좁은 화면).
+ */
+const ADMIN: Item = {
+  to: '/admin',
+  label: '관리',
+  icon: (
+    <svg {...ICON_PROPS}>
+      <path d="M4 16V9" />
+      <path d="M10 16V4" />
+      <path d="M16 16v-5" />
+    </svg>
+  ),
+}
+
 const ABOUT: Item = {
   to: '/about',
   label: '서비스 소개',
@@ -301,7 +317,12 @@ export function MobileMenu() {
               옮겼지만 여기는 옮길 자리가 없다 — 좁은 화면 헤더에는 토글뿐이라,
               메뉴 밖으로 빼면 갈 길이 사라진다. 계정이라는 것은 <b>아래 선</b>이 말한다.
             */}
-            {[...ITEMS, ABOUT, ...(!loading && member ? [MY_PAGE] : [])].map((item) => (
+            {[
+              ...ITEMS,
+              ABOUT,
+              ...(!loading && member ? [MY_PAGE] : []),
+              ...(!loading && member?.admin ? [ADMIN] : []),
+            ].map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -467,15 +488,30 @@ export function HeaderAuthAction() {
    * 같은 종류인 것을 알아볼 단서가 없어진다.
    */
   return (
-    <NavLink
-      to="/my"
-      className={({ isActive }) =>
-        `hidden text-[13.5px] whitespace-nowrap no-underline transition-colors md:block ${
-          isActive ? 'text-fg font-semibold' : 'text-muted hover:text-fg font-medium'
-        }`
-      }
-    >
-      {MY_PAGE.label}
-    </NavLink>
+    <>
+      {/* 관리자에게만. 마이페이지와 같은 모양이라 같은 종류(갈 곳)로 읽힌다 */}
+      {member.admin && (
+        <NavLink
+          to={ADMIN.to}
+          className={({ isActive }) =>
+            `hidden text-[13.5px] whitespace-nowrap no-underline transition-colors md:block ${
+              isActive ? 'text-fg font-semibold' : 'text-muted hover:text-fg font-medium'
+            }`
+          }
+        >
+          {ADMIN.label}
+        </NavLink>
+      )}
+      <NavLink
+        to="/my"
+        className={({ isActive }) =>
+          `hidden text-[13.5px] whitespace-nowrap no-underline transition-colors md:block ${
+            isActive ? 'text-fg font-semibold' : 'text-muted hover:text-fg font-medium'
+          }`
+        }
+      >
+        {MY_PAGE.label}
+      </NavLink>
+    </>
   )
 }
