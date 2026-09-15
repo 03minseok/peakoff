@@ -18,8 +18,10 @@ import { saveCourse, updateCourse } from '../services/api'
 import { recallPlaces } from '../services/placeCache'
 import { useTrip } from '../state/tripContext'
 import type { CongestionLevel, CourseDiagnosis, DiagnosedSlot, Place } from '../types/api'
+import { recallSwapEvidence, type SwapKind } from '../services/swapEvidence'
 import { formatCompactDate, formatKoreanDate } from '../utils/date'
 import { withJosa } from '../utils/josa'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 한적도가 실제로 매겨진 슬롯.
@@ -36,8 +38,20 @@ type ScoredSlot = DiagnosedSlot & {
 interface Change {
   day: number
   order: number
-  before: ScoredSlot
-  after: ScoredSlot
+  before: DiagnosedSlot
+  after: DiagnosedSlot
+  /**
+   * 어떤 길로 바꿨는가. 시트가 남긴 근거({@link recallSwapEvidence})가 우선이고, 없으면 칸의
+   * 상태로 짐작한다 — 점수가 있으면 대안, 예측 대상인데 자료가 없으면 발견 카드, 그 밖은 가까운 곳.
+   */
+  kind: SwapKind
+}
+
+/** 내역 줄의 짧은 이름표. "교체"는 대안 카드로 바꾼 것에만 쓴다 — 발견·근처는 점수 없이 고른 자리다 */
+const KIND_LABEL: Record<SwapKind, string> = {
+  alternative: '교체',
+  discovery: '발견',
+  nearby: '가까운 곳',
 }
 
 function isScored(slot: DiagnosedSlot): slot is ScoredSlot {
@@ -58,11 +72,21 @@ function diffCourses(before: CourseDiagnosis, after: CourseDiagnosis): Change[] 
       if (!beforeSlot || beforeSlot.place.id === afterSlot.place.id) {
         return null
       }
-      // 점수가 없으면 "얼마나 나아졌는지"를 뺄 수 없다. 0으로 채우면 없는 개선을 지어내게 된다.
-      if (!isScored(beforeSlot) || !isScored(afterSlot)) {
-        return null
-      }
-      return { day: afterSlot.day, order: afterSlot.order, before: beforeSlot, after: afterSlot }
+      /*
+       * 점수 없는 칸도 <b>바뀐 자리</b>다 (2026-09-15). 예전에는 양쪽 다 점수가 있어야만 세었다 —
+       * "얼마나 나아졌는지"를 빼는 화면이라 그랬는데, 그 바람에 발견 카드로 바꾼 자리와 밥집을
+       * 가까운 곳으로 바꾼 자리가 결과에서 통째로 사라졌다. 바뀐 것은 사실이니 세우되,
+       * 개선폭은 여기서 빼지 않는다(총점은 서버가 준다). 어떤 길로 바꿨는지를 함께 적는다.
+       */
+      const evidence = recallSwapEvidence(afterSlot.place.id)
+      const kind: SwapKind =
+        evidence?.kind ??
+        (isScored(afterSlot)
+          ? 'alternative'
+          : afterSlot.gap === 'PLACE_NOT_FORECASTED'
+            ? 'discovery'
+            : 'nearby')
+      return { day: afterSlot.day, order: afterSlot.order, before: beforeSlot, after: afterSlot, kind }
     })
     .filter((change): change is Change => change !== null)
 }
@@ -240,9 +264,9 @@ function CourseColumn({
                     >
                       {slot.place.name}
                     </span>
-                    {changed && (
+                    {change && (
                       <span className="bg-brand-tint text-brand-deep flex-none rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold">
-                        교체
+                        {KIND_LABEL[change.kind]}
                       </span>
                     )}
                     <span className="ml-auto flex-none">
@@ -994,6 +1018,10 @@ export function ResultPage() {
                   ? `원안 ${formatKoreanDate(movedDate.from)} · 개선안 ${formatKoreanDate(movedDate.to)} 기준`
                   : `${formatKoreanDate(plan.startDate)} 기준`}
                 {' 예측 · 출처: ⓒ한국관광공사'}
+              </p>
+              {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              <p className="m-0 text-[11.5px] leading-[1.5] text-pretty text-white/70">
+                {RELATIVE_BASIS_NOTE}
               </p>
             </div>
           </section>

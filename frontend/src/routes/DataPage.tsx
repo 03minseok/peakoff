@@ -373,7 +373,7 @@ function FlowSection() {
   return (
     <Section
       id="flow"
-      lead="파일을 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다."
+      lead="공사 데이터는 파일로 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다. 예외는 장소 규모 등급표 하나뿐이고, 그것은 공사 데이터가 아닙니다."
     >
       <div className={`${CARD} p-4.5`}>
         <ol className="m-0 flex list-none flex-col p-0">
@@ -384,7 +384,11 @@ function FlowSection() {
               <>
                 국문 관광정보(장소·분류·좌표·사진) · 집중률 예측(한적도의 원천) · 중심 관광지 ·
                 연관 관광지. 지역과 분류는 <strong className="text-fg font-semibold">법정동 코드와 신분류 코드</strong>로
-                지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다.
+                지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다. 공사 OpenAPI가 아닌 자료는
+                하나입니다 — 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든{' '}
+                <strong className="text-fg font-semibold">장소 규모 등급표</strong>(장소 ID → 소·중·대). 파일로
+                받아 서버에 실어 두며, 아래 PLACE OFF의 여섯째 문과 발견 슬롯에만 씁니다. 표가 없어도 서비스는
+                그대로 돕니다.
               </>
             }
           />
@@ -420,7 +424,11 @@ function FlowSection() {
                 붐빕니다. 이를 뒤집어 <strong className="text-fg font-semibold">한적도</strong>로 씁니다.
                 공사는 장소를 이름 문자열로만 주기 때문에, 괄호·지자체명·공백을 정규화해 우리 장소와
                 잇습니다. 여러 후보가 나오면 잇지 않습니다 — 잘못 이으면 다른 장소의 혼잡도를 그
-                장소의 것이라 말하게 됩니다.
+                장소의 것이라 말하게 됩니다. 잇는 순서도 정해져 있습니다:{' '}
+                <strong className="text-fg font-semibold">그 장소가 속한 지역의 예측 목록부터</strong> 찾고, 거기
+                없을 때만 이웃 지역을 보되 같은 시도이거나 좌표가 2km 안일 때만 잇습니다. 지역을 순서대로 훑던
+                때에는 통영 우도가 제주 우도의 값을, 통영시립박물관이 속초시립박물관의 값을 받았습니다(972곳 중
+                17곳, 2026-09-15 수정).
               </>
             }
           />
@@ -592,8 +600,11 @@ function ThresholdSection() {
           같은 카드에 넣으면 둘 다 우리가 손댄 값처럼 읽힌다.
 
           <p>이 칸이 없으면 답할 수 없는 물음이 둘이다 — "후보마다 0~100으로 다시 늘리나요"와
-          "서로 다른 관광지의 값을 그대로 견줘도 되나요". 뒤엣것은 PLACE OFF와 FULL PEAKOFF가
-          <b>딛고 선 전제</b>인데 화면 어디에도 근거가 없었다.
+          "서로 다른 관광지의 값을 그대로 견줘도 되나요".
+
+          <p>⚠️ 뒤엣것에 한때 "견줄 수 있다"고 답했다(합계 322~2,957이 근거). 그 관찰은
+          "30일 창 안의 최댓값 = 100"만 반박하고 "자기 최성수기 = 100"은 반박하지 못한다
+          (2026-09-14 정정). 계산하지 않은 것을 근거로 말하지 않는다는 원칙을 우리에게 적용한 것이다.
 
           <p>⚠️ 마지막 문단은 <b>위 카드와 한 몸이다.</b> 재정규화를 넣는 날 65/35는
           뜻을 잃는다 — 한쪽만 고치면 이 화면이 스스로 모순된다.
@@ -621,15 +632,38 @@ function ThresholdSection() {
             있어서</strong>였습니다.
           </p>
           <p className="m-0 mt-2">
-            장소별 <Num>30</Num>일 합계가{' '}
-            <strong className="text-fg font-semibold">322 ~ 2,957</strong>로 제각각이라(변동계수{' '}
-            <Num>0.32</Num>) <strong className="text-fg font-semibold">장소 안에서 정규화된 값도
-            아닙니다.</strong> 그래서 서로 다른 관광지의 값을 그대로 견줄 수 있고, 장소 교체와 설문 코스가
-            딛고 선 전제가 이것입니다.
+            <strong className="text-fg font-semibold">
+              집중률은 관광지마다 자기 최성수기를 100으로 둔 상대 수치입니다.
+            </strong>{' '}
+            그래서 저희는 이 값을 "어디에 사람이 더 많은가"로 읽지 않고,{' '}
+            <strong className="text-fg font-semibold">"이 장소가 그날 평소보다 붐비는가"</strong>로만
+            읽습니다.
           </p>
           <p className="m-0 mt-2">
-            ⚠️ 늘리면 <strong className="text-fg font-semibold">그 성질이 깨집니다.</strong> 같은 관광지가
-            후보 구성에 따라 다른 등급이 되어, 위 <Num>65</Num>/<Num>35</Num>가 가리키는 것이 사라집니다.
+            공공데이터포털은 이 값을 "가장 붐비는 시기를 <Num>100</Num>으로 보았을 때 향후 <Num>30</Num>
+            일간의 집중률을 상대 수치로 환산한 값"이라고 설명합니다. 전국 30일 평균에서 작은 사립
+            박물관(<Num>81.9</Num>)이 경복궁(<Num>77.9</Num>)보다 높게 나오는 것도 절대 인원으로는
+            설명되지 않습니다.
+          </p>
+          <p className="m-0 mt-2">
+            한때 장소별 <Num>30</Num>일 합계가 <Num>322 ~ 2,957</Num>로 제각각인 것을 보고 "장소끼리
+            견줄 수 있다"고 적었습니다. 그 관찰로 알 수 있는 것은{' '}
+            <strong className="text-fg font-semibold">"조회한 30일 안의 최댓값을 100으로 맞춘 값은
+            아니다"</strong>까지였습니다. 그 문장을 거둡니다.
+          </p>
+          <p className="m-0 mt-2">
+            ⚠️ 늘리지 않는 이유는 그대로입니다. 늘리면 같은 관광지가 조회 구성에 따라 다른 등급이 되어,
+            위 <Num>65</Num>/<Num>35</Num>가 가리키는 것이 사라집니다.
+          </p>
+          <p className="m-0 mt-2">
+            이 읽기의 대가도 적어 둡니다. <strong className="text-fg font-semibold">한 해 내내 자기 최성수기
+            근처인 작은 곳은 늘 "붐빔"으로 나와</strong> 대안에 오르기 어렵습니다 — 지방의 작은 박물관이
+            그럴 수 있습니다. 검색량으로 체급을 보정해 이를 풀 수 있는지 점수·배지·후보 자격 세 자리에서
+            전부 실측했습니다(2026-09-15). 배지를 지역 안 규모 보정값으로 다시 매기면 배지의{' '}
+            <Num>54.7%</Num>가 바뀌는데 맞는지 확인할 실측 인원 자료가 없고, 후보 자격을 등급으로 완화하면
+            붐비는 곳으로 보내는 비율이 <Num>10.5%</Num> → <Num>12.3%</Num>로 올라 넣지 않았습니다. 30일 예측이
+            평탄한 곳은 10개 지역 <Num>972</Num>곳 중 <Num>7.6%</Num>, 연휴에 튀는 곳은 <Num>20.2%</Num>입니다.
+            실측 방문 규모 자료가 생기면 이 보정을 다시 엽니다.
           </p>
         </Evidence>
 
@@ -682,6 +716,48 @@ function ThresholdSection() {
             서귀포 33.7%). 지역 카탈로그를 함께 보되{' '}
             <strong className="text-fg font-semibold">출처마다 한 자리씩 보장</strong>했습니다. 그냥 섞으면
             지역 후보가 5~6배 많아 상위권을 쓸어갑니다.
+          </p>
+        </Evidence>
+
+        {/*
+          ■ 규모 역전 방지 관문의 실측 (2026-09-14)
+
+          "집중률이 상대값이면 작은 곳에서 큰 곳으로 보내는 것 아닌가"에 답하는 자리다.
+          숫자는 analysis/place-scale/b2-runs/20260914_225219 보고서의 사본이다.
+          ⚠️ 이 자료만 공사 OpenAPI가 아니다 — 그 사실을 여기서 숨기지 않는다.
+        */}
+        <Evidence
+          title="작은 곳 자리에 대표 관광지를 권하지 않도록 막은 결과"
+          value={
+            <>
+              소형→대형 노출 <Num>28,536</Num> → <Num>0</Num>
+            </>
+          }
+          measured="2026-09-14 실측"
+        >
+          <p className="m-0">
+            서비스 지역 10곳(여수는 예측 자료가 비어 제외)의 붐빔 자리{' '}
+            <strong className="text-fg font-semibold">9,349개</strong>에서 대안을 40번씩 뽑아 봤습니다. 관문
+            전에는 소형 자리에 대형 후보가 노출의 <Num>2.8%</Num>(서귀포 <Num>4.5%</Num> · 통영{' '}
+            <Num>3.8%</Num>)를 차지했고, 관문 뒤에는 <Num>0</Num>입니다. 경주 계림·월성·향교 자리에 불국사가
+            올라오던 것이 이 경우입니다.
+          </p>
+          <p className="m-0 mt-2">
+            대가는 작습니다 — 후보 3곳을 채우는 자리가 <Num>87.8%</Num>에서 <Num>87.5%</Num>로{' '}
+            <strong className="text-fg font-semibold">27건</strong> 줄었고, 추천에 서는 서로 다른 장소는{' '}
+            <Num>824</Num>곳에서 <Num>826</Num>곳으로 오히려 늘었으며, 1등 고정률은 어느 지역도{' '}
+            <Num>+0.6%p</Num>를 넘지 않았습니다. 후보 등급이 한 칸이라도 높으면 전부 막는 안도 쟀지만 후보의{' '}
+            <Num>14%</Num>가 빠져, 명백한 역전 한 칸만 막기로 했습니다.
+          </p>
+          <p className="m-0 mt-2">
+            규모의 원천은 한국관광 데이터랩 "지역별 관광지 검색순위"(과거 12개월 검색건수)입니다.{' '}
+            <strong className="text-fg font-semibold">검색건수는 방문자 수가 아니라</strong> 제공처 안내대로
+            같은 시군구 안의 상대 서열로만 쓰고, 서버에는 검색건수 없이{' '}
+            <strong className="text-fg font-semibold">장소 ID와 등급(소·중·대)만</strong> 실어 둡니다. 검색 행이
+            안내소·매표소·선착장처럼 <strong className="text-fg font-semibold">본체의 부속 시설</strong>이면 그 검색량을
+            본체 규모로 쓰지 않습니다 — 처음엔 이것을 놓쳐 태안해안국립공원이 "탐방지원센터"의 검색량으로 소형이 되어
+            만리포 같은 후보를 잘못 막았습니다. 규모를 모르는 장소가 지역마다 <Num>16~40%</Num>라 그만큼은 관문이 보지 못합니다 — 이것이 이 장치의 가장 큰
+            한계입니다.
           </p>
         </Evidence>
 
@@ -810,7 +886,7 @@ function ThresholdSection() {
  * 일이라 세로선으로 잇고, 여기는 <b>모두 통과해야 하는 조건</b>이라 잇지 않는다 —
  * 선을 그으면 "1번 다음에 2번"으로 읽혀 하나만 걸려도 탈락한다는 뜻이 흐려진다.
  */
-function Gate({ no, title, body }: { no: number; title: string; body: React.ReactNode }) {
+function Gate({ no, title, body }: { no: number | string; title: string; body: React.ReactNode }) {
   return (
     <li className="border-line flex gap-2.5 border-t pt-3 first:border-t-0 first:pt-0">
       <span className="bg-fill text-muted grid h-5 w-5 flex-none place-items-center rounded-full font-mono text-[10.5px] font-semibold">
@@ -856,8 +932,9 @@ function PlaceOffSection() {
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
         <CardHead title="① 문을 모두 통과해야 후보가 됩니다" measured="점수 매기기 이전" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-          일곱 개가 <strong className="text-fg font-semibold">순서가 아니라 조건</strong>입니다. 하나라도
-          걸리면 그 자리에서 탈락하고, 점수는 통과한 것에만 매깁니다.
+          여덟 개가 <strong className="text-fg font-semibold">순서가 아니라 조건</strong>입니다. 하나라도
+          걸리면 그 자리에서 탈락하고, 점수는 통과한 것에만 매깁니다. 마지막 +1은 문이 아니라{' '}
+          <strong className="text-fg font-semibold">점수 밖의 자리</strong>입니다 — 뽑기가 끝난 뒤에 붙습니다.
         </p>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           <Gate
@@ -910,6 +987,21 @@ function PlaceOffSection() {
           />
           <Gate
             no={6}
+            title="작은 곳 자리에 그 지역의 대표 관광지가 아니다"
+            body={
+              <>
+                집중률은 관광지마다 <strong className="text-fg font-semibold">자기 최성수기를 100으로 둔
+                상대값</strong>이라, 한적도만 보면 작은 유적 자리에 대표 관광지를 권하는 역전이 생깁니다
+                (서귀포 실측에서 노출의 <Num>4.5%</Num>). 데이터랩 검색순위로 지역 안 규모를{' '}
+                <strong className="text-fg font-semibold">상위 20% 대형 · 중간 40% 중형 · 하위 40% 소형</strong>
+                으로 나누고, <strong className="text-fg font-semibold">소형 → 대형 한 칸만</strong> 막습니다.
+                규모를 모르는 장소는 소형으로 두지 않고 판단을 보류합니다 — 자료가 없다는 이유로 막으면
+                산방산 같은 큰 곳이 미상이라 새어 나갑니다. 규모는 점수에 넣지 않습니다.
+              </>
+            }
+          />
+          <Gate
+            no={7}
             title="원래 자리보다 한적도 +5점 이상이다"
             body={
               <>
@@ -922,7 +1014,7 @@ function PlaceOffSection() {
             }
           />
           <Gate
-            no={7}
+            no={8}
             title="이미 그 날 코스에 담겨 있지 않다"
             body={
               <>
@@ -930,6 +1022,24 @@ function PlaceOffSection() {
                 뒤로 미루면 고를 수 없는 곳이 후보군 자리를 차지해 목록이 이유 없이 짧아지고, 자격 심사
                 앞에 두면 "이미 담긴 후보"가 몇이었는지 몰라 <strong className="text-fg font-semibold">더
                 한적한 곳을 찾고도 "찾지 못했다"</strong>고 말하게 됩니다.
+              </>
+            }
+          />
+          <Gate
+            no="+1"
+            title="세 장 중 한 장은 예측이 없는 작은 곳이다 — 발견 슬롯"
+            body={
+              <>
+                공사가 집중률을 예측하지 않는 장소는 한적도를 매길 수 없어 다섯째 문에서 늘 떨어집니다 —
+                사용자가 직접 검색하지 않는 한 어떤 추천에도 오르지 못하는 곳들입니다. 점수를 바꿔서는
+                구제되지 않아(실측: 작은 곳은 이미 장소 비중 <Num>39.5%</Num>보다 많은 <Num>44.7%</Num> 노출),
+                점수 <strong className="text-fg font-semibold">밖에</strong> 자리를 하나 냅니다. 대안을 다 뽑은 뒤
+                마지막 카드를 <strong className="text-fg font-semibold">예측 없음 + 지역 안 검색량이 중형 하한 미만</strong>인
+                장소(10개 지역 <Num>340</Num>곳)로 바꿉니다. 뽑는 점수는 <strong className="text-fg font-semibold">근접도뿐</strong>이고
+                검색량은 후보 자격에만 씁니다. 앞의 두 카드는 바뀌지 않습니다(실측 10개 지역 동일). 실측에서 새로 보이는 장소{' '}
+                <Num>263</Num>곳, 3곳 충족 <Num>91.4%</Num> → <Num>95.4%</Num>, 전체 노출 쏠림(HHI) <Num>0.030</Num> →{' '}
+                <Num>0.022</Num>. 이 카드에는 한적도·추천도가 없고 화면도 다른 모양으로 그립니다 — 없는 값을 채워
+                "덜 붐빈다"고 말하지 않습니다.
               </>
             }
           />
@@ -1068,17 +1178,17 @@ function PlaceOffSection() {
             {
               tone: 'quiet' as const,
               label: '이미 한적함',
-              text: '여기는 이미 한적한 편이에요. 굳이 바꾸지 않아도 좋아요.',
+              text: '여기는 그날 이미 평소보다 한적할 것 같아요. 굳이 바꾸지 않아도 좋아요.',
             },
             {
               tone: 'plain' as const,
               label: '코스에 있음',
-              text: '더 한적한 곳들이 이미 이 날 코스에 담겨 있어요.',
+              text: '권할 만한 곳들이 이미 이 날 코스에 담겨 있어요.',
             },
             {
               tone: 'plain' as const,
               label: '개선폭 미달',
-              text: '지금보다 눈에 띄게 한적한 곳을 찾지 못했어요.',
+              text: '비슷한 곳은 있지만, 그날 바꿔 권할 만한 곳은 찾지 못했어요.',
             },
             {
               tone: 'plain' as const,
@@ -1352,7 +1462,8 @@ function RegionOffSection() {
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           ⚠️ 이 값에는 <strong className="text-fg font-semibold">3단계 배지를 붙이지 않습니다.</strong>{' '}
           <Num>65</Num>/<Num>35</Num>는 한적도의 경계라 이 값에는 뜻이 없습니다. 문구를 가르는 기준도
-          따로입니다 — <Num>40%</Num> 이상이면 "한적한 곳이 많은 편이에요", 아래면 "덜 붐비는 편이에요".{' '}
+          따로입니다 — <Num>40%</Num> 이상이면 "평소보다 한적한 곳이 많은 편이에요", 아래면 "평소보다
+          한적한 곳이 많지는 않은 편이에요".{' '}
           <Num>18%</Num>인데 "한적한 곳이 많다"고 하면 <strong className="text-fg font-semibold">화면이
           스스로 모순됩니다.</strong>
         </p>
@@ -1766,6 +1877,10 @@ function RulesSection() {
     {
       title: '계산하지 않은 것을 근거로 말하지 않습니다',
       body: '추천 문구는 실제로 계산한 항목만 반영합니다. 지역 카탈로그에서 고른 후보에게 "함께 많이 찾는 곳"이라 하지 않고, "근처의 비슷한 곳 중에서 골랐어요"라고 말합니다.',
+    },
+    {
+      title: '검색량을 점수에 넣지 않습니다',
+      body: '데이터랩 검색순위는 "얼마나 알려졌나"이지 "얼마나 붐비나"가 아닙니다. 그래서 추천도에 더하거나 가중치로 쓰지 않습니다 — "검색량 적을수록 가점"도 실측해 봤지만 작은 곳 몇 군데로 쏠림이 커져 기각했고, 등급이 낮다는 이유로 +5 개선폭을 면제하는 안도 붐비는 곳으로 보내는 비율이 늘어 넣지 않았습니다. 규모는 작은 곳 자리에 대표 관광지를 권하는 것을 막는 문과, 예측 없는 작은 곳을 마지막 카드에 세우는 발견 슬롯의 후보 자격에만 씁니다. 서버는 검색건수 자체를 들고 있지 않고 등급(소·중·대)과 후보 여부만 압니다.',
     },
     {
       title: '좌표를 지어내지 않습니다',

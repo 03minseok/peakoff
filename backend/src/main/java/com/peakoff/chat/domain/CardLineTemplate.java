@@ -53,12 +53,18 @@ public final class CardLineTemplate {
 		 * 숫자는 적다고 하고 문장은 많다고 한다.
 		 *
 		 * <p>그렇다고 추천을 접을 일은 아니다. 그 지역이 <b>열한 곳 중 위쪽 절반</b>이라는
-		 * 사실은 그대로이므로, 양 대신 <b>덜 붐빈다</b>는 견주는 말로 옮긴다.
-		 * 견주는 말은 기간이 어떻든 참이다.
+		 * 사실은 그대로다.
+		 *
+		 * <p>⚠️ <b>견주는 말을 걷었다</b> (2026-09-14). 한때 적은 쪽을 "덜 붐비는 편이에요",
+		 * 관심사가 없으면 "다른 지역보다 …"라고 했다. 집중률은 관광지마다 자기 최성수기를 100으로 둔
+		 * 상대 수치라, 우리가 센 것은 <b>평소보다 한적한 관측의 비율</b>이지 어디가 덜 붐비는지가
+		 * 아니다. 그래서 두 갈래 모두 "평소보다"를 달고 <b>양만</b> 말한다 — 적으면 적다고.
 		 */
-		String quietness = manyQuiet ? "한적한 곳이 많은 편이에요" : "덜 붐비는 편이에요";
+		String quietness = manyQuiet
+				? "평소보다 한적한 곳이 많은 편이에요"
+				: "평소보다 한적한 곳이 많지는 않은 편이에요";
 		if (interest == null || !interest.filtersRegions()) {
-			return "다른 지역보다 " + quietness;
+			return quietness;
 		}
 		String noun = interest.noun();
 		return "%s%s 많고, %s".formatted(noun, subjectParticle(noun), quietness);

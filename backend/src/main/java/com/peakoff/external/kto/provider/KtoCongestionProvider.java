@@ -1,5 +1,6 @@
 package com.peakoff.external.kto.provider;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -71,6 +72,8 @@ public class KtoCongestionProvider implements CongestionProvider, QuietSpotProvi
 	private final KtoCongestionClient client;
 	private final PlaceProvider placeProvider;
 	private final PlaceNameMatcher nameMatcher;
+	/** "오늘"을 정하는 시계. 서버 시계는 {@code Asia/Seoul}로 고정돼 있다({@code TimeConfig}) */
+	private final Clock clock;
 
 	/**
 	 * 장소가 어느 지역의 예측 목록에 들어 있는지 찾아 낸 결과.
@@ -96,14 +99,71 @@ public class KtoCongestionProvider implements CongestionProvider, QuietSpotProvi
 		}
 		Place place = found.get();
 
-		for (Region region : SupportedRegion.allRegions()) {
+		/*
+		 * ⚠️ <b>자기 지역부터 본다</b> (2026-09-15).
+		 *
+		 * <p>예전에는 지원 지역을 경주 → 제주시 → … 순서로 훑어 <b>이름이 처음 걸리는 지역</b>의
+		 * 예측을 썼다. 정규화가 괄호와 지역어를 떼므로 "우도(통영)"와 "우도(해양도립공원)"가
+		 * 둘 다 "우도"가 되고, 이 단계는 좌표 검사를 타지 않는다 — 통영 우도가 먼저 도는
+		 * 제주시의 값(집중률 82~91)을 받아 한적(65)인 날에 "붐빔"으로 진단됐다.
+		 * 전수 검사에서 예측이 붙은 972곳 중 17곳이 이랬다(analysis/place-scale/RESULTS.md 13절):
+		 * 통영시립박물관 ← 속초시립박물관, 대원사(충주) ← 가평 대원사, 경주루지월드 ← 통영루지 …
+		 *
+		 * <p>장소가 어느 지역 카탈로그에 있는지는 알 수 있다({@link PlaceProvider#regionOf}) —
+		 * 카탈로그는 6시간 캐시라 공사 호출이 늘지 않는다.
+		 */
+		Optional<SupportedRegion> home = placeProvider.regionOf(place.id());
+		if (home.isPresent()) {
+			Region region = home.get().toRegion();
 			RegionForecast forecast = client.forecastOf(region);
 			Optional<String> apiName = apiNameOf(place, region, forecast);
 			if (apiName.isPresent()) {
 				return Optional.of(new Located(forecast, apiName.get()));
 			}
 		}
+
+		for (Region region : SupportedRegion.allRegions()) {
+			if (home.isPresent() && home.get().toRegion().equals(region)) {
+				continue;
+			}
+			RegionForecast forecast = client.forecastOf(region);
+			Optional<String> apiName = apiNameOf(place, region, forecast);
+			/*
+			 * 자기 지역에 짝이 없을 때만 이웃 지역을 본다 — 한라산처럼 시군구 경계에 걸쳐
+			 * 공사가 이웃 지역 목록에만 올린 곳을 살리기 위해서다(서귀포의 한라산 ← 제주시 목록).
+			 *
+			 * <p>그러나 다른 시군구의 같은 이름은 우연이 아니라 흔한 일이라(절 이름·시립박물관·"이중섭 거주지")
+			 * 같은 지역 안보다 엄격하게 본다({@link #mayCrossRegion}). 지역을 모르는 장소(카탈로그 밖,
+			 * 상세 조회로 찾은 곳)는 비교할 기준이 없어 예전 규칙 그대로다.
+			 */
+			if (apiName.isPresent() && home.isPresent()
+					&& !mayCrossRegion(place, home.get().toRegion(), apiName.get(), region)) {
+				continue;
+			}
+			if (apiName.isPresent()) {
+				return Optional.of(new Located(forecast, apiName.get()));
+			}
+		}
 		return Optional.empty();
+	}
+
+	/**
+	 * 자기 지역({@code home})의 장소를 이웃 지역({@code region})의 예측 이름에 이어도 되는가.
+	 *
+	 * <ul>
+	 *   <li>그 지역 카탈로그에 예측 이름의 장소가 <b>있으면</b> 좌표로 가른다 — {@link #MAX_LINK_DISTANCE_KM} 안이어야 한다.
+	 *       "통영시립박물관 → 속초시립박물관"은 여기서 끊긴다(300km)</li>
+	 *   <li><b>없으면</b> 같은 시도일 때만 잇는다(법정동 앞 두 자리). 한라산은 제주시 카탈로그에 같은 이름이 없어
+	 *       좌표를 댈 수 없지만 서귀포와 같은 제주도라 산다. "이중섭 거주지(통영) → 서귀포"는 시도가 달라 끊긴다</li>
+	 * </ul>
+	 */
+	private boolean mayCrossRegion(Place place, Region home, String forecastName, Region region) {
+		Optional<Place> anchor = placeNamed(forecastName, region);
+		if (anchor.isPresent()) {
+			return anchor.get().id().equals(place.id())
+					|| Distances.betweenKm(place, anchor.get()) <= MAX_LINK_DISTANCE_KM;
+		}
+		return home.legalDongCode().substring(0, 2).equals(region.legalDongCode().substring(0, 2));
 	}
 
 	@Override
@@ -152,6 +212,25 @@ public class KtoCongestionProvider implements CongestionProvider, QuietSpotProvi
 				.map(region -> client.forecastOf(region).lastForecastDate())
 				.flatMap(Optional::stream)
 				.min(LocalDate::compareTo);
+	}
+
+	/**
+	 * 받아 둔 예측에 <b>오늘 이후 날짜</b>가 하나라도 있는가. 공사를 부르지 않는다.
+	 *
+	 * <p>"비었나"만 보지 않고 날짜까지 본다. 빈 응답은 옛 값을 밀어내지 못하므로(최대 사흘),
+	 * 지난 날짜만 남은 옛 값이 들어 있을 수 있다 — 그러면 지역은 "자료가 있는" 것처럼 보이는데
+	 * 고를 수 있는 날짜에는 한 칸도 진단되지 않는다.
+	 *
+	 * <p>아직 받아 본 적이 없으면 연다({@link CongestionProvider#offersForecast} 주석).
+	 */
+	@Override
+	public boolean offersForecast(Region region) {
+		LocalDate today = LocalDate.now(clock);
+		return client.cachedForecastOf(region)
+				.map(forecast -> forecast.lastForecastDate()
+						.filter(last -> !last.isBefore(today))
+						.isPresent())
+				.orElse(true);
 	}
 
 	/**

@@ -8,12 +8,14 @@ import { PlaceDetailSheet } from '../components/PlaceDetailSheet'
 import { PlaceThumbnail } from '../components/PlaceThumbnail'
 import { LEVEL_COLOR_VAR, LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { fetchDateAlternatives } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
 import { useTrip } from '../state/tripContext'
 import type { CongestionLevel, DateAlternatives, DiagnosedSlot } from '../types/api'
+import { recallSwapEvidence } from '../services/swapEvidence'
 import { formatCompactDate, formatKoreanDate, formatWeekday, today } from '../utils/date'
 
 /**
@@ -491,6 +493,10 @@ export function DiagnosisPage() {
                   {formatKoreanDate(plan.startDate)} 기준 예측 · 출처: ⓒ한국관광공사
                 </span>
               </div>
+              {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] text-pretty sm:text-left">
+                {RELATIVE_BASIS_NOTE}
+              </p>
 
               {/*
                 총점이 없을 때 "전체적으로 여유로운 코스예요"라고 말하면 <b>거짓말이 된다.</b>
@@ -969,7 +975,7 @@ export function DiagnosisPage() {
                 PLACE OFF
               </span>
               <p className="text-muted m-0 text-[12.5px] leading-[1.6] text-pretty">
-                계획은 그대로, 더 여유로운 여행지를 찾아드려요.
+                계획은 그대로, 그날 평소보다 한적할 여행지를 찾아드려요.
               </p>
             </div>
             <ListEdgeJump targetId="course-bottom" direction="down" label="코스" />
@@ -1168,11 +1174,35 @@ export function DiagnosisPage() {
                           <b>회색으로 조용히 둔다.</b> 경고색을 쓰면 "문제가 생겼다"로 읽히는데,
                           이건 잘못된 상태가 아니라 우리가 아직 매기지 못한 자리일 뿐이다.
                         */}
-                        {slot.gapMessage && (
-                          <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
-                            {slot.gapMessage}
-                          </p>
-                        )}
+                        {/*
+                          바꾼 자리가 점수 없는 곳이면 <b>어디서 골랐는지</b>가 사유보다 먼저다 (2026-09-15).
+                          발견 카드로 바꾼 자리에 "예상 혼잡 정보가 없는 장소예요"만 서면, 방금 서비스가
+                          권한 곳을 서비스가 모르는 곳이라 말하는 셈이다. 근처 목록(밥집)도 같은 줄로 갈라 둔다.
+                        */}
+                        {(() => {
+                          const swapped = isSwapped(slot.day, slot.order, slot.place.id)
+                          const evidence =
+                            swapped && slot.quietness === null ? recallSwapEvidence(slot.place.id) : null
+                          if (evidence?.kind === 'discovery') {
+                            return (
+                              <p className="bg-brand-tint text-brand-deep rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
+                                "이런 곳도 있어요"에서 발견한 곳 · 예상 혼잡 자료는 없어요
+                              </p>
+                            )
+                          }
+                          if (evidence?.kind === 'nearby') {
+                            return (
+                              <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
+                                가까운 곳에서 고른 장소 · 예측 대상이 아니에요
+                              </p>
+                            )
+                          }
+                          return slot.gapMessage ? (
+                            <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
+                              {slot.gapMessage}
+                            </p>
+                          ) : null
+                        })()}
 
                       </div>
 
@@ -1221,7 +1251,24 @@ export function DiagnosisPage() {
                           </span>
                         )}
 
-                        {quietness === null || level === null ? (
+                        {isSwapped(slot.day, slot.order, slot.place.id) ? (
+                          /*
+                            바꾼 자리는 점수가 있든 없든 <b>되돌리기</b>가 먼저다 (2026-09-15).
+                            예전에는 점수 없는 칸을 먼저 가려 "가까운 곳"이 섰다 — 발견 카드나 근처
+                            목록으로 바꾼 자리는 되돌릴 버튼이 없었다. 되돌린 뒤 다시 고르면 된다.
+
+                            되돌리기는 날짜 목록의 원안 줄과 <b>같은 모양</b>이다 —
+                            테두리만 있는 조용한 버튼. 이 화면에서 "원래대로"는 늘 이렇게 생겼다.
+                          */
+                          <button
+                            type="button"
+                            className="press rounded-ui border-line bg-surface text-fg hover:bg-bg h-11 w-full cursor-pointer border text-sm font-semibold whitespace-nowrap sm:h-9 sm:w-full sm:px-3 sm:text-[13px]"
+                            onClick={() => handleRevert(slot.day, slot.order)}
+                            aria-label={`${slot.place.name} 되돌리기`}
+                          >
+                            되돌리기
+                          </button>
+                        ) : quietness === null || level === null ? (
                           /*
                             진단되지 않은 자리에도 <b>장소를 바꿀 길은 연다.</b>
 
@@ -1261,19 +1308,6 @@ export function DiagnosisPage() {
                             aria-label={`${slot.place.name} 근처의 같은 분류 장소 보기`}
                           >
                             가까운 곳
-                          </button>
-                        ) : isSwapped(slot.day, slot.order, slot.place.id) ? (
-                          /*
-                            되돌리기는 날짜 목록의 원안 줄과 <b>같은 모양</b>이다 —
-                            테두리만 있는 조용한 버튼. 이 화면에서 "원래대로"는 늘 이렇게 생겼다.
-                          */
-                          <button
-                            type="button"
-                            className="press rounded-ui border-line bg-surface text-fg hover:bg-bg h-11 w-full cursor-pointer border text-sm font-semibold whitespace-nowrap sm:h-9 sm:w-full sm:px-3 sm:text-[13px]"
-                            onClick={() => handleRevert(slot.day, slot.order)}
-                            aria-label={`${slot.place.name} 되돌리기`}
-                          >
-                            되돌리기
                           </button>
                         ) : (
                           /*

@@ -1,0 +1,267 @@
+{
+ "run_id": "20260914_234313",
+ "started": "2026-09-14T23:43:13",
+ "seed": 20260914,
+ "sims": 40,
+ "snapshot_reused_from": "analysis/place-scale/b2-runs/20260914_225219",
+ "regions": {
+  "gyeongju": {
+   "snapshot_sha256": {
+    "catalog_items": "d0a91a43499858203d11221c9406592e53222a08e16527112bca0a3f6cb0c3f5",
+    "congestion_items": "0d5353f512505deaf5949d8f64dc7a82fab532e07ed4f4f267c4a3de2cc0355d",
+    "related_items": "879e1ef76443186f12b464add86fa00040976ea71e95f66f82b8ed4b7c2b2d9b",
+    "diagnosis": "faab40a9a1f2087e186a94ac4304abe06397a4a1f78398a27ca36f120457bd52"
+   },
+   "search_csv": {
+    "folder": "20260914203220_경주시_202509-202608_데이터랩_다운로드",
+    "file": "20260914203220_지역별 관광지 검색순위.csv",
+    "period": "202509-202608",
+    "sha256": "b37d9e1c586dadef093dd3e0ddcf5ed3764450dc1720601e5cc439fc7b329c59",
+    "rows": 501
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "같은 날 서버 진단 캐시 (2026-09-14)"
+  },
+  "jeju": {
+   "snapshot_sha256": {
+    "catalog_items": "49addfd404948dc3472f10782b43677e0711c6d6e675f73143ba3bf5f48c5554",
+    "congestion_items": "b694ede05afb2504743c032ac69d4dabdd8eab7d41ebe98bf96b7449bd987824",
+    "related_items": "a717a5ab721fc0fac8f25e13ced2cef00487854f85068f476ab86ecbde24bdb1",
+    "diagnosis": "ad69f561090d32c010bf55cd01c852337dae19a130f8075d601954f3b2deb43f"
+   },
+   "search_csv": {
+    "folder": "20260914203250_제주시_202509-202608_데이터랩_다운로드",
+    "file": "20260914203250_지역별 관광지 검색순위.csv",
+    "period": "202509-202608",
+    "sha256": "e19e30ac6016b05502b4549b20551757f57692a2a2a870f35fd88a4c531110db",
+    "rows": 500
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:53:16)"
+  },
+  "seogwipo": {
+   "snapshot_sha256": {
+    "catalog_items": "ba488c521557fdea138914f9a88add0b64c391437c6b234b3dec47ce7b184692",
+    "congestion_items": "8c578e602a829016501509e07ee4dc55b5591709f9a50e3798f042c5861e59cf",
+    "related_items": "1bb53816a9011554f873f3352a26c0514fb3533459cd9df4dd3e7402c7d82fd7",
+    "diagnosis": "8a14dba9102f536b1210d1270ff8280d682565d37148ec0a4f4e7ea1dcd6c719"
+   },
+   "search_csv": {
+    "folder": "20260914170822_서귀포시_202509-202608_데이터랩_다운로드",
+    "file": "20260914170822_지역별 관광지 검색순위.csv",
+    "period": "202509-202608",
+    "sha256": "66596de37542bc2681cd79d1ea55586c15191819517a2ba974c32b28d48a83cd",
+    "rows": 501
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "같은 날 서버 진단 캐시 (2026-09-14)"
+  },
+  "yeosu": {
+   "snapshot_sha256": {
+    "catalog_items": "f5fe3804454fc998c3651a54085834f451180134691838e9fefb66bc216925b8",
+    "congestion_items": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "related_items": "067e230bf93adf2a4388477f55dd5283eab72c3516f220d2c6b6381776bcee37",
+    "diagnosis": "3b83b5be2b1e61798525cd29fa54a37f4b985c8cf63a6a90c84fd7289ce9b040"
+   },
+   "search_csv": {
+    "folder": "20260914203317_여수시_202507-202606_데이터랩_다운로드",
+    "file": "20260914203317_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "4e937156791bee7bb3e3931e7d54149d2c7a81a8848dbfed4f9ad770a846b833",
+    "rows": 506
+   },
+   "forecast_window": [],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:53:49)"
+  },
+  "sokcho": {
+   "snapshot_sha256": {
+    "catalog_items": "3319fda21c10c71e0b74be577594be0ab7f5fe9ef7984f8da5ce45a22f370784",
+    "congestion_items": "4d924b1e2eb052cacc43d31b2e79da434a46a51186ac368482d1989fa8a644d4",
+    "related_items": "a3dfd01413fc4436991ba5ade170eb744187034061480c18dd1affd405ea193a",
+    "diagnosis": "caf80f7a0a28fe056e3940b340385be598cbee20fbf61665d94f89bcc8f08235"
+   },
+   "search_csv": {
+    "folder": "20260914203356_속초시_202507-202606_데이터랩_다운로드",
+    "file": "20260914203356_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "25331a49bcf38714d62578556f42cd85a7d8851d42cc9d94956f461f705570c4",
+    "rows": 304
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:54:26)"
+  },
+  "taean": {
+   "snapshot_sha256": {
+    "catalog_items": "8cf9a8d6e278948c078f370a55e57fd6942247e9208cea244cac0ec445cc32fa",
+    "congestion_items": "a1119df80818bdf468dc094a05dc93d11822c2655ec34e4fae32a8fa957befb8",
+    "related_items": "2c51fcb9d0dd34fa41b197474b12826f15299ea298d4402e795892806ca15b50",
+    "diagnosis": "0d09d7f815f3292ca68f77d0a3b6505f5eb61de5bb484350cf18d69f4040a31b"
+   },
+   "search_csv": {
+    "folder": "20260914203755_태안군_202507-202606_데이터랩_다운로드",
+    "file": "20260914203755_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "255be82d69d4fcde7448b979c5ddec6d88019c0b29f4506e22db3eab455d8245",
+    "rows": 547
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:55:30)"
+  },
+  "chuncheon": {
+   "snapshot_sha256": {
+    "catalog_items": "650bee9a1d9f335ac6b1d7b03f736f0f023fab1953682b82ffa7e8c5728701af",
+    "congestion_items": "dfa972bc263d79eff12da3ac422a86a480a76cd7014a76b03ecd23b785032073",
+    "related_items": "3a4a446152e7e34d931dc0643fb84c4df5d5ef6d544b3d369fbd3894e253a954",
+    "diagnosis": "d8ff58d90453da15f7bacb23c46e6076721375136cc2168193fdf70b96eb8d75"
+   },
+   "search_csv": {
+    "folder": "20260914203429_춘천시_202507-202606_데이터랩_다운로드",
+    "file": "20260914203429_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "e9861e2e0493537f81544a2bcbd700f58fb084f4b31338d5bd4169bb6d20a120",
+    "rows": 506
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:56:28)"
+  },
+  "gapyeong": {
+   "snapshot_sha256": {
+    "catalog_items": "df6015463a4079796369fccfc462a89c0adb570e99ae3b41f52c74d21174ebbf",
+    "congestion_items": "9fd591ff603f64f0ef0a915ed6d29a307ddfa15817672bcbede8857e989b5b8d",
+    "related_items": "f7f7c7d2d871d480eae4b05606f8ec6b33fa567d8df64ad40f82a4d0f19db9be",
+    "diagnosis": "b0f13919a29507ff2ff091eff3dceb9d26d5219fe064dda12f579f61671757c9"
+   },
+   "search_csv": {
+    "folder": "20260914203824_가평군_202507-202606_데이터랩_다운로드",
+    "file": "20260914203824_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "1192800ffa56a3b06069a02df03fd861cb4fa92575a61eebb15cdf6a3fe60a6e",
+    "rows": 507
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:57:20)"
+  },
+  "chungju": {
+   "snapshot_sha256": {
+    "catalog_items": "42e09c18e6f3ae255b667f04fd1ffe3d8d8a7000f10d295dd4ba92d08ccae2fb",
+    "congestion_items": "509f2a3bf3f93552d3f7ea098a91890a828fbe73728e3381e3b94cdf4257b4f9",
+    "related_items": "c09df545bcd46f57c19c43a0cb05507c67a075701738a24ff8c15d0dbe9a9549",
+    "diagnosis": "96f56981ffa479ef351669915f6d1a09f39aac226485c52562773e5e925696b5"
+   },
+   "search_csv": {
+    "folder": "20260914203855_충주시_202507-202606_데이터랩_다운로드",
+    "file": "20260914203855_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "d304cbbd17f89db4d655183f5ac9be33e7c8859fd1d47c61db8ce3890582c2f0",
+    "rows": 503
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "같은 날 서버 진단 캐시 (2026-09-14)"
+  },
+  "tongyeong": {
+   "snapshot_sha256": {
+    "catalog_items": "f66ff9688b4b613f1bbdb47a9b1475ce8a24f5110439b27ab75beae84cb213ea",
+    "congestion_items": "a78acc7cfa501cb19d0cba05356edab1927113240b87e5ac4714c5d47b336144",
+    "related_items": "7b7862bd28ebff64d070be0a0acd465eb9945722ef20df5c34fb0f6d4620357f",
+    "diagnosis": "bb848f4beb1d719af59c24c37aedb46f35e7c80450e11ed9eecdd7b75751e793"
+   },
+   "search_csv": {
+    "folder": "20260914203915_통영시_202507-202606_데이터랩_다운로드",
+    "file": "20260914203915_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "2fddb10b7d5f6aef9865aefddbacb4cc57918975ae8429d25d6992802aa6b4f0",
+    "rows": 513
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T22:58:59)"
+  },
+  "namwon": {
+   "snapshot_sha256": {
+    "catalog_items": "28f527376f925fc794c54689c1fdd727207098903843d08be3ee7dc56e529f6b",
+    "congestion_items": "07b3bab623820a330c6ccfb855115b56ed1882c8d6a462c0ef255fecb34f31a0",
+    "related_items": "aea111d130e76d5c0bec891943d7b2edb624f9f7106507ec9947cea78ca6e23e",
+    "diagnosis": "b342551c7aa7d41fa86892fda3a82cc9248332edece39b1c303bd20b61801202"
+   },
+   "search_csv": {
+    "folder": "20260914203949_남원시_202507-202606_데이터랩_다운로드",
+    "file": "20260914203949_지역별 관광지 검색순위.csv",
+    "period": "202507-202606",
+    "sha256": "eff73f71ce41e3899dbfd3bf326a99858cc5305da52816c0919d0e80445a8acc",
+    "rows": 480
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "서버 진단 API (2026-09-14T23:00:08)"
+  }
+ },
+ "related_base_month": "202504",
+ "python": "3.14.7",
+ "constants": {
+  "MIN_GAIN": 5,
+  "MAX_KM": 15.0,
+  "PENALTY_PER_KM": 5.0,
+  "WEIGHTS": [
+   70,
+   30
+  ],
+  "CROWDED_BELOW": 35,
+  "POOL": 3,
+  "BIAS": 1.2,
+  "LIMIT": 3,
+  "GRADE_TOP": 0.2,
+  "GRADE_MID": 0.6,
+  "CRITERIA": {
+   "full3_drop_pp": 1.5,
+   "distinct_drop_pct": 5.0,
+   "fixed_rise_pp": 2.0
+  }
+ },
+ "git_commit": "7f860f5e28a251f3bab7eea74e68759ea387ddc0",
+ "git_dirty_files": 5,
+ "code_sha256": {
+  "search_rank_b2.py": "0ed57fc159803243f17575f706964addc9b1c69d71e2c3537865e262b1061633",
+  "SearchRankMatch.java": "d7bd8231e90dfbfebaf84cdede62870244db9321ed286ebb3c78effd889e1e33",
+  "NameLink.java": "4a667b88538bd81665ad9cf42b01bca53500394de169d93701ac30a349e597b8",
+  "NameKeys.java": "0b4831e281af037cf1c5fd344ee3316ea743bd3bcd306e66db5336d1dfe2dcf0"
+ },
+ "finished": "2026-09-14T23:44:37"
+}

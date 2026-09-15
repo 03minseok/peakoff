@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -30,8 +32,13 @@ import com.peakoff.recommendation.domain.Alternative;
 import com.peakoff.recommendation.domain.AlternativeStandard;
 import com.peakoff.recommendation.domain.Alternatives;
 import com.peakoff.recommendation.domain.CandidateSource;
+import com.peakoff.recommendation.domain.Discovery;
+import com.peakoff.recommendation.domain.DiscoveryPool;
 import com.peakoff.recommendation.domain.RecommendationProvider;
 import com.peakoff.recommendation.domain.RecommendationScorer;
+import com.peakoff.recommendation.domain.ScaleGate;
+import com.peakoff.recommendation.domain.ScaleGrade;
+import com.peakoff.recommendation.domain.ScaleGradeProvider;
 import com.peakoff.recommendation.domain.ScoreWeights;
 import com.peakoff.recommendation.domain.ScoredPlace;
 import com.peakoff.recommendation.domain.WeightedPicker;
@@ -44,7 +51,7 @@ import com.peakoff.recommendation.domain.WeightedPicker;
  * 무작위로 1등이 될 수 있다.
  * <ol>
  *   <li>연관 관광지에서 후보를 모은다 — 함께 많이 방문되는 곳</li>
- *   <li>지역·분류·혼잡자료·중복 조건으로 거른다</li>
+ *   <li>지역·분류·혼잡자료·중복·규모 역전 조건으로 거른다</li>
  *   <li>한적도와 동선 근접도로 추천도를 계산한다</li>
  *   <li>상위 후보 Pool을 만든다</li>
  *   <li>Pool 안에서 점수에 비례한 가중 무작위로, 중복 없이 뽑는다</li>
@@ -66,6 +73,8 @@ import com.peakoff.recommendation.domain.WeightedPicker;
 @Component
 @ConditionalOnProperty(name = "peakoff.kto.recommendation", havingValue = "real")
 public class KtoRecommendationProvider implements RecommendationProvider {
+
+	private static final Logger log = LoggerFactory.getLogger(KtoRecommendationProvider.class);
 
 	/**
 	 * 가중 무작위를 적용할 상위 후보군 크기.
@@ -112,6 +121,17 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 	private final WeightedPicker picker;
 
 	/**
+	 * 장소의 규모 등급. 관문({@link ScaleGate})에만 쓰고 <b>점수에는 넣지 않는다.</b>
+	 * 어디서 오는지는 공급자가 정한다 — 지금은 데이터랩 검색순위로 만든 리소스 표다.
+	 */
+	private final ScaleGradeProvider scaleGrades;
+	/**
+	 * 발견 슬롯(2+1)의 후보. 집중률 예측이 없는 작은 곳 — 이 표에 있는 장소만 발견 카드에 오른다.
+	 * 등급표와 같은 파일에서 오지만 스위치가 따로다({@code peakoff.discovery.enabled}).
+	 */
+	private final DiscoveryPool discoveryPool;
+
+	/**
 	 * 연관 관광지 이름을 <b>우리 장소로 이어 놓은 대응표</b>. 지역별로 한 벌 들고 있는다.
 	 *
 	 * <h3>왜 여기까지 캐시하는가</h3>
@@ -132,13 +152,16 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 
 	public KtoRecommendationProvider(KtoRelatedClient relatedClient, KtoPlaceClient placeClient,
 			PlaceNameMatcher nameMatcher, CongestionProvider congestionProvider,
-			RecommendationScorer scorer, WeightedPicker picker, Clock clock) {
+			RecommendationScorer scorer, WeightedPicker picker, ScaleGradeProvider scaleGrades,
+			DiscoveryPool discoveryPool, Clock clock) {
 		this.relatedClient = relatedClient;
 		this.placeClient = placeClient;
 		this.nameMatcher = nameMatcher;
 		this.congestionProvider = congestionProvider;
 		this.scorer = scorer;
 		this.picker = picker;
+		this.scaleGrades = scaleGrades;
+		this.discoveryPool = discoveryPool;
 		this.relatedIndex = new RegionCache<>(clock);
 	}
 
@@ -171,6 +194,7 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 		if (region == null) {
 			return Alternatives.of(originQuietness, 0, 0, List.of());
 		}
+		ScaleGrade originGrade = scaleGrades.gradeOf(origin.id());
 
 		/*
 		 * <b>두 출처를 함께 본다</b>(2026-09-01). 예전에는 연관 후보가 하나라도 있으면
@@ -185,8 +209,13 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 		 * 6시간 캐시라 메모리에 있다). 대신 분류·거리로 먼저 자르는 순서가 더 중요해졌다 —
 		 * 그 순서를 뒤집으면 제주시 1,271곳 전부에 이름 매칭이 돈다.
 		 */
-		Candidates related = scoreCandidates(origin, date, region, originQuietness);
-		Candidates regional = scoreRegional(origin, date, region, originQuietness);
+		Candidates related = scoreCandidates(origin, date, region, originQuietness, originGrade);
+		Candidates regional = scoreRegional(origin, date, region, originQuietness, originGrade);
+		if (related.blockedCount() + regional.blockedCount() > 0) {
+			// 관문이 실제로 일한 자리만 남긴다. 미상 통과는 세지 않는다 — 판단을 보류한 것이지 막은 것이 아니다.
+			log.debug("규모 관문이 후보를 뺐습니다. origin={}({}) · 연관 {}곳 · 지역 {}곳",
+					origin.name(), originGrade, related.blockedCount(), regional.blockedCount());
+		}
 
 		/*
 		 * 같은 장소가 양쪽에 들어 있으면 <b>연관 쪽을 남긴다.</b> "함께 찾는 곳"이 더 두꺼운
@@ -253,6 +282,27 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 		 * <p>⚠️ 화면 문구와 <b>한 몸이다.</b> "추천도가 높은 순"이라고 적어 두면
 		 * 82점 아래 79점이 선 목록이 거짓말이 된다.
 		 */
+		/*
+		 * <b>2+1 발견 슬롯</b>(2026-09-15). 마지막 한 자리를 <b>예측이 없는 작은 곳</b>으로 바꾼다.
+		 *
+		 * <p>예측이 없는 장소는 한적도를 매길 수 없어 위의 문 5(그날 자료)에서 늘 떨어진다 —
+		 * 사용자가 직접 검색하지 않는 한 어떤 추천에도 오르지 못하는 곳들이다. 점수를 아무리
+		 * 바꿔도 구제되지 않아(RESULTS.md 7절), 점수 밖에 자리를 하나 따로 낸다.
+		 *
+		 * <p>순서가 중요하다. <b>기존 뽑기가 끝난 뒤</b>에 한다. 앞의 두 카드는 이 코드가 있기
+		 * 전과 한 글자도 다르지 않아야 한다(실측: 10개 지역 모두 동일). 3장을 다 뽑았으면
+		 * 마지막을 발견으로 갈고, 2장 이하면 빈자리를 발견이 채운다. 발견 후보가 없으면
+		 * 아무 일도 없다 — 3번 카드가 그대로 남는다(fallback).
+		 *
+		 * <p>⚠️ 대안이 하나도 없는 자리에는 발견만 세우지 않는다(ZERO_B, 미정).
+		 * 후보 자격에 쓴 검색량은 방문 수가 아니고, 뽑는 점수는 <b>근접도뿐</b>이다.
+		 */
+		Optional<Discovery> found = limit >= 2
+				? findDiscovery(origin, date, region, skip, drawn)
+				: Optional.empty();
+		if (found.isPresent() && drawn.size() >= limit) {
+			drawn.remove(drawn.size() - 1);
+		}
 		List<Alternative> picked = drawn.stream()
 				.map(candidate -> candidate.withReason(reasonFor(origin,
 						relatedIds.contains(candidate.place().id())
@@ -260,7 +310,56 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 								: CandidateSource.REGIONAL_FALLBACK)))
 				.toList();
 
-		return Alternatives.of(originQuietness, consideredCount, inCourseCount, picked);
+		Alternatives result = Alternatives.of(originQuietness, consideredCount, inCourseCount, picked);
+		return found.map(result::withDiscovery).orElse(result);
+	}
+
+	/**
+	 * 발견 후보를 모아 근접도 가중 무작위로 하나 뽑는다.
+	 *
+	 * <p>거르는 문은 대안과 같되 <b>그날 자료·개선폭·규모 관문이 없다.</b> 자료가 없는 곳이 후보이니
+	 * 자료 문을 둘 수 없고, 개선폭은 잴 값이 없으며, 관문은 대형을 막는 장치인데 후보가 전부 소형이다.
+	 * 대신 <b>표에 있는가</b>가 문 하나를 대신한다 — 표 밖의 예측 없는 장소는 후보가 아니다.
+	 *
+	 * <p>표에 든 뒤 예측이 생긴 장소는 여기서 빠진다({@code hasData}). 그런 곳은 이제 대안 쪽 문을
+	 * 지나야 한다 — 발견 슬롯이 대안의 문을 우회하는 길이 되면 안 된다.
+	 *
+	 * <p>뽑기는 {@link WeightedPicker} 그대로에 점수만 근접도다(Pool 3 · 1.2). 1위 고정은 쓰지 않는다 —
+	 * 같은 자리에서 늘 같은 곳이 나온다(실측 고정률 100%). 검색건수는 뽑기에 쓰지 않는다.
+	 */
+	private Optional<Discovery> findDiscovery(Place origin, LocalDate date, Region region,
+			Set<String> skip, List<ScoredPlace> drawn) {
+		RegionCatalog catalog = placeClient.catalogOf(region);
+		if (catalog.isEmpty()) {
+			return Optional.empty();
+		}
+		Set<String> taken = new HashSet<>(skip);
+		drawn.forEach(scored -> taken.add(scored.place().id()));
+		List<DiscoveryCandidate> pool = new ArrayList<>();
+		for (Place candidate : catalog.all()) {
+			if (!discoveryPool.contains(candidate.id()) || candidate.id().equals(origin.id()) || taken.contains(candidate.id())) {
+				continue;
+			}
+			if (!PlaceCategories.isCourseCandidate(candidate.category())
+					|| !PlaceCategories.compatible(origin.category(), candidate.category())) {
+				continue;
+			}
+			double km = Distances.betweenKm(origin, candidate);
+			if (!AlternativeStandard.isWithinReach(km)) {
+				continue;
+			}
+			if (congestionProvider.hasData(candidate.id(), date)) {
+				continue;
+			}
+			pool.add(new DiscoveryCandidate(candidate, km, RecommendationScorer.proximityScore(km)));
+		}
+		return picker.pick(pool, DiscoveryCandidate::proximity, PICK_BIAS, POOL_SIZE)
+				.map(chosen -> new Discovery(chosen.place(), chosen.km(),
+						"%s 근처에서 아직 잘 알려지지 않은 곳이에요.".formatted(origin.name())));
+	}
+
+	/** 발견 후보 하나. 점수는 근접도뿐이라 {@link ScoredPlace}를 쓰지 않는다 — 그 타입은 한적도를 요구한다. */
+	private record DiscoveryCandidate(Place place, double km, int proximity) {
 	}
 
 	/**
@@ -302,14 +401,16 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 	 * <p>순서가 성능을 좌우한다. 분류와 거리로 먼저 자르면 혼잡 자료 조회가 몇십 번으로 줄어든다 —
 	 * 그것을 앞에 두면 제주시 1,271곳 전부에 이름 매칭이 돈다.
 	 */
-	private Candidates scoreRegional(Place origin, LocalDate date, Region region, int originQuietness) {
+	private Candidates scoreRegional(Place origin, LocalDate date, Region region, int originQuietness,
+			ScaleGrade originGrade) {
 		RegionCatalog catalog = placeClient.catalogOf(region);
 		if (catalog.isEmpty()) {
-			return new Candidates(List.of(), 0);
+			return new Candidates(List.of(), 0, 0);
 		}
 
 		List<ScoredPlace> scored = new ArrayList<>();
 		int considered = 0;
+		int blocked = 0;
 
 		for (Place candidate : catalog.all()) {
 			if (candidate.id().equals(origin.id())) {
@@ -324,6 +425,11 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 			if (!congestionProvider.hasData(candidate.id(), date)) {
 				continue;
 			}
+			if (ScaleGate.blocks(originGrade, scaleGrades.gradeOf(candidate.id()))) {
+				// 작은 곳 자리에 대표 관광지를 밀어 넣지 않는다. 연관 경로와 같은 자리, 같은 규칙이다.
+				blocked++;
+				continue;
+			}
 			ScoredPlace candidateScore = scorer.scoreAgainst(origin, candidate, date, ScoreWeights.DEFAULT);
 			considered++;
 			if (!AlternativeStandard.isWorthSuggesting(originQuietness, candidateScore.quietness())) {
@@ -331,7 +437,7 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 			}
 			scored.add(candidateScore);
 		}
-		return new Candidates(scored, considered);
+		return new Candidates(scored, considered, blocked);
 	}
 
 	/**
@@ -342,9 +448,11 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 	 * ({@code NO_VALID_CANDIDATE} / {@code ALREADY_QUIET}) 여기서 갈라 두어야 한다.
 	 *
 	 * @param qualified       개선폭까지 통과한 후보. 뽑기의 재료가 된다
-	 * @param consideredCount 지역·분류·자료 조건을 통과해 <b>개선폭을 따져 본</b> 후보 수
+	 * @param consideredCount 지역·분류·자료·규모 조건을 통과해 <b>개선폭을 따져 본</b> 후보 수
+	 * @param blockedCount    규모 관문에 걸려 개선폭을 따지지 않은 후보 수. 상태 판정에는 쓰지 않고
+	 *                        로그에만 남긴다 — 관문 때문에 비었으면 "찾지 못했다"가 맞다
 	 */
-	private record Candidates(List<ScoredPlace> qualified, int consideredCount) {
+	private record Candidates(List<ScoredPlace> qualified, int consideredCount, int blockedCount) {
 	}
 
 	/**
@@ -354,11 +462,11 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 	 * 순서를 뒤집으면 자격 미달 후보가 무작위로 1등이 될 수 있다.
 	 */
 	private Candidates scoreCandidates(Place origin, LocalDate date, Region region,
-			int originQuietness) {
+			int originQuietness, ScaleGrade originGrade) {
 		RelatedPlaces related = relatedClient.relatedOf(region);
 		RegionCatalog catalog = placeClient.catalogOf(region);
 		if (related.isEmpty() || catalog.isEmpty()) {
-			return new Candidates(List.of(), 0);
+			return new Candidates(List.of(), 0, 0);
 		}
 
 		/*
@@ -367,11 +475,12 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 		 */
 		Optional<String> originName = nameMatcher.match(origin.name(), region, related.originNames());
 		if (originName.isEmpty()) {
-			return new Candidates(List.of(), 0);
+			return new Candidates(List.of(), 0, 0);
 		}
 
 		NameIndex index = relatedIndex.get(region, this::newIndex);
 		List<ScoredPlace> scored = new ArrayList<>();
+		int blocked = 0;
 		/*
 		 * ⚠️ 이미 담은 장소를 다시 담지 않는다 (2026-08-31).
 		 *
@@ -422,6 +531,15 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 				// 자료가 없는 곳을 0점으로 뭉개면 화면에서 "매우 붐빔"으로 잘못 읽힌다.
 				continue;
 			}
+			if (ScaleGate.blocks(originGrade, scaleGrades.gradeOf(candidate.id()))) {
+				/*
+				 * 소형 자리에 대형 후보. 집중률이 장소마다 자기 최성수기=100인 상대값이라,
+				 * 한적도만 보면 작은 곳에서 대표 관광지로 보내는 역전이 생긴다(10개 지역 실측 노출의 2.8%, 서귀포 4.5%).
+				 * 점수로 깎지 않고 문으로 막는다 — 규모를 점수에 넣으면 인기도가 추천에 섞인다.
+				 */
+				blocked++;
+				continue;
+			}
 			ScoredPlace candidateScore = scorer.scoreAgainst(origin, candidate, date, ScoreWeights.DEFAULT);
 			// 여기까지 온 것이 "따져 본 후보"다. 하한을 넘든 못 넘든 자격 심사는 받았다.
 			considered++;
@@ -437,7 +555,7 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 			}
 			scored.add(candidateScore);
 		}
-		return new Candidates(scored, considered);
+		return new Candidates(scored, considered, blocked);
 	}
 
 	/**

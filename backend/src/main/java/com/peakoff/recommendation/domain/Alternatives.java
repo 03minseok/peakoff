@@ -29,11 +29,16 @@ import com.peakoff.global.support.Scores;
  *                         ⚠️ 점수순이 아니다 — 뽑은 뒤 다시 정렬하면 최고점이 언제나 1등이 되어
  *                         가중 무작위가 하는 일이 통째로 덮인다(2026-08-26 실측: 고정률 68~82%).
  *                         화면은 구간 단위까지만 세운다
+ * @param discovery        발견 슬롯(2+1, 2026-09-15). 없으면 {@code null}.
+ *                         <b>{@code picked}와 다른 종류다</b> — 예측이 없어 점수가 없는 장소라
+ *                         목록에 섞지 않고 따로 든다. 추천이 있을 때만 붙는다: 대안이 하나도
+ *                         없는 자리에 발견만 세우는 것(ZERO_B)은 아직 하지 않기로 했다
  */
 public record Alternatives(
 		PlaceOffStatus status,
 		Integer originQuietness,
-		List<Alternative> picked) {
+		List<Alternative> picked,
+		Discovery discovery) {
 
 	public Alternatives {
 		Objects.requireNonNull(status, "추천 상태는 필수입니다.");
@@ -53,6 +58,23 @@ public record Alternatives(
 			throw new IllegalArgumentException(
 					"추천하지 않는다면서 후보가 담겨 있습니다. status=" + status);
 		}
+		if (discovery != null && status != PlaceOffStatus.RECOMMENDED) {
+			throw new IllegalArgumentException(
+					"추천하지 않는다면서 발견 장소가 담겨 있습니다. status=" + status);
+		}
+		if (discovery != null && picked.stream().anyMatch(a -> a.place().id().equals(discovery.place().id()))) {
+			throw new IllegalArgumentException("발견 장소가 대안 목록에도 들어 있습니다: " + discovery.place().id());
+		}
+	}
+
+	/** 발견 슬롯 없이 만든다. 목업과 옛 호출부가 쓴다. */
+	public Alternatives(PlaceOffStatus status, Integer originQuietness, List<Alternative> picked) {
+		this(status, originQuietness, picked, null);
+	}
+
+	/** 발견 장소를 붙인 사본. 붙일 수 없는 상태면 생성자가 막는다. */
+	public Alternatives withDiscovery(Discovery found) {
+		return new Alternatives(status, originQuietness, picked, found);
 	}
 
 	/**

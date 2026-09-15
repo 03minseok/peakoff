@@ -21,6 +21,7 @@ import com.peakoff.recommendation.domain.AlternativeStandard;
 import com.peakoff.recommendation.domain.Alternatives;
 import com.peakoff.recommendation.domain.PlaceOffStatus;
 import com.peakoff.recommendation.domain.RecommendationScorer;
+import com.peakoff.recommendation.domain.ScaleGradeProvider;
 import com.peakoff.recommendation.domain.ScoreFactor;
 import com.peakoff.recommendation.domain.ScoreWeights;
 import com.peakoff.recommendation.domain.WeightedPicker;
@@ -35,7 +36,9 @@ class MockRecommendationProviderTest {
 	 * "여러 번 물으면 1등이 돌아간다"는 것은 그대로 확인할 수 있다.
 	 */
 	private final MockRecommendationProvider provider = new MockRecommendationProvider(
-			CONGESTION, new RecommendationScorer(CONGESTION), new WeightedPicker(new Random(42)));
+			CONGESTION, new RecommendationScorer(CONGESTION), new WeightedPicker(new Random(42)),
+			// 목업 장소는 규모 등급이 없다. 관문은 열린 채로 둔다 — 여기서 시험하는 것은 뽑기 규칙이다.
+			ScaleGradeProvider.NONE);
 
 	private static final LocalDate WEDNESDAY = LocalDate.of(2026, 9, 16);
 

@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { CARD_RAISED, PRIMARY_BUTTON } from '../components/styles'
 import { DatePicker } from '../components/DatePicker'
 import { RegionPicker } from '../components/RegionPicker'
-import { regionNameOf } from '../constants/regions'
+import { isRegionOpen, regionNameOf } from '../constants/regions'
 import { fetchForecastWindow } from '../services/api'
 import { useTrip } from '../state/tripContext'
 import { formatDateRange, formatKoreanDate, today } from '../utils/date'
@@ -87,7 +87,13 @@ export function PlanPage() {
    * <p>{@code handoff}는 예외다. 홈의 "이 장소로 여행가기"가 실어 보낸 것이라
    * <b>사용자가 방금 그 지역을 눌러서</b> 온 값이다.
    */
-  const [region, setRegion] = useState(handoff?.region ?? '')
+  /*
+    넘겨받은 지역이 <b>준비 중</b>이면 칸을 비운 채 시작한다. 홈의 장소 카드나 챗봇이 예전에 받아 둔
+    지역을 넘길 수 있는데, 채워 두면 고를 수 없는 지역으로 코스를 짜러 들어가게 된다.
+  */
+  const [region, setRegion] = useState(
+    handoff?.region && isRegionOpen(handoff.region) ? handoff.region : '',
+  )
   /*
    * 날짜도 <b>고른 적 있는 값을 끌어오지 않는다</b> (2026-09-01). 위 지역·기간과 같다.
    *

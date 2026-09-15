@@ -2,6 +2,7 @@ package com.peakoff.external.kto.support;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -73,5 +74,10 @@ public class RegionCache<T> {
 	 */
 	public T refresh(Region region, Function<Region, T> loader) {
 		return cache.refresh(region.legalDongCode(), key -> loader.apply(region));
+	}
+
+	/** 불러오지 않고 들여다본다. 공사를 부르면 안 되는 자리 전용 — 이유는 {@link TtlCache#peek}에. */
+	public Optional<T> peek(Region region) {
+		return cache.peek(region.legalDongCode());
 	}
 }

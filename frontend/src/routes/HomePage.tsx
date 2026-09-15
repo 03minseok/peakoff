@@ -11,6 +11,7 @@ import { LEVEL_COLOR_VAR, LEVEL_TINT } from '../components/levelStyles'
 import { PublicCourseSheet } from '../components/PublicCourseSheet'
 import { RegionChat } from '../components/RegionChat'
 import { CARD_RAISED } from '../components/styles'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 import { ApiRequestError, fetchQuietSpots, fetchRecentCourses } from '../services/api'
 import type { PublicCourse, QuietSpot } from '../types/api'
 import { useAuth } from '../state/authContext'
@@ -1217,7 +1218,8 @@ export function HomePage() {
         >
           <div className="flex flex-col gap-0.75 px-1">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className={SECTION_TITLE}>이번 주 한적한 곳</h2>
+              {/* "평소보다" — 집중률은 장소마다 자기 최성수기가 100인 상대값이다(CLAUDE.md 9.4-3) */}
+              <h2 className={SECTION_TITLE}>이번 주 평소보다 한적한 곳</h2>
               {/*
                 ⚠️ <b>오늘 날짜다. 목록이 오늘의 것이라는 뜻이 아니다.</b>
                 여기 서는 곳들은 앞으로 이레 사이에 한적한 곳이고, 각자 한적한 날이 따로 있다.
@@ -1228,6 +1230,8 @@ export function HomePage() {
               */}
               <span className="text-hint text-xs">{formatKoreanDate(today())}</span>
             </div>
+            {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+            <span className="text-hint text-[12.5px] text-pretty">{RELATIVE_BASIS_NOTE}</span>
             <span className="text-hint text-[12.5px]">
               눌러서 어떤 곳인지 볼 수 있어요
             </span>
@@ -1392,7 +1396,7 @@ export function HomePage() {
               빈 칸으로 두지 않고 왜 비었는지 말한다 — 고장과 구분되어야 한다.
             */
             <p className="bg-bg text-hint rounded-card m-0 p-4 text-center text-[13px] leading-[1.6]">
-              이번 주에는 한적한 곳을 찾지 못했어요.
+              이번 주에는 평소보다 한적한 곳을 찾지 못했어요.
               <br />
               날짜를 넉넉히 잡으면 여유로운 날이 보여요.
             </p>

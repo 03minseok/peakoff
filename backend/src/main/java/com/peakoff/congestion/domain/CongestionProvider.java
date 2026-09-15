@@ -3,6 +3,8 @@ package com.peakoff.congestion.domain;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import com.peakoff.place.domain.Region;
+
 /**
  * 특정 장소가 특정 날짜에 얼마나 한적할지 공급한다. (0~100, 클수록 한적)
  *
@@ -56,4 +58,25 @@ public interface CongestionProvider {
 	 * {@link DiagnosisGap#DATE_OUT_OF_FORECAST}가 "기다리면 생긴다"고 이미 말하고 있다.
 	 */
 	Optional<LocalDate> lastForecastDate();
+
+	/**
+	 * 이 지역에서 <b>지금 계획을 시작해도 되는가</b> — 오늘 이후 날짜의 예측이 하나라도 있는가.
+	 *
+	 * <h3>왜 필요한가 (2026-09-14)</h3>
+	 * 공사 집중률이 여수에서 옛 코드·통합 코드 모두 0건을 돌려준다. 그 지역으로 코스를 짜면
+	 * 진단·날짜 대안·장소 교체가 전부 "자료 없음"이라, 화면이 고장처럼 보인다.
+	 * 지역 이름을 박지 않고 <b>실제 응답으로</b> 가려야 공사가 자료를 되돌렸을 때 저절로 열린다.
+	 *
+	 * <h3>⚠️ 모르면 연다</h3>
+	 * {@code false}는 <b>물어봤더니 쓸 자료가 없다</b>가 확인됐을 때만이다. 아직 받아 본 적이 없으면
+	 * {@code true}다 — 기동 직후 확인이 끝나기 전에 전 지역이 "준비 중"으로 보이면 그게 더 큰 사고다.
+	 *
+	 * <h3>⚠️ 공사를 부르지 않는다</h3>
+	 * 화면이 뜰 때마다 불리는 지역 목록이 쓴다. 구현은 이미 받아 둔 값만 들여다봐야 한다.
+	 *
+	 * <p>기본은 {@code true} — 목업은 날짜 제한 없이 늘 한적도를 준다.
+	 */
+	default boolean offersForecast(Region region) {
+		return true;
+	}
 }

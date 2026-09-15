@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
@@ -69,6 +70,16 @@ public class KtoCongestionClient {
 	 */
 	public RegionForecast refreshForecast(Region region) {
 		return cache.refresh(region, this::fetch);
+	}
+
+	/**
+	 * 이미 받아 둔 예측만 본다. <b>공사를 부르지 않는다.</b> 아직 받은 적이 없거나 사흘을 넘겼으면 빈 값.
+	 *
+	 * <p>기동 확인({@code KtoStartupCheck})이 지역마다 한 번씩 받아 두고 워머가 5시간마다 갱신하므로,
+	 * 서버가 뜬 뒤에는 대개 값이 있다. 빈 응답(0건)을 받은 지역은 <b>빈 예측</b>이 들어 있다.
+	 */
+	public Optional<RegionForecast> cachedForecastOf(Region region) {
+		return cache.peek(region);
 	}
 
 	private RegionForecast fetch(Region region) {

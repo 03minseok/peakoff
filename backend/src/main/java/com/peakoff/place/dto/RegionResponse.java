@@ -20,15 +20,20 @@ import com.peakoff.place.domain.SupportedRegion;
  * @param searchText   검색용으로 미리 이어 둔 문자열.
  *                     <b>화면이 이어 붙이지 않게 하려고 서버가 만든다</b> — 무엇으로 검색되는지가
  *                     서버가 정한 규칙이어야, 나중에 별칭("제주도")을 붙일 때 화면을 안 건드린다
+ * @param available    <b>지금 계획을 시작할 수 있는가.</b> 공사 집중률에 쓸 수 있는 예측이 없는 지역은
+ *                     {@code false}이고 화면은 "준비 중"으로 닫는다
+ *                     ({@code CongestionProvider#offersForecast}). 목록에서 아예 빼지 않는 이유는
+ *                     저장해 둔 그 지역 코스가 여전히 지역 이름을 불러 쓰기 때문이다
  */
-public record RegionResponse(String slug, String name, String province, String searchText) {
+public record RegionResponse(String slug, String name, String province, String searchText, boolean available) {
 
-	public static RegionResponse from(SupportedRegion region) {
+	public static RegionResponse from(SupportedRegion region, boolean available) {
 		return new RegionResponse(
 				region.slug(),
 				region.shortName(),
 				region.provinceName(),
-				searchTextOf(region));
+				searchTextOf(region),
+				available);
 	}
 
 	/**

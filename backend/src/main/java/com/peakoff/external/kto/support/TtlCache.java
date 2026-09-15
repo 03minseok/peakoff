@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -141,6 +142,21 @@ public class TtlCache<T> {
 	 */
 	public T refresh(String key, Function<String, T> loader) {
 		return load(key, loader, entries.get(key));
+	}
+
+	/**
+	 * 지금 들고 있는 값을 <b>불러오지 않고</b> 들여다본다. 없거나 사흘({@link #MAX_STALE})을 넘겼으면 빈 값.
+	 *
+	 * <p>공사를 부르면 안 되는 자리가 쓴다 — 화면이 뜰 때마다 불리는 지역 목록이 그렇다
+	 * ({@code RegionController}). 수명(TTL)이 지난 값도 돌려준다: 메꾸기에 쓸 수 있는 값이면
+	 * "이 지역에 자료가 있나"를 판단하는 데도 쓸 수 있다. 실패 기억·백오프에는 손대지 않는다.
+	 */
+	public Optional<T> peek(String key) {
+		Entry<T> cached = entries.get(key);
+		if (cached == null || isTooStale(cached)) {
+			return Optional.empty();
+		}
+		return Optional.of(cached.value());
 	}
 
 	private T load(String key, Function<String, T> loader, Entry<T> cached) {

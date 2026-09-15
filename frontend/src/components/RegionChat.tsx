@@ -688,7 +688,7 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
               answer.interest ? `그중 ${answer.interest} 여행하기 좋은 곳` : '그중 여행하기 좋은 곳'
             }으로 골라봤어요.`
           : `${answer.basis} 기준으로 ${
-              answer.interest ? `${answer.interest} 여행하기 좋은 곳` : '한적한 곳'
+              answer.interest ? `${answer.interest} 여행하기 좋은 곳` : '평소보다 한적한 곳'
             }을 골라봤어요.`}
       </Bubble>
 

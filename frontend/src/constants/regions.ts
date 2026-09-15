@@ -31,19 +31,46 @@ export function setRegions(loaded: RegionOption[]): void {
   regions = loaded
 }
 
-/** 지원 지역 전부. 서버가 준 순서 그대로다 — 파일럿(경주)이 맨 앞이라는 뜻이 담겨 있다. */
+/**
+ * 지원 지역 전부. 서버가 준 순서 그대로다 — 파일럿(경주)이 맨 앞이라는 뜻이 담겨 있다.
+ *
+ * <p>⚠️ <b>준비 중인 지역도 들어 있다.</b> 저장해 둔 코스의 지역 이름을 불러야 해서다.
+ * 계획을 새로 시작하는 자리는 {@link openRegionOptions}를 쓴다.
+ */
 export function regionOptions(): RegionOption[] {
   return regions
 }
 
 /**
+ * 지금 계획을 시작할 수 있는 지역인가.
+ *
+ * <p>서버가 공사 집중률 응답을 보고 정한다({@code available}). <b>필드가 없으면 연다</b> —
+ * 서버보다 화면이 먼저 배포돼도 전 지역이 "준비 중"으로 닫히지 않게.
+ */
+export function isOpenRegion(option: RegionOption): boolean {
+  return option.available !== false
+}
+
+/** 슬러그로 묻는 판. 링크나 앞 화면이 넘겨 준 지역을 칸에 미리 채울지 가를 때 쓴다. 모르는 슬러그는 닫힌 것으로 본다. */
+export function isRegionOpen(slug: string): boolean {
+  const option = regions.find((candidate) => candidate.slug === slug)
+  return option !== undefined && isOpenRegion(option)
+}
+
+/** 계획을 시작할 수 있는 지역만. 서버가 준 순서 그대로다. */
+export function openRegionOptions(): RegionOption[] {
+  return regions.filter(isOpenRegion)
+}
+
+/**
  * 아무것도 안 고른 사람에게 줄 지역.
  *
- * 목록의 첫 번째다. 서버가 파일럿부터 순서대로 주므로 경주가 된다 —
+ * 열린 지역 중 첫 번째다. 서버가 파일럿부터 순서대로 주므로 대개 경주가 된다 —
  * 화면에 슬러그를 박아두면 서버가 순서를 바꿔도 화면만 옛 지역을 기본으로 든다.
+ * 전부 닫혔으면(공사 장애) 목록의 첫 번째로 물러선다. 빈 슬러그보다는 이름이라도 서는 편이 낫다.
  */
 export function defaultRegionSlug(): string {
-  return regions[0]?.slug ?? ''
+  return openRegionOptions()[0]?.slug ?? regions[0]?.slug ?? ''
 }
 
 /**
