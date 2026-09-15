@@ -1,0 +1,32 @@
+{
+ "before": {
+  "requests": 9349,
+  "qualified": 150773,
+  "b2_blocked": 4169,
+  "s2l_exposures": 0,
+  "no_candidate": 393,
+  "distinct_base": 826,
+  "disc_candidates": 340,
+  "distinct_new": 1066,
+  "new_places": 263,
+  "affected_origin_requests": 112,
+  "linked": 972,
+  "full3_w": 8184.0,
+  "disc_w": 8947.74690325088
+ },
+ "after": {
+  "requests": 9287,
+  "qualified": 149652,
+  "b2_blocked": 4047,
+  "s2l_exposures": 0,
+  "no_candidate": 386,
+  "distinct_base": 825,
+  "disc_candidates": 342,
+  "distinct_new": 1057,
+  "new_places": 259,
+  "affected_origin_requests": 50,
+  "linked": 966,
+  "full3_w": 8154.0,
+  "disc_w": 8885.69195337487
+ }
+}
