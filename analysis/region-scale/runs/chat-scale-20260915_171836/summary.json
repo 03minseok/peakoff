@@ -1,0 +1,28 @@
+{
+ "scale": {
+  "gyeongju": 145101.67515068493,
+  "jeju": 200661.66419178082,
+  "seogwipo": 145878.9690410959,
+  "sokcho": 73265.89810958905,
+  "taean": 52938.555424657534,
+  "chuncheon": 85390.67734246576,
+  "gapyeong": 73562.04219178083,
+  "chungju": 86454.89695890411,
+  "tongyeong": 49796.77410958904,
+  "namwon": 30012.542328767122
+ },
+ "small_half": [
+  "gapyeong",
+  "namwon",
+  "sokcho",
+  "taean",
+  "tongyeong"
+ ],
+ "big3": [
+  "gyeongju",
+  "jeju",
+  "seogwipo"
+ ],
+ "windows": 29,
+ "sims_per_interest": 444
+}

@@ -1,0 +1,13 @@
+{
+ "api": "B551011/DataLabService/locgoRegnVisitrDDList",
+ "period": [
+  "20250816",
+  "20260815"
+ ],
+ "rows_total": 291571,
+ "rows_got": 291571,
+ "calls": 30,
+ "fetched_at": "2026-09-15T17:17:06",
+ "measure": "touDivCd 2(외지인)+3(외국인), 이동통신 기반 추정 방문자수",
+ "note": "여수(46130)는 응답에 없음 — 전남광주통합특별시 행정코드 개편 추정. 인증키·요청 URL은 저장하지 않음"
+}
