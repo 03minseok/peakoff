@@ -544,7 +544,7 @@ for day in 1..nights+1:
 **남의 코스 공개 범위** (`GET /api/courses/recent`):
 - 나가는 것: 닉네임 · 지역 · 기간 · 총점 · 등급 · **담긴 장소 전부**(`placeId` 포함)
 - 나가지 않는 것: **코스 id** · **코스 이름** · 저장한 사람의 계정 정보
-- 거르기: `isPublic == true` **AND** `totalQuietness != null` — 둘 다 `limit` **앞**에서 판정
+- 거르기: `publicCourse = true` **AND** `totalQuietness != null` — **조회 조건**(`findTop12ByPublicCourseTrueAndTotalQuietnessNotNull…`, 2026-09-16). 예전엔 최근 12개를 집은 뒤 메모리에서 걸러, 비공개 저장이 이어지면 홈이 비었다
 - 기본값 비공개(`isPublic`이 null이면 `false`) — 고른 적 없는 옛 코스는 비공개로 읽는다
 
 ⚠️ **문서 불일치**: `CLAUDE.md`의 이전 판과 `SavedCourseController` Javadoc이 "이름 공개"에

@@ -44,9 +44,15 @@ public interface SavedCourseRepository extends JpaRepository<SavedCourse, Long> 
 	 * 홈의 빈 목록 문구가 이미 "코스를 짜고 저장하면 여기 처음으로 올라와요"라고
 	 * 말하고 있었으니, 실제 동작과 어긋나 있던 쪽은 거르기였다.
 	 * 이름을 바꾸고 거르기를 걷었다.
+	 *
+	 * <p><b>공개·진단된 것만 세어 12개다</b> (2026-09-16). 예전에는 최근 12개를 집은 뒤
+	 * 서비스가 공개·진단으로 걸렀다. 그러면 비공개 저장이 12번 이어지는 순간 홈이 비고,
+	 * 시연 데이터를 계정 순서로 넣었을 때 마지막 두 사람만 보였다. 조건을 조회에 넣으면
+	 * 보여줄 코스가 있는 한 목록이 차 있다. {@code publicCourse = true}만 잡으므로
+	 * 고른 적 없는 옛 코스(null)는 {@code isPublic()}과 같이 빠진다.
 	 */
 	@EntityGraph(attributePaths = "places")
-	List<SavedCourse> findTop12ByOrderByCreatedAtDesc();
+	List<SavedCourse> findTop12ByPublicCourseTrueAndTotalQuietnessNotNullOrderByCreatedAtDesc();
 
 	/** 저장 상한을 넘었는지 확인할 때 쓴다. */
 	long countByMemberId(Long memberId);

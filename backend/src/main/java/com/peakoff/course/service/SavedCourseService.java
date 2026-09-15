@@ -264,23 +264,20 @@ public class SavedCourseService {
 	}
 
 	public List<PublicCourseSummary> recent(int limit) {
-		List<SavedCourse> courses = savedCourseRepository.findTop12ByOrderByCreatedAtDesc();
-
 		/*
-		 * <b>진단되지 않은 코스는 뺀다.</b> 총점이 없으면 홈 카드의 원형 게이지와 배지가
-		 * 성립하지 않는다 — 그리고 애초에 "요즘 저장된 여행"으로 아직 재보지도 않은
-		 * 코스를 내밀 이유가 없다. 이 목록의 값은 "남들은 얼마나 한적하게 다녔나"다.
+		 * <b>공개하기로 고른, 진단된 코스만</b> 온다 — 조건은 조회(레포지토리)에 있다.
 		 *
-		 * 거르기를 limit 앞에 둔다. 뒤에 두면 진단 안 된 코스가 자리를 차지해
-		 * 보여줄 수 있는 코스가 있는데도 목록이 짧아진다.
+		 * 총점이 없으면 홈 카드의 원형 게이지와 배지가 성립하지 않는다 — 그리고 애초에
+		 * "요즘 저장된 여행"으로 아직 재보지도 않은 코스를 내밀 이유가 없다.
+		 * 이 목록의 값은 "남들은 얼마나 한적하게 다녔나"다.
+		 *
+		 * ⚠️ 거르기를 여기(메모리)로 되돌리지 말 것. 최근 12개를 집은 뒤 거르면 비공개
+		 * 저장이 이어질 때 보여줄 코스가 있는데도 목록이 빈다(2026-09-16).
 		 */
+		List<SavedCourse> courses =
+				savedCourseRepository.findTop12ByPublicCourseTrueAndTotalQuietnessNotNullOrderByCreatedAtDesc();
+
 		return courses.stream()
-				/*
-				 * 저장할 때 <b>공개하기로 고른 코스만</b> 내보낸다.
-				 * 고른 적 없는 옛 코스도 여기서 빠진다(SavedCourse.isPublic 참고).
-				 */
-				.filter(SavedCourse::isPublic)
-				.filter(course -> course.totalQuietness() != null)
 				.limit(limit)
 				/*
 				 * ■ 지금의 장소까지 실어 보낸다 (2026-09-09)
