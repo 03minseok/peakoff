@@ -475,7 +475,7 @@ function ScoreSection() {
             <span className="text-hint text-[11.5px]">원본 지표</span>
           </div>
           <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-            그 장소가 그 날짜에 얼마나 덜 붐빌지. 공사 집중률 예측에서 바로 나오므로{' '}
+            그 장소가 그 날짜에 자기 평소보다 얼마나 덜 붐빌지. 공사 집중률 예측에서 바로 나오므로{' '}
             <strong className="text-fg font-semibold">비교 대상 없이도 존재</strong>합니다. 진단 화면의
             모든 장소에 표시하고, 대안 목록에서도 판단의 원본 수치로 함께 보여줍니다.
           </p>
@@ -819,7 +819,7 @@ function ThresholdSection() {
             ①은 한 번 바뀐 자입니다. 처음엔 "가장 적은 배지 20% 이상"이었는데 충북·경남이 통째로
             떨어졌습니다 —{' '}
             <strong className="text-fg font-semibold">한적 배지가 절반을 넘어서</strong>였고, 그건 그
-            지역이 실제로 한산하다는 뜻이라 한산한 곳으로 사람을 보내는 서비스가 그 이유로 빼는 것은
+            지역 관광지들이 평소보다 한적한 날이 많다는 뜻이라, 그런 곳으로 사람을 보내는 서비스가 그 이유로 빼는 것은
             앞뒤가 맞지 않았습니다. 사용자가 보는 것은 6칸짜리 코스 하나라, 대리 지표 대신 그것을
             직접 재는 자로 바꿨습니다. 그러자 충주(<Num>52.5%</Num>)가 경주(<Num>47.4%</Num>)와 같은
             자리였습니다.
@@ -1499,8 +1499,8 @@ function RegionOffSection() {
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           ⚠️ 한때 <strong className="text-fg font-semibold">아래쪽에서 하나를 일부러 끼웠다가
           되돌렸습니다.</strong> "붐비는 곳이 하나 섞여야 차이가 보인다"고 만들었는데, 추천받는 사람에게는{' '}
-          <strong className="text-fg font-semibold">고를 것이 하나뿐</strong>이었습니다. 한산한 곳으로
-          사람을 보내는 것이 목적인 서비스가 덜 한산한 곳에 한 자리를 보장하고 있었습니다.
+          <strong className="text-fg font-semibold">고를 것이 하나뿐</strong>이었습니다. 평소보다 한적한 곳으로
+          사람을 보내는 것이 목적인 서비스가 한적도가 낮은 곳에 한 자리를 보장하고 있었습니다.
         </p>
       </div>
 
@@ -1844,7 +1844,7 @@ function SpreadSection() {
         </p>
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           홈의 "이번 주 한적한 곳"이 그랬습니다 — 지역마다 상위 6곳을 이어 와 그중 상위 3곳에서
-          가중으로 뽑으니, 곱하면 <strong className="text-fg font-semibold">지역마다 가장 한적한 세 곳이
+          가중으로 뽑으니, 곱하면 <strong className="text-fg font-semibold">지역마다 한적도가 가장 높은 세 곳이
           전부</strong>라 화면에 한적도 <Num>83~91</Num>만 떴습니다. 후보를{' '}
           <strong className="text-fg font-semibold">지역 상위 35%</strong>로 넓히고 그 안에서는 고르게 뽑자
           한적도가 <Num>70~90</Num>으로 퍼졌습니다. 35%인 이유는 그 경계의 한적도가 지역마다{' '}

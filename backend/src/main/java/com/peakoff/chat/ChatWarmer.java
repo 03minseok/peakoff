@@ -59,8 +59,8 @@ public class ChatWarmer {
 	 * (열쇠는 공백·대소문자·끝의 물음표를 지운 값이다 — {@code GeminiIntentReader.cacheKey}).
 	 */
 	static final List<String> EXAMPLE_QUESTIONS = List.of(
-			"사람 적은 바다 여행지 없나요?",
-			"다음 주에 어디가 한산해요?");
+			"평소보다 한적한 바다 여행지 없나요?",
+			"다음 주엔 어디가 평소보다 여유로워요?");
 
 	/** 재시도 주기. 캐시의 실패 백오프(60초)보다 길어야 한다 — 이유는 {@link #retryCold} */
 	static final long RETRY_INTERVAL_MS = 2L * 60 * 1000;

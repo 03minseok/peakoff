@@ -91,7 +91,7 @@ public class GeminiIntentReader implements IntentReader {
 
 			2. interest: 질문에서 드러난 관심사 하나. 아래 목록의 <b>영문 식별자</b>를 그대로 써라.
 			   %s
-			   - 관심사가 드러나지 않으면 NONE (예: "요즘 어디가 한산해요?")
+			   - 관심사가 드러나지 않으면 NONE (예: "다음 주엔 어디가 평소보다 여유로워요?")
 			   - 애매하면 NONE. 억지로 고르지 마라
 			   - relevant가 false면 NONE
 
@@ -118,7 +118,7 @@ public class GeminiIntentReader implements IntentReader {
 			     "9월 12일"     → DATE  (periodDate="09-12")
 			     "내년 여름"    → NONE  (달력으로 셀 수 없다)
 
-			   - 때가 안 드러나면 NONE (예: "사람 적은 바다 여행지 없나요?")
+			   - 때가 안 드러나면 NONE (예: "평소보다 한적한 바다 여행지 없나요?")
 			   - "단풍철"·"추석 연휴"처럼 <b>달력으로 셀 수 없는 이름</b>도 NONE.
 			     지어내지 마라
 			   - <b>예측이 가능한 기간인지는 판단하지 마라.</b> 그건 서버가 정한다
