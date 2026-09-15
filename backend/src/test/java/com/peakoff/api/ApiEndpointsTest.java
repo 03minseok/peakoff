@@ -8,19 +8,48 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.peakoff.support.IntegrationTest;
 
 @IntegrationTest
+@Import(ApiEndpointsTest.FixedClock.class)
 class ApiEndpointsTest {
+
+	/**
+	 * 서버의 "오늘"을 2026-09-01로 못박는다 (2026-09-16).
+	 *
+	 * <p>아래 테스트들은 날짜를 박아 두었다(09-09 ~ 09-19). 시계가 실제 날짜를 따라가면
+	 * 그 날짜가 과거가 되는 순간 조용히 깨진다 — TIME OFF는 지난 날을 추천하지 않아서,
+	 * 9/16에 "토요일(09-12)을 고르면 더 한적한 평일이 있다"가 bestDate 없음으로 실패했다.
+	 *
+	 * <p>⚠️ {@code @IntegrationTest}에 넣지 않았다. 로그인 테스트는 토큰 발급·만료에 같은 Clock을
+	 * 쓰므로 시계를 멈추면 그쪽 뜻이 바뀐다. 이 클래스만 컨텍스트가 하나 더 뜨는 값이다.
+	 */
+	@TestConfiguration
+	static class FixedClock {
+
+		@Bean
+		@Primary
+		Clock fixedClock() {
+			ZoneId seoul = ZoneId.of("Asia/Seoul");
+			return Clock.fixed(Instant.parse("2026-09-01T00:00:00+09:00"), seoul);
+		}
+	}
 
 	@Autowired
 	private MockMvc mockMvc;
