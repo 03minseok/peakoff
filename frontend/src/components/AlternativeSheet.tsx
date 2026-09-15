@@ -5,8 +5,6 @@ import { alternativesFor, forgetAlternatives } from '../services/alternativeCach
 import type { Alternative, CongestionLevel, DiscoveryCard, NearbyPlace } from '../types/api'
 import { ChevronRight } from './icons'
 import { CongestionBadge } from './CongestionBadge'
-import { LEVEL_SOLID } from './levelStyles'
-import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
 import { QUIETNESS_BASIS_NOTE, RECOMMENDATION_NOTE } from '../constants/copy'
@@ -520,42 +518,15 @@ export function AlternativeSheet({
             </button>
           </div>
           {/*
-            원래 자리가 그날 어떤지 <b>문장으로</b> 말한다. 후보 옆의 점수가 무엇을 기준으로
-            한 값인지 알려면 이 값이 필요한데, "지금 [붐빔 24]"처럼 배지만 두면
-            그 24가 무엇인지 사용자가 스스로 옮겨 읽어야 했다.
+            ■ 원래 자리의 그날 상태 줄을 걷었다 (2026-09-15)
 
-            ⚠️ <b>"지금"이 아니다.</b> 집중률은 예측값이고 우리가 묻는 것은 방문 예정일이다.
-            날짜를 적어 두면 아래 후보들의 한적도가 <b>같은 날 기준</b>이라는 것도 함께 전해진다.
+            "9월 15일은 평소보다 한적할 것 같아요 · 예상 한적도 72"가 시트 맨 위에 있었다. "다른 장소를 둘러보는 창"의
+            첫 줄이 원래 장소 이야기라 후보 설명으로 헷갈렸고, 72가 아래 후보의 78과 나란히 읽혀
+            "저기가 사람이 더 적다"는 오해를 불렀다(분석가 피드백 1순위). 원래 자리의 그날 상태는
+            후보 카드마다 "{원래}는 그날 …할 것으로, {후보}는 …할 것으로 예측해요"로 이미 따로 적힌다.
 
-            점은 색 자체가 신호인 자리라 {@code LEVEL_SOLID}를 쓴다. 색만 두면 색각 이상에서
-            갈리지 않으므로 <b>등급 이름과 한적도를 글자로 함께</b> 적는다 —
-            CLAUDE.md가 3단계를 색과 명도로 함께 가르는 것과 같은 이유다.
-
-            ⚠️ <b>"예상 한적도"다 (2026-09-15, 분석가 피드백).</b> 처음엔 "현재 지수"였다 — 날짜가 앞에 있어도
-            "현재"는 실시간처럼 읽히고, 집중률은 갱신되며 바뀌는 예측값이다. 그 뒤 "한적 지수"로 바꿨는데
-            화면마다 "한적지수·한적·한적도"가 섞여 있어 <b>화면 이름을 "한적도" 하나로 통일</b>했다
-            (진단·결과·저장 카드·약관·공유 문구까지). 코드·문서와 같은 이름이라 /data의 정의와 바로 이어진다.
-          */}
-          {originLevel !== null && originQuietness !== null && (
-            <p className="text-muted m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]">
-              <span
-                className={`h-2.5 w-2.5 flex-none rounded-full ${LEVEL_SOLID[originLevel]}`}
-                aria-hidden="true"
-              />
-              {/*
-                날짜 뒤에 "은"을 붙여 쓴다. formatMonthDay는 늘 "…일"로 끝나고
-                "일"에는 받침이 있어 조사가 갈릴 일이 없다 — 다른 날짜 포맷을 넣으려거든
-                이 조사를 함께 봐야 한다.
-              */}
-              {formatMonthDay(visitDate)}은
-              <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
-              <span className="text-hint">· 예상 한적도 {originQuietness}</span>
-            </p>
-          )}
-          {/*
-            위의 72와 아래 후보의 78이 <b>기준점이 다른 값</b>이라는 것을 여기서 한 번 말한다 —
-            문장은 constants/copy 한 곳에만 있다. 예전에는 진단 화면과 같은 "그날" 문장이었는데,
-            바로 위 원래 자리 문장이 이미 그날을 말하고 있어 <b>지표</b>를 말하는 쪽으로 바꿨다(2026-09-15).
+            <p>남은 한 줄은 <b>지표의 정의</b>다 — 후보 카드에 한적도 숫자가 서므로 그것이 장소마다 자기 평소 기준이라는 것을
+            한 번 말한다. 문장은 constants/copy 한 곳에만 있다.
           */}
           {originLevel !== null && !nearbyMode && (
             <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{QUIETNESS_BASIS_NOTE}</p>
