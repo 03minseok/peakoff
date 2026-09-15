@@ -846,6 +846,12 @@ export function AlternativeSheet({
                             size="sm"
                           />
                         </div>
+
+                        {/*
+                          성격 문구. 서버가 준 근거 문장을 그대로 쓴다 — "OO에 다녀간 사람들이 함께 찾은 곳",
+                          "OO 근처의 비슷한 곳"처럼 <b>그곳이 어떤 곳인지</b>를 말한다. 사진 옆 오른쪽 칸에 함께 둔다(2026-09-15).
+                        */}
+                        <p className="m-0 text-[13px] leading-[1.6] text-pretty">{alternative.reason}</p>
                       </div>
                     </div>
 
@@ -858,14 +864,6 @@ export function AlternativeSheet({
                     */}
                   </div>
 
-                                    {/*
-                    성격 문구. 서버가 준 근거 문장을 그대로 쓴다 —
-                    "OO 방문객이 함께 많이 찾는 곳", "OO 근처의 비슷한 분류"처럼
-                    이미 <b>그곳이 어떤 곳인지</b>를 말하는 문장이다.
-                  */}
-                  <p className="m-0 text-[13px] leading-[1.6] text-pretty">
-                    {alternative.reason}
-                  </p>
 
                   {/*
                     ■ 추천도와 구성 내역 — <b>한 줄 수식이 아니라 세로 목록</b>
@@ -1051,10 +1049,10 @@ export function AlternativeSheet({
                         {formatDistance(load.discovery.distanceKm)}
                       </span>
                     </div>
+                    <p className="m-0 text-[13px] leading-[1.6] text-pretty">{load.discovery.reason}</p>
                   </div>
                 </div>
               </div>
-              <p className="m-0 text-[13px] leading-[1.6] text-pretty">{load.discovery.reason}</p>
               <p className="text-hint m-0 text-[12px] leading-[1.5]">{load.discovery.note}</p>
               <button
                 type="button"
