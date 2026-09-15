@@ -3,8 +3,9 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { CourseMap } from '../components/CourseMap'
 import { useDragSort } from '../hooks/useDragSort'
 import { CARD, CHIP_BUTTON, NOTICE, PRIMARY_BUTTON, TEXT_INPUT } from '../components/styles'
-import { ApiRequestError, fetchPlaces, fetchQuietPicks } from '../services/api'
+import { ApiRequestError, fetchPlaces } from '../services/api'
 import { recallPlaces } from '../services/placeCache'
+import { useFavorites } from '../state/favoriteContext'
 import { useTrip } from '../state/tripContext'
 import type { Place } from '../types/api'
 import { formatDuration, formatKoreanDate } from '../utils/date'
@@ -35,8 +36,89 @@ const DEBOUNCE_MS = 250
 /** 검색 전에 보여줄 추천 장소 수 */
 const PICK_COUNT = 6
 
+/** 추천 장소를 섞어 뽑을 대표 관광지 수. 서버 검색 limit 상한(100)과 같다 */
+const REPRESENTATIVE_POOL = 100
+
+/**
+ * 음식점(FD)·숙박(AC)·축제(EV)와 리조트·콘도는 코스 칩으로 권하지 않는다.
+ *
+ * <p>서버 {@code PlaceCategories.isCourseCandidate}를 따라 한다. 다만 응답의 categoryCode는
+ * <b>대분류뿐</b>이라 VE05(리조트)를 코드로 못 가른다 — 경주 대표 관광지에 리조트·콘도가 5곳
+ * 섞여 있어(2026-09-15 실측) 이름으로 거른다.
+ */
+function isCourseCandidate(place: Place): boolean {
+  return !['FD', 'AC', 'EV'].includes(place.categoryCode) && !/리조트|콘도/.test(place.name)
+}
+
+/** Fisher–Yates. 원본을 건드리지 않는다 */
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
 const ICON_BUTTON =
   'press grid h-9 w-9 place-items-center cursor-pointer rounded-chip bg-transparent text-[15px] text-muted hover:bg-bg hover:text-fg disabled:cursor-not-allowed disabled:text-line disabled:hover:bg-transparent'
+
+/** 검색 전 장소 칩 한 줄. 누르면 지금 일차에 담는다. 담긴 곳은 체크로 알려만 준다 */
+function PlaceChips({
+  title,
+  places,
+  chosenCounts,
+  onAdd,
+}: {
+  title: string
+  places: Place[]
+  chosenCounts: Map<string, number>
+  onAdd: (placeId: string) => void
+}) {
+  return (
+    <>
+      <p className="text-hint mb-2 text-[12.5px]">{title}</p>
+      <ul className="mb-3 flex flex-wrap gap-2">
+        {places.map((place) => {
+          const addedCount = chosenCounts.get(place.id) ?? 0
+          const added = addedCount > 0
+          return (
+            <li key={place.id} className="max-w-full">
+              <button
+                type="button"
+                className={`press rounded-chip inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 border px-3 text-[13px] font-semibold ${
+                  added
+                    ? 'border-brand-soft bg-brand-tint text-brand-deep'
+                    : 'border-line bg-surface text-fg hover:border-brand-soft'
+                }`}
+                onClick={() => onAdd(place.id)}
+                aria-label={
+                  added ? `${place.name} 한 번 더 담기 (${addedCount}번 담김)` : `${place.name} 담기`
+                }
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`flex-none ${added ? '' : 'text-hint'}`}
+                  aria-hidden="true"
+                >
+                  {added ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M6 2.5v7M2.5 6h7" />}
+                </svg>
+                <span className="truncate">{place.name}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
 
 export function CoursePage() {
   const navigate = useNavigate()
@@ -83,67 +165,63 @@ export function CoursePage() {
   const [currentDay, setCurrentDay] = useState(1)
 
   /**
-   * 검색창에 친 글자.
-   *
-   * <b>비어 있으면 부르지 않는다</b> (2026-09-14). 예전에는 서버가 대표 관광지(인기순)를
-   * 주었는데, 오버투어리즘을 풀겠다는 서비스가 코스를 짜는 첫 화면에서 "많이 찾는 곳"부터
-   * 내미는 셈이었다. 코스 편집에 한적도를 보여주지 않는 것과 같은 이유로, 인기순으로도
-   * 코스를 유도하지 않는다. 막막한 사람은 설문 추천으로 안내한다(아래 "장소 추가" 절).
-   *
-   * <p>서버의 "검색어 없으면 대표 관광지" 경로는 남아 있다 — 화면이 쓰지 않을 뿐이다.
+   * 검색창에 친 글자. <b>비어 있으면 검색 목록을 부르지 않는다</b> —
+   * 그 자리에는 찜한 장소·추천 장소 칩이 선다(아래 picks).
    */
   const [keyword, setKeyword] = useState('')
 
   const region = plan?.region
 
-  /** 지금 편집 중인 날의 방문일. 추천 장소는 이 날짜 기준이다 */
-  const visitDate = useMemo(() => {
-    if (!plan) {
-      return null
-    }
-    const date = new Date(`${plan.startDate}T00:00:00`)
-    date.setDate(date.getDate() + currentDay - 1)
-    const pad = (value: number) => String(value).padStart(2, '0')
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-  }, [plan, currentDay])
-
   /**
-   * 검색 전 추천 장소 (2026-09-14).
+   * 검색 전 추천 장소 (2026-09-15).
    *
-   * <p>서버가 그 지역·그 날짜에 한적할 것으로 예측된 곳 중에서 <b>고르게</b> 뽑아 준다.
-   * 대표 관광지(인기순)에서 고르지 않는다 — 코스를 짜는 첫 화면이 붐비는 곳부터 내밀면
-   * 과제와 어긋난다.
+   * <p>그 지역 <b>대표 관광지</b>(중심 관광지 최대 100곳)를 받아 화면에서 섞어 몇 곳만 세운다.
+   * 한적 예측 상위에서 뽑던 것(2026-09-14)을 걷었다 — 한적한 곳만 떠서 처음 담아 보는
+   * 사람이 아는 이름을 못 만났고, 진단해 볼 거리가 없는 코스가 됐다.
    *
-   * <p>⚠️ 화면에는 이름만 선다. 점수·배지·"한적한 곳" 같은 말을 붙이지 않는다 —
-   * 코스 편집 화면에 한적도를 드러내지 않는다는 규칙(CLAUDE.md 3.1)은 그대로다.
+   * <p>⚠️ <b>앞에서 자르지 않고 섞는다.</b> 서버 순서는 인기순이라 앞 6곳을 그대로 쓰면
+   * 모두에게 같은 최상위 명소를 내민다. 섞으면 100곳 안에서 고르게 돈다.
    *
-   * <p>같은 지역·날짜는 한 번 받은 목록을 기억한다. 검색했다 비울 때마다 칩이 바뀌면
+   * <p>화면에는 이름만 선다. 점수·배지를 붙이지 않는다 — 코스 편집 화면에 한적도를
+   * 드러내지 않는다는 규칙(CLAUDE.md 3.1)은 그대로다.
+   *
+   * <p>같은 지역은 한 번 뽑은 목록을 기억한다. 검색했다 비울 때마다 칩이 바뀌면
    * 방금 본 곳을 잃는다. 곁들이는 정보라 실패해도 조용히 비워 둔다.
    */
   const [picks, setPicks] = useState<Place[]>([])
   const picksCache = useRef(new Map<string, Place[]>())
 
+  const { favorites } = useFavorites()
+  /* place가 null인 찜(낙관적으로 막 넣은 것·지역 모르는 옛 찜)은 좌표가 없어 지도에 못 올리므로 뺀다 */
+  const favoritePlaces = useMemo(
+    () =>
+      favorites
+        .filter((favorite) => favorite.region === region)
+        .map((favorite) => favorite.place)
+        .filter((place): place is Place => place !== null),
+    [favorites, region],
+  )
+
   useEffect(() => {
-    if (!region || !visitDate) {
+    if (!region) {
       return
     }
-    const key = `${region}|${visitDate}`
-    const cached = picksCache.current.get(key)
+    const cached = picksCache.current.get(region)
     if (cached) {
       setPicks(cached)
       return
     }
     setPicks([])
     const controller = new AbortController()
-    fetchQuietPicks(region, visitDate, PICK_COUNT, controller.signal)
-      .then((spots) => {
-        const list = spots.map((spot) => spot.place)
-        picksCache.current.set(key, list)
+    fetchPlaces(region, { limit: REPRESENTATIVE_POOL, signal: controller.signal })
+      .then((representatives) => {
+        const list = shuffle(representatives.filter(isCourseCandidate)).slice(0, PICK_COUNT)
+        picksCache.current.set(region, list)
         setPicks(list)
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [region, visitDate])
+  }, [region])
 
   useEffect(() => {
     if (!region) {
@@ -415,59 +493,33 @@ export function CoursePage() {
           )}
 
           {/*
-            ■ 검색 전에는 아무 장소도 늘어놓지 않는다 (2026-09-14)
+            ■ 검색 전: 찜한 장소 → 추천 장소(대표 관광지 무작위) → 설문 추천 입구
 
-            대표 관광지 칩(인기순)을 걷어낸 자리. 특정 장소 이름도 예시로 적지 않는다 —
-            예시로 적는 순간 그곳이 권하는 곳이 된다.
-
-            <p>지역을 몰라 첫 글자를 못 치는 사람은 <b>설문 추천</b>으로 보낸다. 그 사람을 위한
-            입구가 이미 있다. ⚠️ <b>코스가 비어 있을 때만</b> 보인다 — 설문 추천은 코스를
+            <p>설문 추천 입구는 ⚠️ <b>코스가 비어 있을 때만</b> 보인다 — 설문 추천은 코스를
             새로 만들어 통째로 갈아 끼우므로, 이미 담기 시작한 사람을 보내면 담은 것을 잃는다.
           */}
+          {/*
+            찜한 장소 (2026-09-15). 로그인 회원만, <b>이 코스의 지역에 든 찜만</b> 세운다 —
+            검색이 지역 안으로 닫혀 있어 다른 지역 장소를 담으면 진단·교체가 엇갈린다.
+            찜 목록은 FavoriteProvider가 이미 들고 있어 따로 부르지 않는다.
+          */}
+          {!keyword.trim() && favoritePlaces.length > 0 && (
+            <PlaceChips
+              title="찜한 장소"
+              places={favoritePlaces}
+              chosenCounts={chosenCounts}
+              onAdd={(placeId) => addPlace(currentDay, placeId)}
+            />
+          )}
+
           {!keyword.trim() && picks.length > 0 && (
-            <>
-              <p className="text-hint mb-2 text-[12.5px]">추천 장소</p>
-              <ul className="mb-3 flex flex-wrap gap-2">
-                {picks.map((place) => {
-                  const addedCount = chosenCounts.get(place.id) ?? 0
-                  const added = addedCount > 0
-                  return (
-                    <li key={place.id} className="max-w-full">
-                      <button
-                        type="button"
-                        className={`press rounded-chip inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 border px-3 text-[13px] font-semibold ${
-                          added
-                            ? 'border-brand-soft bg-brand-tint text-brand-deep'
-                            : 'border-line bg-surface text-fg hover:border-brand-soft'
-                        }`}
-                        onClick={() => addPlace(currentDay, place.id)}
-                        aria-label={
-                          added
-                            ? `${place.name} 한 번 더 담기 (${addedCount}번 담김)`
-                            : `${place.name} 담기`
-                        }
-                      >
-                        <svg
-                          width="12"
-                          height="12"
-                          viewBox="0 0 12 12"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.7"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className={`flex-none ${added ? '' : 'text-hint'}`}
-                          aria-hidden="true"
-                        >
-                          {added ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M6 2.5v7M2.5 6h7" />}
-                        </svg>
-                        <span className="truncate">{place.name}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </>
+            <PlaceChips
+              title="추천 장소"
+              /* 찜한 줄에 이미 선 곳은 한 번만 보인다 */
+              places={picks.filter((pick) => !favoritePlaces.some((place) => place.id === pick.id))}
+              chosenCounts={chosenCounts}
+              onAdd={(placeId) => addPlace(currentDay, placeId)}
+            />
           )}
 
           {!keyword.trim() && totalCount === 0 && (
