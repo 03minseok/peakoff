@@ -8,7 +8,7 @@ import { PlaceDetailSheet } from '../components/PlaceDetailSheet'
 import { PlaceThumbnail } from '../components/PlaceThumbnail'
 import { LEVEL_COLOR_VAR, LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { fetchDateAlternatives } from '../services/api'
@@ -482,20 +482,15 @@ export function DiagnosisPage() {
 
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2.5 sm:items-start">
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                {showTotal && diagnosis.totalLevel !== null && diagnosis.totalLevelLabel !== null && (
-                  <CongestionBadge
-                    level={diagnosis.totalLevel}
-                    label={diagnosis.totalLevelLabel}
-                  />
-                )}
-                {/* 출처 표기. 숫자가 서는 화면마다 한 번은 말한다 — 표기 규칙은 HomePage 주석 참고 */}
-                <span className="text-hint text-[13px]">
-                  {formatKoreanDate(plan.startDate)} 기준 예측 · 출처: ⓒ한국관광공사
-                </span>
+                {/*
+                  총점 등급 배지와 "· 출처: ⓒ한국관광공사"를 걷었다 (2026-09-15, 사용자 결정).
+                  등급은 바로 아래 문장("전체적으로 여유로운 코스예요")이 말하고, 출처는 모든 화면의 바닥글(Layout)에 있다.
+                */}
+                <span className="text-hint text-[13px]">{formatKoreanDate(plan.startDate)} 기준 예측</span>
               </div>
-              {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              {/* 한적도가 무엇을 기준으로 한 값인지 — 문장은 constants/copy 한 곳에만 있다 */}
               <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] text-pretty sm:text-left">
-                {RELATIVE_BASIS_NOTE}
+                {PEAK_BASIS_NOTE}
               </p>
 
               {/*
