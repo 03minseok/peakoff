@@ -24,16 +24,21 @@ import com.peakoff.place.domain.Place;
  *                       연관성·카테고리 적합성·동선 근접도이고, <b>한적도의 반영 비율이 가장 높아야 한다.</b>
  * @param factors        추천도가 어떻게 나왔는지 항목별로 쪼갠 내역. 화면에서 그대로 보여준다
  * @param reason         추천 근거 문구 (예: "불국사에서 가까운 같은 분류 · 예상 혼잡 낮음")
+ * @param source         후보를 어디서 가져왔는가. <b>응답에는 나가지 않는다</b> — 화면은 {@code reason}
+ *                       문장으로 충분하다. 관리자 통계가 출처별 수락률을 세려고 들고 다닌다(2026-09-16).
+ *                       예전에는 문구에만 묻어 있어 셀 수 없었다
  */
 public record Alternative(
 		Place place,
 		int quietness,
 		int recommendation,
 		List<ScoreFactor> factors,
-		String reason) {
+		String reason,
+		CandidateSource source) {
 
 	public Alternative {
 		Objects.requireNonNull(place, "대안 장소는 필수입니다.");
+		Objects.requireNonNull(source, "후보 출처는 필수입니다.");
 		Scores.validate(quietness, "한적도");
 		Scores.validate(recommendation, "추천도");
 		Objects.requireNonNull(factors, "추천도 구성 항목은 필수입니다.");

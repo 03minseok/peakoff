@@ -1,6 +1,7 @@
 package com.peakoff.place.service;
 
 import java.util.List;
+import java.util.Optional;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -70,5 +71,10 @@ public class PlaceService {
 	public Place getById(String placeId) {
 		return placeProvider.findById(placeId)
 				.orElseThrow(() -> new NotFoundException("존재하지 않는 장소입니다: " + placeId));
+	}
+
+	/** 그 장소가 든 지역. 받아 둔 카탈로그만 훑는다 — 모르면 빈 값이고 공사를 부르지 않는다. */
+	public Optional<SupportedRegion> regionOf(String placeId) {
+		return placeProvider.regionOf(placeId);
 	}
 }

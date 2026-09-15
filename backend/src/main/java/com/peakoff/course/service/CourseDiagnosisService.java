@@ -6,6 +6,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import com.peakoff.analytics.service.UsageRecorder;
 import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.congestion.domain.DiagnosisGap;
 import com.peakoff.course.domain.Course;
@@ -29,6 +30,7 @@ public class CourseDiagnosisService {
 
 	private final PlaceService placeService;
 	private final CongestionProvider congestionProvider;
+	private final UsageRecorder recorder;
 
 	/**
 	 * 요청의 모양(필수값·개수·범위)은 컨트롤러에서 {@code @Valid}가 이미 걸렀다.
@@ -44,6 +46,8 @@ public class CourseDiagnosisService {
 		// Course 생성자가 일차 범위·점수 범위를 다시 검증한다. 여기서 틀리면 400으로 나간다.
 		Course course = Course.of(region.toRegion(), request.startDate(), request.nights(), slots);
 
+		// 관리자 통계의 진단 커버리지. 칸 수와 못 매긴 이유만 남고 점수는 남지 않는다.
+		recorder.diagnosed(region.slug(), course);
 		return CourseDiagnosisResponse.from(course, region.slug());
 	}
 

@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import com.peakoff.analytics.service.UsageRecorder;
 import com.peakoff.congestion.domain.CongestionLevel;
 import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.congestion.domain.DiagnosisGap;
@@ -46,6 +47,7 @@ public class DateAlternativeService {
 	private final PlaceService placeService;
 	private final CongestionProvider congestionProvider;
 	private final Clock clock;
+	private final UsageRecorder recorder;
 
 
 	/**
@@ -71,6 +73,12 @@ public class DateAlternativeService {
 	 * 어느 날이 어제이고 내일인지 매번 다시 헤아려야 한다.
 	 */
 	public DateAlternativeResponse suggest(List<PlannedVisit> visits, LocalDate startDate, int rangeDays) {
+		DateAlternativeResponse response = compute(visits, startDate, rangeDays);
+		// 관리자 통계의 노출 기록. 실패해도 답은 그대로 나간다(UsageRecorder).
+		return response.withRecommendationId(recorder.timeOffShown(response));
+	}
+
+	private DateAlternativeResponse compute(List<PlannedVisit> visits, LocalDate startDate, int rangeDays) {
 		// 장소가 존재하는지는 여전히 확인한다. 없는 장소를 물은 것은 요청이 잘못된 것이다.
 		visits.stream().map(PlannedVisit::placeId).distinct().forEach(placeService::getById);
 

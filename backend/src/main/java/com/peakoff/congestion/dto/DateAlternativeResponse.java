@@ -37,7 +37,18 @@ public record DateAlternativeResponse(
 		LocalDate bestDate,
 		Integer bestImprovement,
 		int minImprovement,
-		List<DateOption> options) {
+		List<DateOption> options,
+		/**
+		 * 이 답의 id. 화면이 날짜를 옮기면 {@code POST /api/events}에 그대로 돌려보낸다 —
+		 * 관리자 통계가 노출과 수락을 이 값으로 잇는다(2026-09-16). {@link #of}는 비워 두고
+		 * 서비스가 기록을 남긴 뒤 {@link #withRecommendationId}로 채운다.
+		 */
+		String recommendationId) {
+
+	public DateAlternativeResponse withRecommendationId(String id) {
+		return new DateAlternativeResponse(status, statusMessage, selectedDate, selectedQuietness,
+				selectedLevel, selectedLevelLabel, bestDate, bestImprovement, minImprovement, options, id);
+	}
 
 	/**
 	 * @param quietness   그 날 시작했을 때의 코스 한적도. 자료가 없으면 {@code null}
@@ -91,6 +102,7 @@ public record DateAlternativeResponse(
 				bestDate,
 				bestImprovement,
 				minImprovement,
-				options);
+				options,
+				null);
 	}
 }

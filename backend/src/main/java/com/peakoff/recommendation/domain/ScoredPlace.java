@@ -46,8 +46,8 @@ public record ScoredPlace(
 		factors = List.copyOf(factors);
 	}
 
-	/** 근거 문구를 붙여 화면에 내려보낼 수 있는 대안으로 만든다. */
-	public Alternative withReason(String reason) {
-		return new Alternative(place, quietness, recommendation, factors, reason);
+	/** 출처와 그 출처에 맞는 근거 문구를 붙여 화면에 내려보낼 수 있는 대안으로 만든다. */
+	public Alternative asAlternative(CandidateSource source, String reason) {
+		return new Alternative(place, quietness, recommendation, factors, reason, source);
 	}
 }

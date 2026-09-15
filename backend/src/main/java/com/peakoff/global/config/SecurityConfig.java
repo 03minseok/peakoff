@@ -85,6 +85,11 @@ public class SecurityConfig {
 			"/api/courses/recent",
 			"/api/dates/**",
 			/*
+			 * 추천 수락 기록(익명). 게스트도 PLACE OFF·TIME OFF를 쓰므로 열어 둔다.
+			 * 받는 것은 추천 id와 고른 자리뿐이고, 짝이 없는 id는 서버가 버린다(UsageRecorder).
+			 */
+			"/api/events",
+			/*
 			 * 헬스체크. 도커와 배포 스크립트가 부르는 자리라 토큰을 들려 보낼 수 없다.
 			 * 나가는 것은 {"status":"UP"}뿐이라 열어 두어도 알려지는 것이 없다.
 			 */

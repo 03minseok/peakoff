@@ -33,6 +33,8 @@ import com.peakoff.recommendation.domain.PlaceOffStatus;
  * @param discovery         발견 슬롯(2+1). 없으면 {@code null}. <b>{@code alternatives}에 섞지 않는다</b> —
  *                          점수 자리가 빈 카드가 목록에 들어가면 "아직 점수가 안 온 추천"으로 읽힌다.
  *                          발견이 붙은 응답의 {@code alternatives}는 최대 2곳이다
+ * @param recommendationId  이 답의 id. 화면이 카드로 자리를 바꾸면 {@code POST /api/events}에
+ *                          그대로 돌려보낸다 — 관리자 통계가 노출과 수락을 이 값으로 잇는다(2026-09-16)
  */
 public record AlternativesResponse(
 		PlaceOffStatus status,
@@ -40,16 +42,18 @@ public record AlternativesResponse(
 		Integer originQuietness,
 		int minQuietnessGain,
 		List<AlternativeResponse> alternatives,
-		DiscoveryResponse discovery) {
+		DiscoveryResponse discovery,
+		String recommendationId) {
 
-	public static AlternativesResponse from(Alternatives alternatives) {
+	public static AlternativesResponse from(Alternatives alternatives, String recommendationId) {
 		return new AlternativesResponse(
 				alternatives.status(),
 				alternatives.status().message(),
 				alternatives.originQuietness(),
 				AlternativeStandard.MIN_QUIETNESS_GAIN,
 				alternatives.picked().stream().map(AlternativeResponse::from).toList(),
-				alternatives.discovery() == null ? null : DiscoveryResponse.from(alternatives.discovery()));
+				alternatives.discovery() == null ? null : DiscoveryResponse.from(alternatives.discovery()),
+				recommendationId);
 	}
 
 	/**
