@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import com.peakoff.analytics.admin.AdminProperties;
 import com.peakoff.auth.jwt.JwtAuthenticationFilter;
 import com.peakoff.auth.jwt.JwtProperties;
 import com.peakoff.auth.oauth.OAuthProperties;
@@ -33,7 +34,7 @@ import jakarta.servlet.DispatcherType;
  */
 @Configuration
 // 인증에 쓰는 설정 묶음을 함께 켠다. JWT는 우리 토큰, OAuth는 소셜 제공자 인증키다.
-@EnableConfigurationProperties({ JwtProperties.class, OAuthProperties.class })
+@EnableConfigurationProperties({ JwtProperties.class, OAuthProperties.class, AdminProperties.class })
 public class SecurityConfig {
 
 	/** 로그인 없이 쓸 수 있는 경로. 게스트가 서비스 전체를 체험하는 데 필요한 것들이다. */

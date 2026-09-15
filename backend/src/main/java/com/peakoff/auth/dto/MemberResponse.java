@@ -13,20 +13,25 @@ import com.peakoff.member.domain.Member;
  *
  * <p>이메일을 담는 이유: 설정 화면에서 "어느 계정으로 로그인했는지" 보여줘야 한다.
  * 토큰 안에는 넣지 않았지만(누구나 열어볼 수 있으므로) 인증된 응답 본문에는 담아도 된다.
+ *
+ * @param admin 관리자 페이지를 볼 수 있는가. 화면이 네비의 "관리" 링크를 이 값으로 가린다(2026-09-16).
+ *              <b>화면의 편의일 뿐 권한이 아니다</b> — 실제 검사는 {@code AdminAccess}가 요청마다 한다
  */
 public record MemberResponse(
 		Long id,
 		String email,
 		String nickname,
 		Instant createdAt,
-		Instant termsAgreedAt) {
+		Instant termsAgreedAt,
+		boolean admin) {
 
-	public static MemberResponse from(Member member) {
+	public static MemberResponse from(Member member, boolean admin) {
 		return new MemberResponse(
 				member.id(),
 				member.email(),
 				member.nickname(),
 				member.createdAt(),
-				member.termsAgreedAt());
+				member.termsAgreedAt(),
+				admin);
 	}
 }

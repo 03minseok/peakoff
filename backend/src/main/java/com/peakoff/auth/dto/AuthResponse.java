@@ -15,7 +15,7 @@ import com.peakoff.member.domain.Member;
  */
 public record AuthResponse(String token, long expiresInSeconds, MemberResponse member) {
 
-	public static AuthResponse of(String token, long expiresInSeconds, Member member) {
-		return new AuthResponse(token, expiresInSeconds, MemberResponse.from(member));
+	public static AuthResponse of(String token, long expiresInSeconds, Member member, boolean admin) {
+		return new AuthResponse(token, expiresInSeconds, MemberResponse.from(member, admin));
 	}
 }

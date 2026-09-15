@@ -57,6 +57,9 @@ public interface SavedCourseRepository extends JpaRepository<SavedCourse, Long> 
 	/** 저장 상한을 넘었는지 확인할 때 쓴다. */
 	long countByMemberId(Long memberId);
 
+	/** 관리자 통계 — 홈에 나갈 수 있는(공개·진단된) 코스 수 */
+	long countByPublicCourseTrueAndTotalQuietnessNotNull();
+
 	/**
 	 * 공유 링크로 찾는다. <b>주인을 가리지 않는다</b> — 링크를 받은 사람은 누구든(게스트도) 본다.
 	 *

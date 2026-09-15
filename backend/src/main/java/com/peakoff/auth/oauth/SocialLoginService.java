@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.peakoff.analytics.admin.AdminAccess;
 import com.peakoff.auth.dto.AuthResponse;
 import com.peakoff.auth.dto.SocialLinkRequest;
 import com.peakoff.auth.dto.SocialLoginResponse;
@@ -62,6 +63,7 @@ public class SocialLoginService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final Clock clock;
+	private final AdminAccess adminAccess;
 
 	/**
 	 * 구현체를 {@code List}로 받아 제공자별로 정리해 둔다.
@@ -76,7 +78,8 @@ public class SocialLoginService {
 			SocialAccountRepository socialAccountRepository,
 			PasswordEncoder passwordEncoder,
 			JwtProvider jwtProvider,
-			Clock clock) {
+			Clock clock,
+			AdminAccess adminAccess) {
 
 		this.clients = new EnumMap<>(SocialProvider.class);
 		clients.forEach(client -> this.clients.put(client.provider(), client));
@@ -85,6 +88,7 @@ public class SocialLoginService {
 		this.passwordEncoder = passwordEncoder;
 		this.jwtProvider = jwtProvider;
 		this.clock = clock;
+		this.adminAccess = adminAccess;
 	}
 
 	/**
@@ -228,6 +232,7 @@ public class SocialLoginService {
 		return AuthResponse.of(
 				jwtProvider.createToken(member.id(), member.nickname()),
 				jwtProvider.validitySeconds(),
-				member);
+				member,
+				adminAccess.isAdmin(member));
 	}
 }
