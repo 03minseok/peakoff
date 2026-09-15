@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import com.peakoff.analytics.admin.AdminProperties;
 import com.peakoff.auth.jwt.JwtAuthenticationFilter;
 import com.peakoff.auth.jwt.JwtProperties;
 import com.peakoff.auth.oauth.OAuthProperties;
@@ -33,7 +34,7 @@ import jakarta.servlet.DispatcherType;
  */
 @Configuration
 // 인증에 쓰는 설정 묶음을 함께 켠다. JWT는 우리 토큰, OAuth는 소셜 제공자 인증키다.
-@EnableConfigurationProperties({ JwtProperties.class, OAuthProperties.class })
+@EnableConfigurationProperties({ JwtProperties.class, OAuthProperties.class, AdminProperties.class })
 public class SecurityConfig {
 
 	/** 로그인 없이 쓸 수 있는 경로. 게스트가 서비스 전체를 체험하는 데 필요한 것들이다. */
@@ -84,6 +85,11 @@ public class SecurityConfig {
 			 */
 			"/api/courses/recent",
 			"/api/dates/**",
+			/*
+			 * 추천 수락 기록(익명). 게스트도 PLACE OFF·TIME OFF를 쓰므로 열어 둔다.
+			 * 받는 것은 추천 id와 고른 자리뿐이고, 짝이 없는 id는 서버가 버린다(UsageRecorder).
+			 */
+			"/api/events",
 			/*
 			 * 헬스체크. 도커와 배포 스크립트가 부르는 자리라 토큰을 들려 보낼 수 없다.
 			 * 나가는 것은 {"status":"UP"}뿐이라 열어 두어도 알려지는 것이 없다.

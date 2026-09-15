@@ -1,4 +1,6 @@
 import type {
+  AdminSummary,
+  UsageEventReport,
   PlaceDescription,
   ForecastWindow,
   Alternatives,
@@ -857,4 +859,21 @@ export function fetchChatLines(
  */
 export function fetchQuotas(signal?: AbortSignal): Promise<QuotaSummary> {
   return apiRequest<QuotaSummary>('/quotas', { signal })
+}
+
+/* ─────────────────────────── 사용 기록 · 관리자 ─────────────────────────── */
+
+/**
+ * POST /api/events — 추천을 받아들였다는 익명 기록.
+ *
+ * <b>기다리지 않고 실패를 삼킨다.</b> 통계는 곁들이는 것이라, 이것 때문에 교체나 날짜 이동이
+ * 늦어지거나 오류를 띄우면 주객이 바뀐다. 짝이 없는 id는 서버가 조용히 버린다.
+ */
+export function reportUsageEvent(event: UsageEventReport): void {
+  apiRequest<void>('/events', { method: 'POST', body: event }).catch(() => {})
+}
+
+/** GET /api/admin/summary?days= — 허용목록 계정만. 아니면 404가 온다 */
+export function fetchAdminSummary(days: number, signal?: AbortSignal): Promise<AdminSummary> {
+  return apiRequest<AdminSummary>(`/admin/summary?days=${days}`, { signal })
 }

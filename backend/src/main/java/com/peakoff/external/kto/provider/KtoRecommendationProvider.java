@@ -304,10 +304,12 @@ public class KtoRecommendationProvider implements RecommendationProvider {
 			drawn.remove(drawn.size() - 1);
 		}
 		List<Alternative> picked = drawn.stream()
-				.map(candidate -> candidate.withReason(reasonFor(origin,
-						relatedIds.contains(candidate.place().id())
-								? CandidateSource.RELATED
-								: CandidateSource.REGIONAL_FALLBACK)))
+				.map(candidate -> {
+					CandidateSource source = relatedIds.contains(candidate.place().id())
+							? CandidateSource.RELATED
+							: CandidateSource.REGIONAL_FALLBACK;
+					return candidate.asAlternative(source, reasonFor(origin, source));
+				})
 				.toList();
 
 		Alternatives result = Alternatives.of(originQuietness, consideredCount, inCourseCount, picked);

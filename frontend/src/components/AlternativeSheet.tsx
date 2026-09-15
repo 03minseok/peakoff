@@ -108,7 +108,17 @@ interface Props {
    */
   planKey: string
   onClose: () => void
-  onSelect: (placeId: string) => void
+  /**
+   * 고른 장소. `pick`은 <b>추천 카드를 골랐을 때만</b> 온다 — 근처 장소(예측 없는 자리)는
+   * 추천이 아니라 기록할 것이 없다. 진단 화면이 이 값으로 수락 기록을 보낸다.
+   */
+  onSelect: (placeId: string, pick?: AcceptedPick) => void
+}
+
+/** 어느 추천의 몇 번째 카드를 골랐나. 서버가 세운 자리(뽑힌 순서, 발견은 마지막)라 화면 정렬과 다르다 */
+export interface AcceptedPick {
+  recommendationId: string
+  position: number
 }
 
 /**
@@ -126,9 +136,21 @@ type LoadState =
       /** 발견 카드(2+1). 대안 목록과 따로 든다 — 점수가 없는 카드라 같은 배열에 섞지 않는다 */
       discovery: DiscoveryCard | null
       emptyMessage: string | null
+      /** 이 답의 id와 서버가 뽑은 차례(발견 포함). 수락 기록에 자리를 적으려고 든다 */
+      recommendationId: string | null
+      serverOrder: string[]
     }
   | { phase: 'nearby'; nearby: NearbyPlace[] }
   | { phase: 'error'; message: string }
+
+/** 이 카드가 어느 추천의 몇 번째였나. 답에 id가 없으면(옛 서버) 기록하지 않는다 */
+function pickOf(state: LoadState, placeId: string): AcceptedPick | undefined {
+  if (state.phase !== 'loaded' || !state.recommendationId) {
+    return undefined
+  }
+  const index = state.serverOrder.indexOf(placeId)
+  return index < 0 ? undefined : { recommendationId: state.recommendationId, position: index + 1 }
+}
 
 /**
  * 거리 표기.
@@ -390,7 +412,17 @@ export function AlternativeSheet({
             selectable.length > 0 && result.discovery && !excludePlaceIds.includes(result.discovery.place.id)
               ? result.discovery
               : null
-          setLoad({ phase: 'loaded', alternatives: selectable, discovery, emptyMessage })
+          setLoad({
+            phase: 'loaded',
+            alternatives: selectable,
+            discovery,
+            emptyMessage,
+            recommendationId: result.recommendationId ?? null,
+            serverOrder: [
+              ...result.alternatives.map((item) => item.place.id),
+              ...(result.discovery ? [result.discovery.place.id] : []),
+            ],
+          })
         })
 
     request
@@ -999,7 +1031,7 @@ export function AlternativeSheet({
                         factors: alternative.factors ?? [],
                         reason: alternative.reason,
                       })
-                      onSelect(alternative.place.id)
+                      onSelect(alternative.place.id, pickOf(load, alternative.place.id))
                     }}
                   >
                     이곳으로 가볼래요
@@ -1071,7 +1103,7 @@ export function AlternativeSheet({
                     note: found.note,
                     distanceKm: found.distanceKm,
                   })
-                  onSelect(found.place.id)
+                  onSelect(found.place.id, pickOf(load, found.place.id))
                 }}
               >
                 이곳으로 가볼래요

@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.peakoff.analytics.admin.AdminAccess;
 import com.peakoff.auth.dto.AuthResponse;
 import com.peakoff.auth.dto.ChangeNicknameRequest;
 import com.peakoff.auth.dto.ChangePasswordRequest;
@@ -58,6 +59,7 @@ public class AuthService {
 			"이메일 또는 비밀번호가 올바르지 않습니다.\n간편 로그인으로 가입하셨다면 카카오·네이버 버튼을 이용해 주세요.";
 
 	private final MemberRepository memberRepository;
+	private final AdminAccess adminAccess;
 	/*
 	 * 탈퇴할 때 저장된 코스를 함께 지우려고 참조한다.
 	 *
@@ -133,7 +135,8 @@ public class AuthService {
 
 	/** 토큰이 가리키는 회원의 지금 정보. 닉네임이 바뀌었을 수도 있어 DB에서 다시 읽는다. */
 	public MemberResponse findById(Long memberId) {
-		return MemberResponse.from(getMember(memberId));
+		Member member = getMember(memberId);
+		return MemberResponse.from(member, adminAccess.isAdmin(member));
 	}
 
 	/**
@@ -232,6 +235,6 @@ public class AuthService {
 
 	private AuthResponse toAuthResponse(Member member) {
 		String token = jwtProvider.createToken(member.id(), member.nickname());
-		return AuthResponse.of(token, jwtProvider.validitySeconds(), member);
+		return AuthResponse.of(token, jwtProvider.validitySeconds(), member, adminAccess.isAdmin(member));
 	}
 }

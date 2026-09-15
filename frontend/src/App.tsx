@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { AboutPage } from './routes/AboutPage'
+import { AdminPage } from './routes/AdminPage'
 import { CoursePage } from './routes/CoursePage'
 import { DiagnosisPage } from './routes/DiagnosisPage'
 import { HomePage } from './routes/HomePage'
@@ -86,6 +87,11 @@ function App() {
             */}
             <Route path="about" element={<AboutPage />} />
             <Route path="data" element={<DataPage />} />
+            {/*
+              관리자 통계. 허용목록 계정만 — 아닌 사람에게는 서버도 화면도 404다.
+              라우트에서 막지 않는 이유는 마이페이지와 같다(확인이 끝나기 전에 튕기지 않게).
+            */}
+            <Route path="admin" element={<AdminPage />} />
             <Route path="preview" element={<Navigate to="/data" replace />} />
             {/*
               공유 링크. 마이페이지 상세 창의 "링크 복사"가 만드는 주소({@code shareUrlOf})와

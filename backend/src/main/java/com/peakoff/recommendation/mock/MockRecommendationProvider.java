@@ -133,7 +133,7 @@ public class MockRecommendationProvider implements RecommendationProvider {
 		 * 실데이터 공급자가 2026-08-26에 걷어낸 그 코드다.
 		 */
 		List<Alternative> picked = drawWithoutRepeat(available, limit).stream()
-				.map(scored -> scored.withReason(reasonFor(origin)))
+				.map(scored -> scored.asAlternative(CandidateSource.REGIONAL_FALLBACK, reasonFor(origin)))
 				.toList();
 
 		/*

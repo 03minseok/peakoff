@@ -71,6 +71,10 @@ services:
       # 비어 있으면 재시작할 때마다 토큰이 무효가 되어 로그인이 풀린다.
       PEAKOFF_JWT_SECRET: ${PEAKOFF_JWT_SECRET:?PEAKOFF_JWT_SECRET가 필요합니다}
 
+      # 관리자 페이지(/admin)를 볼 수 있는 계정 이메일, 쉼표로 여럿 (2026-09-16).
+      # 비어 있으면 관리자가 없을 뿐 서비스는 그대로 돈다 — 그래서 필수로 걸지 않는다.
+      PEAKOFF_ADMIN_EMAILS: ${PEAKOFF_ADMIN_EMAILS:-}
+
       # 소셜 로그인. 콘솔의 redirect-uri를 Vercel 주소로 맞춰 두어야 한다.
       KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}

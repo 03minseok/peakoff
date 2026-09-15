@@ -94,6 +94,11 @@ peakoff:
   dev:
     endpoints: ${PEAKOFF_DEV_ENDPOINTS:false}
 
+  # 관리자 페이지(/api/admin/**)를 볼 수 있는 계정의 이메일. 쉼표로 여럿 (2026-09-16).
+  # 비어 있으면 관리자가 없다. 역할을 DB에 두지 않고 설정으로 가른다 — 관리자는 팀뿐이다.
+  admin:
+    emails: ${PEAKOFF_ADMIN_EMAILS:}
+
   # 여행지 추천 챗봇. 인증키가 없으면 챗봇만 꺼지고 나머지는 그대로 돈다.
   #
   # ⚠️ 여기 적는 값은 인증키 하나뿐이다. 모델 이름·하루 상한·타임아웃은 LlmProperties가

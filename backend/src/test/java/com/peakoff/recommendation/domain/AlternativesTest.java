@@ -24,7 +24,7 @@ class AlternativesTest {
 	private static Alternative alternative(String id) {
 		return new Alternative(place(id), 70, 65,
 				List.of(new ScoreFactor("한적도", 70, 70, null), new ScoreFactor("동선 근접도", 55, 30, null)),
-				"근거");
+				"근거", CandidateSource.REGIONAL_FALLBACK);
 	}
 
 	private static Discovery discovery(String id) {

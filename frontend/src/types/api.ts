@@ -189,6 +189,11 @@ export interface Alternatives {
    * 발견이 붙은 응답의 `alternatives`는 최대 2곳이다.
    */
   discovery: DiscoveryCard | null
+  /**
+   * 이 답의 id. 카드로 자리를 바꾸면 `POST /api/events`에 그대로 돌려보낸다 — 관리자 통계가
+   * 노출과 수락을 이 값으로 잇는다. 옛 서버는 보내지 않으므로 없을 수 있다.
+   */
+  recommendationId?: string | null
 }
 
 /**
@@ -698,6 +703,11 @@ export interface AuthMember {
   /** ISO-8601 시각 */
   createdAt: string
   termsAgreedAt: string
+  /**
+   * 관리자 페이지를 볼 수 있는가. 네비의 "관리" 링크를 이 값으로 가린다 — 화면의 편의일 뿐
+   * 권한은 서버가 요청마다 본다. 옛 서버·옛 저장값에는 없으므로 선택값이다(없으면 false).
+   */
+  admin?: boolean
 }
 
 /** 서버 AuthResponse. 가입과 로그인이 같은 모양을 돌려준다. */
@@ -812,6 +822,89 @@ export interface DateAlternatives {
   /** 옮기라고 권하는 최소 개선폭. 화면에 숫자를 박지 않으려고 서버가 내려보낸다 */
   minImprovement: number
   options: DateOption[]
+  /** 이 답의 id. 날짜를 옮기면 `POST /api/events`에 돌려보낸다({@link Alternatives.recommendationId}) */
+  recommendationId?: string | null
+}
+
+/* ─────────────────────────── 사용 기록 · 관리자 ─────────────────────────── */
+
+/**
+ * 화면이 서버에 보내는 수락 기록. 서버 UsageEventRequest와 짝.
+ *
+ * <b>노출은 보낼 수 없다</b> — 서버가 답을 만들 때 스스로 남긴다. 익명이며 실패해도 화면은 모른 척한다.
+ */
+export interface UsageEventReport {
+  type: 'PLACE_OFF_ACCEPTED' | 'TIME_OFF_ACCEPTED'
+  recommendationId: string
+  /** PLACE OFF: 고른 카드의 장소와 서버가 세운 자리(1부터, 발견 카드는 마지막) */
+  placeId?: string
+  position?: number
+  /** TIME OFF: 며칠 옮겼나. 음수면 앞으로 */
+  dayShift?: number
+}
+
+/** 서버 AdminSummary. 비율은 0~1이고 분모가 0이면 null */
+export interface AdminSummary {
+  period: { days: number; since: string; eventCount: number }
+  distribution: {
+    shownCards: number
+    distinctPlaces: number
+    hhi: number | null
+    topShare: number | null
+    topPlaces: AdminPlaceCount[]
+    discoveryShare: number | null
+    discoveryAccept: number | null
+  }
+  placeOff: {
+    opened: number
+    statusCounts: Record<string, number>
+    recommended: number
+    accepted: number
+    acceptRate: number | null
+    bySource: AdminBucket[]
+    byPosition: AdminBucket[]
+    topOrigins: AdminPlaceCount[]
+  }
+  timeOff: {
+    opened: number
+    statusCounts: Record<string, number>
+    recommended: number
+    accepted: number
+    acceptRate: number | null
+    avgDayShift: number | null
+    avgImprovement: number | null
+  }
+  diagnosis: {
+    count: number
+    slots: number
+    diagnosed: number
+    diagnosedRate: number | null
+    notForecasted: number
+    outOfDate: number
+    notTargeted: number
+    byRegion: { region: string; count: number; slots: number; diagnosed: number; diagnosedRate: number | null }[]
+  }
+  usage: {
+    savedCourses: number
+    publicCourses: number
+    chatAsked: number
+    chatStatus: Record<string, number>
+  }
+}
+
+export interface AdminPlaceCount {
+  placeId: string
+  /** 카탈로그에서 찾은 이름. 못 찾으면 id 그대로 */
+  name: string
+  count: number
+  share: number
+}
+
+export interface AdminBucket {
+  key: string
+  shown: number
+  accepted: number
+  rate: number | null
 }
 
 /* ─────────────────────────── 여행지 추천 챗봇 ─────────────────────────── */

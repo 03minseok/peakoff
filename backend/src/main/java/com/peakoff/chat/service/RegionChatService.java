@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.peakoff.analytics.service.UsageRecorder;
 import com.peakoff.chat.domain.CallLimiter;
 import com.peakoff.chat.domain.DateRange;
 import com.peakoff.chat.domain.ForecastWindow;
@@ -91,6 +92,7 @@ public class RegionChatService {
 	private final CallLimiter limiter;
 	private final DailyBudget budget;
 	private final Clock clock;
+	private final UsageRecorder recorder;
 
 	/** 화면이 처음 뜰 때 챗봇을 그릴지 정하는 데 쓴다. */
 	public boolean isAvailable() {
@@ -118,6 +120,13 @@ public class RegionChatService {
 			throw new TooManyRequestsException(
 					"잠시 후 다시 시도해주세요.", verdict.retryAfterSeconds());
 		}
+		ChatResponse response = decide(question);
+		// 관리자 통계. 상태만 남고 질문 내용은 남지 않는다.
+		recorder.chatAsked(response.status());
+		return response;
+	}
+
+	private ChatResponse decide(String question) {
 
 		/*
 		 * 창을 먼저 만든다. 자료가 없어 답하지 못하는 경우에도 <b>기간은 말할 수 있어야</b>
