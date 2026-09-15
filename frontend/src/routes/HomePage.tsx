@@ -11,7 +11,6 @@ import { LEVEL_COLOR_VAR, LEVEL_TINT } from '../components/levelStyles'
 import { PublicCourseSheet } from '../components/PublicCourseSheet'
 import { RegionChat } from '../components/RegionChat'
 import { CARD_RAISED } from '../components/styles'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 import { ApiRequestError, fetchQuietSpots, fetchRecentCourses } from '../services/api'
 import type { PublicCourse, QuietSpot } from '../types/api'
 import { useAuth } from '../state/authContext'
@@ -1230,8 +1229,11 @@ export function HomePage() {
               */}
               <span className="text-hint text-xs">{formatKoreanDate(today())}</span>
             </div>
-            {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
-            <span className="text-hint text-[12.5px] text-pretty">{RELATIVE_BASIS_NOTE}</span>
+            {/*
+              기준 문장(RELATIVE_BASIS_NOTE)을 여기서는 걷어냈다(2026-09-15). 제목이 이미
+              "이번 주 평소보다 한적한 곳"이라 바로 아래에서 같은 말을 한 번 더 했다.
+              진단 화면·대안 시트는 제목에 "평소보다"가 없어 그 문장이 남는다.
+            */}
             <span className="text-hint text-[12.5px]">
               눌러서 어떤 곳인지 볼 수 있어요
             </span>
