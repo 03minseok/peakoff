@@ -9,7 +9,7 @@ import { LEVEL_SOLID } from './levelStyles'
 import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
-import { QUIETNESS_BASIS_NOTE, RECOMMENDATION_NOTE } from '../constants/copy'
+import { RELATIVE_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 장소가 그날 어떤지 한 마디로. 배지의 등급 이름(한적·보통·붐빔)을 <b>문장에 넣을 수
@@ -531,10 +531,8 @@ export function AlternativeSheet({
             갈리지 않으므로 <b>등급 이름과 한적도를 글자로 함께</b> 적는다 —
             CLAUDE.md가 3단계를 색과 명도로 함께 가르는 것과 같은 이유다.
 
-            ⚠️ <b>"예상 한적도"다 (2026-09-15, 분석가 피드백).</b> 처음엔 "현재 지수"였다 — 날짜가 앞에 있어도
-            "현재"는 실시간처럼 읽히고, 집중률은 갱신되며 바뀌는 예측값이다. 그 뒤 "한적 지수"로 바꿨는데
-            화면마다 "한적지수·한적·한적도"가 섞여 있어 <b>화면 이름을 "한적도" 하나로 통일</b>했다
-            (진단·결과·저장 카드·약관·공유 문구까지). 코드·문서와 같은 이름이라 /data의 정의와 바로 이어진다.
+            ⚠️ <b>화면 이름은 "한적도"다</b> (2026-09-15). 줄곧 "한적 지수"였다가 코드·문서·/data와 같은 이름으로
+            화면 전체를 통일했다(진단·결과·저장 카드·약관·공유 문구까지). 같은 수의 이름이 화면마다 다르면 다른 값으로 읽힌다.
           */}
           {originLevel !== null && originQuietness !== null && (
             <p className="text-muted m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]">
@@ -549,16 +547,12 @@ export function AlternativeSheet({
               */}
               {formatMonthDay(visitDate)}은
               <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
-              <span className="text-hint">· 예상 한적도 {originQuietness}</span>
+              <span className="text-hint">· 한적도 {originQuietness}</span>
             </p>
           )}
-          {/*
-            위의 72와 아래 후보의 78이 <b>기준점이 다른 값</b>이라는 것을 여기서 한 번 말한다 —
-            문장은 constants/copy 한 곳에만 있다. 예전에는 진단 화면과 같은 "그날" 문장이었는데,
-            바로 위 원래 자리 문장이 이미 그날을 말하고 있어 <b>지표</b>를 말하는 쪽으로 바꿨다(2026-09-15).
-          */}
+          {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
           {originLevel !== null && !nearbyMode && (
-            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{QUIETNESS_BASIS_NOTE}</p>
+            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{RELATIVE_BASIS_NOTE}</p>
           )}
           {/*
             무엇을 기준으로 줄 세웠는지 첫 줄에서 밝힌다.
@@ -582,17 +576,19 @@ export function AlternativeSheet({
             {@code CLAUDE.md}의 "추천 분산" 참고.
           */}
           {/*
-            ⚠️ <b>추천 모드에서는 아무 말도 하지 않는다.</b> 붐비는 자리에는 "더 여유롭게 즐길 수 있는
-            장소들로 찾아봤어요"가, 붐비지 않는 자리에는 "그날 평소보다 크게 붐비지는 않을 곳이에요.
-            그래도 근처에 평소보다 한적할 곳이 있는지 찾아봤어요."가 있었다. 둘 다 바로 위 상태 줄
-            ("9월 19일은 평소보다 조금 붐빌 것 같아요")과 아래 후보 카드가 이미 하는 말이라 걷었다(2026-09-15).
+            ⚠️ <b>붐비는 자리에서는 아무 말도 하지 않는다.</b> "더 여유롭게 즐길 수 있는
+            장소들로 찾아봤어요"가 있었는데, 바로 위 상태 줄("9월 5일은 많이 붐빌 것
+            같아요")과 아래 후보 카드들이 이미 그 말을 하고 있었다.
 
-            <p>남은 한 갈래는 <b>말하지 않으면 알 수 없는 것</b>이라 남긴다 — 근처 모드는
-            "왜 추천이 아니라 거리순인가"를 알린다. 화면의 다른 것으로는 유추되지 않는다.
+            <p>남은 두 갈래는 <b>말하지 않으면 알 수 없는 것</b>이라 남긴다 —
+            근처 모드는 "왜 추천이 아니라 거리순인가"를, 붐비지 않는 자리는
+            "원래 자리가 이미 괜찮다"를 알린다. 둘 다 화면의 다른 것으로는 유추되지 않는다.
           */}
-          {nearbyMode && (
+          {originLevel !== 'CROWDED' && (
             <p className="m-0 text-[13px] leading-[1.6] text-pretty whitespace-pre-line">
-              {'예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'}
+              {nearbyMode
+                ? '예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'
+                : '그날 평소보다 크게 붐비지는 않을 곳이에요.\n그래도 근처에 평소보다 한적할 곳이 있는지 찾아봤어요.'}
             </p>
           )}
         </header>
@@ -923,10 +919,6 @@ export function AlternativeSheet({
                       </ul>
                     ) : null}
 
-                    {/* 이 숫자가 무엇인지 — "75% 추천"이 아니다. 문장은 constants/copy 한 곳에만 있다 */}
-                    <p className="text-hint border-line m-0 mt-2.5 border-t pt-2.5 text-[11.5px] leading-[1.5] text-pretty">
-                      {RECOMMENDATION_NOTE}
-                    </p>
                   </details>
 
                   {/*
