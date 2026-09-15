@@ -910,7 +910,7 @@ function DraftResult({ draft, regionName, onStart, onReroll, onEditAnswers }: Re
       {/* 코스 총점. 슬롯 한적도의 평균이고 추천도가 섞이지 않는다 */}
       <section className={`${CARD_RAISED} flex items-center justify-between gap-3 p-4.5`}>
         <div className="flex flex-col gap-1">
-          <span className="text-hint text-[12px]">코스 전체 한적 지수</span>
+          <span className="text-hint text-[12px]">코스 전체 한적도</span>
           <div className="flex items-baseline gap-2">
             <span className="text-fg font-mono text-[30px] leading-none font-semibold">
               {draft.totalQuietness}

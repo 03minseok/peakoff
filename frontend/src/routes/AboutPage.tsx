@@ -576,7 +576,7 @@ function TimeOffPanel() {
       */}
       <p className="text-muted m-0 text-[12px] break-keep">
         <span className="text-crowded-deep font-semibold">토요일</span> 대신{' '}
-        <span className="text-quiet-deep font-semibold">수요일</span>로 옮기면 한적 지수{' '}
+        <span className="text-quiet-deep font-semibold">수요일</span>로 옮기면 한적도{' '}
         <span className="text-quiet-deep font-semibold">+19</span>
       </p>
     </Panel>
@@ -903,7 +903,7 @@ function ImpactMetrics() {
    * 이름이 "줄어든 붐빔"이면 값은 "2곳"으로 충분하고, 부호가 없어야 오히려 정확하다.
    */
   const items = [
-    { icon: <BarsIcon />, k: '한적함의 변화', v: '원래 계획과 견준 한적 지수', n: '+27' },
+    { icon: <BarsIcon />, k: '한적함의 변화', v: '원래 계획과 견준 한적도', n: '+27' },
     { icon: <Heart size={22} />, k: '새롭게 발견한 장소', v: '생각지 못했던 여행지', n: '4곳' },
     { icon: <ScatterIcon />, k: '줄어든 붐빔', v: '붐빔에서 벗어난 자리', n: '2곳' },
   ]

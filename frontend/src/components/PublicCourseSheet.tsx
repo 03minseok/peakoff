@@ -216,7 +216,7 @@ export function PublicCourseArticle({
               {/* 0으로 채우지 않는다. 0은 "매우 붐빔"으로 읽혀 없는 것과 뜻이 정반대다 */}
               {scored ? quietness : '—'}
             </span>
-            <span className="text-hint text-[10.5px]">한적 지수</span>
+            <span className="text-hint text-[10.5px]">한적도</span>
           </div>
         </div>
 

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ApiRequestError, fetchAlternatives, fetchNearby } from '../services/api'
+import { PlaceDetailSheet } from './PlaceDetailSheet'
+import { PlaceThumbnail } from './PlaceThumbnail'
 import { rememberSwapEvidence } from '../services/swapEvidence'
 import { alternativesFor, forgetAlternatives } from '../services/alternativeCache'
 import type { Alternative, CongestionLevel, DiscoveryCard, NearbyPlace } from '../types/api'
@@ -9,7 +12,7 @@ import { LEVEL_SOLID } from './levelStyles'
 import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { PEAK_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 장소가 그날 어떤지 한 마디로. 배지의 등급 이름(한적·보통·붐빔)을 <b>문장에 넣을 수
@@ -221,8 +224,13 @@ const TIER_FAIR_MIN = 46
  */
 function tierPhrase(recommendation: number): { mark: string | null; text: string } | null {
   if (recommendation >= TIER_GOOD_MIN) return { mark: '✨', text: '이날 가기 좋아요' }
-  if (recommendation >= TIER_FAIR_MIN) return { mark: null, text: '이런 곳도 있어요' }
-  return null
+  if (recommendation >= TIER_FAIR_MIN) return { mark: null, text: '여기는 어때요?' }
+  /*
+   * 최하 구간에도 문구를 둔다 (2026-09-15, 사용자 결정). 비워 두니 한 카드만 말이 빠져 고장처럼 보였다.
+   * "이런 곳도 있어요"는 깎아내리지도 다른 장소와 견주지도 않는다 — 발견 카드 제목과 같은 말이고,
+   * 발견 카드도 이 구간 카드와 같은 모양으로 그린다.
+   */
+  return { mark: null, text: '이런 곳도 있어요' }
 }
 
 /**
@@ -304,7 +312,16 @@ export function AlternativeSheet({
    * 다른 일이라, 둘을 구분하지 않으면 목록이 제멋대로 바뀐다.
    */
   const [redrawCount, setRedrawCount] = useState(0)
-
+  /**
+   * 이름을 눌러 연 장소 상세. 후보를 고르기 전에 <b>어떤 곳인지 사진·소개글로 확인</b>하는 자리다.
+   * 대안 카드는 그날의 한적도를 함께 넘기고, 발견 카드는 예측이 없어 넘기지 않는다(배지가 서지 않는다).
+   */
+  const [detail, setDetail] = useState<{
+    place: DiscoveryCard['place']
+    quietness: number | null
+    level: CongestionLevel | null
+    levelLabel: string | null
+  } | null>(null)
   // 시트가 화면을 다 덮지 않아 아래로 뒤 화면이 비친다 — 잠그지 않으면 그 부분이 따로 스크롤된다.
   // ⚠️ body가 아니라 html에 건다 — 그래야 sticky가 얼지 않는다(useScrollLock 주석).
   useScrollLock()
@@ -357,7 +374,13 @@ export function AlternativeSheet({
               ? null
               : result.alternatives.length > 0
                 ? '남은 후보가 이미 이 날 코스에 담겨 있어요.'
-                : result.statusMessage
+                : result.status === 'ALREADY_QUIET'
+                  ? /*
+                     * 서버 문구는 "여기는 그날 이미…"다. "여기"가 어디인지 시트 안에서 흐려서
+                     * 장소 이름으로 바꿔 쓰고, 날짜는 시트 머리에 있어 "그날"도 뺀다(2026-09-15).
+                     */
+                    `${withJosa(originName, '은/는')} 이미 평소보다 한적할 것 같아요.\n굳이 바꾸지 않아도 좋아요.`
+                  : result.statusMessage
           /*
            * 발견 카드도 코스에 이미 담긴 곳이면 뺀다. 서버가 코스 목록(exclude)을 받아 거르지만,
            * 화면이 대안에 거는 같은 필터를 여기에도 건다 — 두 카드가 다른 규칙을 타면 안 된다.
@@ -406,7 +429,8 @@ export function AlternativeSheet({
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      // 장소 상세가 위에 떠 있으면 그것만 닫는다 — 상세가 스스로 Escape를 듣는다
+      if (event.key === 'Escape' && detail === null) {
         onClose()
       }
     }
@@ -416,7 +440,7 @@ export function AlternativeSheet({
     return () => {
       document.removeEventListener('keydown', handleKey)
     }
-  }, [onClose])
+  }, [onClose, detail])
 
   return (
     <div
@@ -528,13 +552,11 @@ export function AlternativeSheet({
             날짜를 적어 두면 아래 후보들의 한적도가 <b>같은 날 기준</b>이라는 것도 함께 전해진다.
 
             점은 색 자체가 신호인 자리라 {@code LEVEL_SOLID}를 쓴다. 색만 두면 색각 이상에서
-            갈리지 않으므로 <b>등급 이름과 한적 지수를 글자로 함께</b> 적는다 —
+            갈리지 않으므로 <b>등급 이름과 한적도를 글자로 함께</b> 적는다 —
             CLAUDE.md가 3단계를 색과 명도로 함께 가르는 것과 같은 이유다.
 
-            ⚠️ <b>"한적도"가 아니라 "한적 지수"다.</b> 코드와 문서는 이 값을 한적도라 부르지만
-            화면에 서는 이름은 줄곧 "한적 지수"였다(홈·마이페이지·진단·저장 카드·약관).
-            여기만 안쪽 이름이 새어 나와 있었고, 바로 아래 개선폭이 "한적 지수 +33"이 되면서
-            <b>같은 수의 이름이 한 시트 안에서 둘</b>이 될 참이었다.
+            ⚠️ <b>화면 이름은 "한적도"다</b> (2026-09-15). 줄곧 "한적 지수"였다가 코드·문서·/data와 같은 이름으로
+            화면 전체를 통일했다(진단·결과·저장 카드·약관·공유 문구까지). 같은 수의 이름이 화면마다 다르면 다른 값으로 읽힌다.
           */}
           {originLevel !== null && originQuietness !== null && (
             <p className="text-muted m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]">
@@ -542,19 +564,15 @@ export function AlternativeSheet({
                 className={`h-2.5 w-2.5 flex-none rounded-full ${LEVEL_SOLID[originLevel]}`}
                 aria-hidden="true"
               />
-              {/*
-                날짜 뒤에 "은"을 붙여 쓴다. formatMonthDay는 늘 "…일"로 끝나고
-                "일"에는 받침이 있어 조사가 갈릴 일이 없다 — 다른 날짜 포맷을 넣으려거든
-                이 조사를 함께 봐야 한다.
-              */}
-              {formatMonthDay(visitDate)}은
+              {formatMonthDay(visitDate)}
+              <span className="text-hint">·</span>
               <span className="text-fg font-semibold">{LEVEL_STEM[originLevel]} 것 같아요</span>
-              <span className="text-hint">· 한적 지수 {originQuietness}</span>
+              <span className="text-hint">· 한적도 {originQuietness}</span>
             </p>
           )}
-          {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+          {/* 한적도가 무엇을 기준으로 한 값인지 — 문장은 constants/copy 한 곳에만 있다 */}
           {originLevel !== null && !nearbyMode && (
-            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{RELATIVE_BASIS_NOTE}</p>
+            <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{PEAK_BASIS_NOTE}</p>
           )}
           {/*
             무엇을 기준으로 줄 세웠는지 첫 줄에서 밝힌다.
@@ -578,21 +596,36 @@ export function AlternativeSheet({
             {@code CLAUDE.md}의 "추천 분산" 참고.
           */}
           {/*
-            ⚠️ <b>붐비는 자리에서는 아무 말도 하지 않는다.</b> "더 여유롭게 즐길 수 있는
-            장소들로 찾아봤어요"가 있었는데, 바로 위 상태 줄("9월 5일은 많이 붐빌 것
-            같아요")과 아래 후보 카드들이 이미 그 말을 하고 있었다.
-
-            <p>남은 두 갈래는 <b>말하지 않으면 알 수 없는 것</b>이라 남긴다 —
-            근처 모드는 "왜 추천이 아니라 거리순인가"를, 붐비지 않는 자리는
-            "원래 자리가 이미 괜찮다"를 알린다. 둘 다 화면의 다른 것으로는 유추되지 않는다.
+            ⚠️ <b>추천 모드에서는 안내 문장을 두지 않는다</b> (2026-09-15). "그날 평소보다 크게 붐비지는 않을
+            곳이에요. 그래도 근처에…"가 있었는데 바로 위 상태 줄과 같은 말이었다.
+            근처 모드 안내만 남긴다 — "왜 추천이 아니라 거리순인가"는 화면의 다른 것으로 유추되지 않는다.
           */}
-          {originLevel !== 'CROWDED' && (
+          {nearbyMode && (
             <p className="m-0 text-[13px] leading-[1.6] text-pretty whitespace-pre-line">
-              {nearbyMode
-                ? '예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'
-                : '그날 평소보다 크게 붐비지는 않을 곳이에요.\n그래도 근처에 평소보다 한적할 곳이 있는지 찾아봤어요.'}
+              {'예상 혼잡을 알 수 없는 곳이라 추천 순서를 매기지 못해요.\n같은 분류에서 가까운 순으로 보여드릴게요.'}
             </p>
           )}
+          {/*
+            장소 상세는 body로 띄운다. 이 패널은 열릴 때 transform 애니메이션이 걸려 fixed 자식을 가두고
+            (overflow-hidden에 잘린다), 이 시트가 z-100이라 상세(z-50)가 뒤로 숨는다.
+            포털이어도 React 이벤트는 이 패널을 거쳐 올라오므로, 패널의 stopPropagation이 시트 닫힘을 막는다.
+          */}
+          {detail &&
+            createPortal(
+              <div className="relative z-110">
+                <PlaceDetailSheet
+                  placeId={detail.place.id}
+                  placeName={detail.place.name}
+                  categoryName={detail.place.categoryName}
+                  imageUrl={detail.place.imageUrl}
+                  quietness={detail.quietness}
+                  level={detail.level}
+                  levelLabel={detail.levelLabel}
+                  onClose={() => setDetail(null)}
+                />
+              </div>,
+              document.body,
+            )}
         </header>
 
         {/* overscroll-contain: 목록을 끝까지 내려도 스크롤이 뒤 페이지로 넘어가지 않는다 */}
@@ -784,51 +817,59 @@ export function AlternativeSheet({
                       </span>
                     )}
 
-                    <span className="text-fg text-base leading-[1.35] font-semibold tracking-[-0.01em]">
-                      {alternative.place.name}
-                    </span>
+                    {/*
+                      사진은 왼쪽, 이름·분류·한적도는 오른쪽 (2026-09-15). 이름을 누르면 장소 상세(사진·주소·소개글)가
+                      이 시트 위에 뜬다 — 고르기 전에 어떤 곳인지 확인하는 자리다.
+                    */}
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <PlaceThumbnail imageUrl={alternative.place.imageUrl} size="lg" />
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <button
+                          type="button"
+                          className="text-fg hover:text-brand-deep cursor-pointer bg-transparent p-0 text-left text-base leading-[1.35] font-semibold tracking-[-0.01em] underline-offset-2 hover:underline"
+                          aria-label={`${alternative.place.name} 상세보기`}
+                          onClick={() =>
+                            setDetail({
+                              place: alternative.place,
+                              quietness: alternative.quietness,
+                              level: alternative.level,
+                              levelLabel: alternative.levelLabel,
+                            })
+                          }
+                        >
+                          {alternative.place.name}
+                        </button>
 
-                    {/* 한적도는 코스 편집 화면과 같은 배지로 담담하게 둔다. 판단의 원본 수치다. */}
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <span className="text-hint text-[12.5px]">
-                        {alternative.place.categoryName}
-                      </span>
-                      <CongestionBadge
-                        level={alternative.level}
-                        label={alternative.levelLabel}
-                        quietness={alternative.quietness}
-                        size="sm"
-                      />
+                        {/* 한적도는 코스 편집 화면과 같은 배지로 담담하게 둔다. 판단의 원본 수치다. */}
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                          <span className="text-hint text-[12.5px]">
+                            {alternative.place.categoryName}
+                          </span>
+                          <CongestionBadge
+                            level={alternative.level}
+                            label={alternative.levelLabel}
+                            quietness={alternative.quietness}
+                            size="sm"
+                          />
+                        </div>
+
+                        {/*
+                          성격 문구. 서버가 준 근거 문장을 그대로 쓴다 — "OO에 다녀간 사람들이 함께 찾은 곳",
+                          "OO 근처의 비슷한 곳"처럼 <b>그곳이 어떤 곳인지</b>를 말한다. 사진 옆 오른쪽 칸에 함께 둔다(2026-09-15).
+                        */}
+                        <p className="m-0 text-[13px] leading-[1.5] text-pretty">{alternative.reason}</p>
+                      </div>
                     </div>
 
                     {/*
-                      ■ 두 장소를 <b>빼지 않고 나란히</b> 말한다 (2026-09-14)
+                      ■ 차이값(+N)도, 두 장소를 나란히 적은 문장도 두지 않는다 (2026-09-15)
 
-                      여기 "한적 지수 +27"(후보 − 원래 자리)이 있었다. 집중률은 관광지마다 자기
-                      최성수기를 100으로 둔 상대 수치라, 두 장소의 값을 뺀 수는 <b>서로 다른 자로 잰
-                      값의 차</b>다 — "사람이 27만큼 적은 곳"으로 읽히지만 우리는 그것을 계산하지 않았다.
-
-                      <p>그래서 차이값 대신 <b>각자 자기 평소 대비</b>를 나란히 적는다. 정렬·점수·
-                      개선폭 하한은 서버에 그대로 있고, 화면이 차이를 근거로 내밀지만 않는다.
-                      원래 자리의 등급을 모르면(근처 모드) 이 목록 자체가 뜨지 않는다.
+                      "한적 지수 +27"(후보 − 원래 자리)은 서로 다른 자로 잰 값의 차라 9/14에 걷었다.
+                      그 자리를 채운 "○○은 그날 …할 것으로, △△는 …할 것으로 예측돼요"도 걷었다 —
+                      원래 자리 상태는 시트 맨 위에, 후보 상태는 바로 위 배지에 이미 있다.
                     */}
-                    {originLevel !== null && (
-                      <p className="text-muted m-0 text-[12.5px] leading-[1.55] text-pretty">
-                        {withJosa(originName, '은/는')} 그날 {LEVEL_STEM[originLevel]} 것으로,{' '}
-                        {withJosa(alternative.place.name, '은/는')} {LEVEL_STEM[alternative.level]} 것으로
-                        예측돼요.
-                      </p>
-                    )}
                   </div>
 
-                                    {/*
-                    성격 문구. 서버가 준 근거 문장을 그대로 쓴다 —
-                    "OO 방문객이 함께 많이 찾는 곳", "OO 근처의 비슷한 분류"처럼
-                    이미 <b>그곳이 어떤 곳인지</b>를 말하는 문장이다.
-                  */}
-                  <p className="m-0 text-[13px] leading-[1.6] text-pretty">
-                    {alternative.reason}
-                  </p>
 
                   {/*
                     ■ 추천도와 구성 내역 — <b>한 줄 수식이 아니라 세로 목록</b>
@@ -976,9 +1017,9 @@ export function AlternativeSheet({
             한적도를 매길 수 없어 지금까지 어떤 추천에도 오르지 못했다 — 사용자가 직접
             검색하지 않는 한 영영 보이지 않는 곳들이라, 점수 밖에 자리를 하나 따로 낸다.
 
-            <p><b>대안 카드와 같은 모양으로 그리지 않는다.</b> 구간 문구·한적 배지·추천도가
-            없는데 같은 틀에 넣으면 "점수가 아직 안 온 카드"로 읽힌다. 테두리만 있는 납작한
-            카드에, 왜 점수가 없는지를 서버 문구(note)로 적는다.
+            <p><b>대안 카드와 같은 틀로 그린다</b> (2026-09-15, 사용자 결정). 예전에는 점선 테두리의 납작한 카드였는데,
+            최하 구간 카드("이런 곳도 있어요")와 같은 말을 쓰면서 모양도 맞췄다. 한적 배지·추천도 자리에는
+            거리를 두고, 왜 한적도가 없는지를 서버 문구(note)로 적는다 — 점수가 아직 안 온 카드로 읽히지 않게 하는 것은 이 문구다.
 
             <p>⚠️ "한적한·덜 붐비는·사람 적은"이라고 쓰지 않는다. 예측이 없고, 후보 자격에 쓴
             검색량은 방문 수가 아니다. 말할 수 있는 것은 "가깝고, 아직 잘 알려지지 않은 곳"까지다.
@@ -987,27 +1028,41 @@ export function AlternativeSheet({
           */}
           {load.phase === 'loaded' && load.discovery && (
             <section
-              className="border-line bg-surface rounded-[18px] border border-dashed p-4 mt-2.5 flex flex-col gap-2.5"
+              className="bg-surface shadow-rest mt-2.5 flex flex-col gap-3 rounded-[18px] p-4"
               aria-label="이런 곳도 있어요"
             >
-              <span className="text-hint text-[12px] font-semibold">이런 곳도 있어요</span>
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-fg text-base leading-[1.35] font-semibold tracking-[-0.01em]">
-                  {load.discovery.place.name}
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-brand-deep text-[15.5px] leading-[1.35] font-bold tracking-[-0.01em]">
+                  이런 곳도 있어요
                 </span>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-hint text-[12.5px]">{load.discovery.place.categoryName}</span>
-                  <span className="text-fg font-mono text-[12.5px] font-semibold">
-                    <span className="sr-only">직선거리 </span>
-                    {formatDistance(load.discovery.distanceKm)}
-                  </span>
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <PlaceThumbnail imageUrl={load.discovery.place.imageUrl} size="lg" />
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <button
+                      type="button"
+                      className="text-fg hover:text-brand-deep cursor-pointer bg-transparent p-0 text-left text-base leading-[1.35] font-semibold tracking-[-0.01em] underline-offset-2 hover:underline"
+                      aria-label={`${load.discovery.place.name} 상세보기`}
+                      onClick={() =>
+                        setDetail({ place: load.discovery!.place, quietness: null, level: null, levelLabel: null })
+                      }
+                    >
+                      {load.discovery.place.name}
+                    </button>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                      <span className="text-hint text-[12.5px]">{load.discovery.place.categoryName}</span>
+                      <span className="text-fg font-mono text-[12.5px] font-semibold">
+                        <span className="sr-only">직선거리 </span>
+                        {formatDistance(load.discovery.distanceKm)}
+                      </span>
+                    </div>
+                    <p className="m-0 text-[13px] leading-[1.5] text-pretty">{load.discovery.reason}</p>
+                  </div>
                 </div>
               </div>
-              <p className="m-0 text-[13px] leading-[1.6] text-pretty">{load.discovery.reason}</p>
               <p className="text-hint m-0 text-[12px] leading-[1.5]">{load.discovery.note}</p>
               <button
                 type="button"
-                className="press border-line text-fg hover:border-brand hover:bg-bg rounded-ui h-11 cursor-pointer border bg-transparent text-[14.5px] font-semibold"
+                className="press bg-brand hover:bg-brand-hover rounded-ui h-11 cursor-pointer text-[14.5px] font-semibold text-fg"
                 onClick={() => {
                   const found = load.discovery!
                   rememberSwapEvidence(found.place.id, {

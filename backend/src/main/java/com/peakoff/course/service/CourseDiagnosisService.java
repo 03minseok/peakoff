@@ -74,8 +74,9 @@ public class CourseDiagnosisService {
 			 * ⚠️ <b>"예측을 시도했는가"가 아니라 "말을 걸 분류인가"로 묻는다.</b>
 			 * 쇼핑은 시도는 하지만(시장이 이어진다) 실제로 이어지는 것이 극소수라
 			 * 침묵하는 쪽이다 — 상점 하나 담을 때마다 안내가 서면 점수가 묻힌다.
+			 * 다만 이름에 "시장"이 든 쇼핑은 관광지로 쳐서 밝힌다(2026-09-16).
 			 */
-			DiagnosisGap gap = PlaceCategories.announcesMissingForecast(place.category())
+			DiagnosisGap gap = PlaceCategories.announcesMissingForecast(place)
 					? DiagnosisGap.PLACE_NOT_FORECASTED
 					: DiagnosisGap.CATEGORY_NOT_FORECASTED;
 			return CourseSlot.undiagnosed(slotRequest.day(), slotRequest.order(), place, gap);

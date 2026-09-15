@@ -255,7 +255,7 @@ export function CourseDetailOverlay({ courseId, onClose, onOpenInFlow, onOpenPla
                     >
                       {course.totalQuietness ?? '—'}
                     </span>
-                    <span className="text-hint text-[10.5px]">한적 지수</span>
+                    <span className="text-hint text-[10.5px]">한적도</span>
                   </div>
                 </div>
 

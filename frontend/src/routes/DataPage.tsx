@@ -1183,7 +1183,7 @@ function PlaceOffSection() {
             {
               tone: 'quiet' as const,
               label: '이미 한적함',
-              text: '여기는 그날 이미 평소보다 한적할 것 같아요. 굳이 바꾸지 않아도 좋아요.',
+              text: '(장소 이름)은 이미 평소보다 한적할 것 같아요. 굳이 바꾸지 않아도 좋아요.',
             },
             {
               tone: 'plain' as const,

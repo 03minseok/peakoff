@@ -8,7 +8,7 @@ import { PlaceDetailSheet } from '../components/PlaceDetailSheet'
 import { PlaceThumbnail } from '../components/PlaceThumbnail'
 import { LEVEL_COLOR_VAR, LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { fetchDateAlternatives } from '../services/api'
@@ -476,26 +476,21 @@ export function DiagnosisPage() {
                 >
                   {showTotal ? diagnosis.totalQuietness : '·'}
                 </span>
-                <span className="text-hint text-[11.5px] leading-none">한적 지수</span>
+                <span className="text-hint text-[11.5px] leading-none">한적도</span>
               </div>
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2.5 sm:items-start">
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                {showTotal && diagnosis.totalLevel !== null && diagnosis.totalLevelLabel !== null && (
-                  <CongestionBadge
-                    level={diagnosis.totalLevel}
-                    label={diagnosis.totalLevelLabel}
-                  />
-                )}
-                {/* 출처 표기. 숫자가 서는 화면마다 한 번은 말한다 — 표기 규칙은 HomePage 주석 참고 */}
-                <span className="text-hint text-[13px]">
-                  {formatKoreanDate(plan.startDate)} 기준 예측 · 출처: ⓒ한국관광공사
-                </span>
+                {/*
+                  총점 등급 배지와 "· 출처: ⓒ한국관광공사"를 걷었다 (2026-09-15, 사용자 결정).
+                  등급은 바로 아래 문장("전체적으로 여유로운 코스예요")이 말하고, 출처는 모든 화면의 바닥글(Layout)에 있다.
+                */}
+                <span className="text-hint text-[13px]">{formatKoreanDate(plan.startDate)} 기준 예측</span>
               </div>
-              {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              {/* 한적도가 무엇을 기준으로 한 값인지 — 문장은 constants/copy 한 곳에만 있다 */}
               <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] text-pretty sm:text-left">
-                {RELATIVE_BASIS_NOTE}
+                {PEAK_BASIS_NOTE}
               </p>
 
               {/*
@@ -631,7 +626,7 @@ export function DiagnosisPage() {
               더 낫다는 약속이 아니다.
 
               <p>얼마나 나은지는 <b>약속이 아니라 그 화면에서</b> 말한다. 대안 카드마다
-              구간 문구와 개선폭("한적 지수 +27")이 붙어 있다 — 이 카드의 날짜 대안과
+              구간 문구와 개선폭("한적도 +27")이 붙어 있다 — 이 카드의 날짜 대안과
               <b>같은 이름의 수</b>다.
 
               "더 한적한 날짜"는 <b>지표 이름</b>이지 사용자가 할 일이 아니었다. 이름을
@@ -739,7 +734,7 @@ export function DiagnosisPage() {
             {toggleableDates && !datesOpen && bestDate && (
               <p className="bg-bg rounded-ui m-0 px-3.5 py-2.5 text-[13px] leading-[1.55] lg:hidden">
                 {formatCompactDate(bestDate.date)} {formatWeekday(bestDate.date)}로 옮기면{' '}
-                <strong className="text-quiet-deep">한적 지수 +{bestDate.improvement}</strong>
+                <strong className="text-quiet-deep">한적도 +{bestDate.improvement}</strong>
               </p>
             )}
 

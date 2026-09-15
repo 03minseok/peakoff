@@ -162,6 +162,26 @@ class PlaceCategoriesTest {
 			assertThat(PlaceCategories.announcesMissingForecast(NATURE)).isTrue();
 		}
 
+		/** 시장은 관광 대상으로 담는 곳이라, 예측이 없으면 관광지처럼 밝힌다(2026-09-16). 상점은 그대로 침묵 */
+		@Test
+		void 이름에_시장이_든_쇼핑은_관광지로_친다() {
+			Place market = new Place("1", "동문재래시장", 33.51, 126.52, SHOP, null);
+			Place store = new Place("2", "다이소 경복궁역점", 37.57, 126.97, SHOP, null);
+			Place palace = new Place("3", "경복궁", 37.58, 126.97, HISTORY, null);
+
+			assertThat(PlaceCategories.announcesMissingForecast(market)).isTrue();
+			assertThat(PlaceCategories.announcesMissingForecast(store)).isFalse();
+			assertThat(PlaceCategories.announcesMissingForecast(palace)).isTrue();
+		}
+
+		/** 음식점 이름에 "시장"이 들어도(시장국밥) 관광지가 아니다 — 쇼핑 분류일 때만 본다 */
+		@Test
+		void 시장이라는_이름만으로는_관광지가_아니다() {
+			Place restaurant = new Place("4", "시장국밥", 35.84, 129.21, FOOD, null);
+
+			assertThat(PlaceCategories.announcesMissingForecast(restaurant)).isFalse();
+		}
+
 		/**
 		 * 상호에 지명을 붙이는 관습 때문이다 — "다이소 경복궁역점"이 "경복궁"에 걸린다.
 		 * 좌표로도 못 막는다: 그 가게는 실제로 경복궁 2km 안에 있다.

@@ -115,7 +115,7 @@ export function SavedCourseCard({ course, past = false, onOpen, onDelete }: Prop
         }`}
       >
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11.5px] opacity-70 max-md:text-[10.5px]">예상 한적 지수</span>
+          <span className="text-[11.5px] opacity-70 max-md:text-[10.5px]">예상 한적도</span>
           <span className="text-[12px] font-bold max-md:text-[11.5px]">
             {course.levelLabel ?? '아직 진단 전'}
           </span>

@@ -172,5 +172,5 @@ function summaryOf(course: SharedCourse): string {
   if (course.totalQuietness === null || course.levelLabel === null) {
     return `${trip} · 아직 진단하지 않은 코스예요`
   }
-  return `${trip} · 예상 한적 지수 ${course.totalQuietness} · ${course.levelLabel}`
+  return `${trip} · 예상 한적도 ${course.totalQuietness} · ${course.levelLabel}`
 }
