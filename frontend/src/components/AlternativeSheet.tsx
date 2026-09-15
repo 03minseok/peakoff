@@ -823,7 +823,7 @@ export function AlternativeSheet({
                     */}
                     <div className="flex min-w-0 items-start gap-3.5">
                       <PlaceThumbnail imageUrl={alternative.place.imageUrl} size="lg" />
-                      <div className="flex min-w-0 flex-col gap-1.5">
+                      <div className="flex min-w-0 flex-col gap-1">
                         <button
                           type="button"
                           className="text-fg hover:text-brand-deep cursor-pointer bg-transparent p-0 text-left text-base leading-[1.35] font-semibold tracking-[-0.01em] underline-offset-2 hover:underline"
@@ -857,7 +857,7 @@ export function AlternativeSheet({
                           성격 문구. 서버가 준 근거 문장을 그대로 쓴다 — "OO에 다녀간 사람들이 함께 찾은 곳",
                           "OO 근처의 비슷한 곳"처럼 <b>그곳이 어떤 곳인지</b>를 말한다. 사진 옆 오른쪽 칸에 함께 둔다(2026-09-15).
                         */}
-                        <p className="m-0 text-[13px] leading-[1.6] text-pretty">{alternative.reason}</p>
+                        <p className="m-0 text-[13px] leading-[1.5] text-pretty">{alternative.reason}</p>
                       </div>
                     </div>
 
@@ -1037,7 +1037,7 @@ export function AlternativeSheet({
                 </span>
                 <div className="flex min-w-0 items-start gap-3.5">
                   <PlaceThumbnail imageUrl={load.discovery.place.imageUrl} size="lg" />
-                  <div className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <button
                       type="button"
                       className="text-fg hover:text-brand-deep cursor-pointer bg-transparent p-0 text-left text-base leading-[1.35] font-semibold tracking-[-0.01em] underline-offset-2 hover:underline"
@@ -1055,7 +1055,7 @@ export function AlternativeSheet({
                         {formatDistance(load.discovery.distanceKm)}
                       </span>
                     </div>
-                    <p className="m-0 text-[13px] leading-[1.6] text-pretty">{load.discovery.reason}</p>
+                    <p className="m-0 text-[13px] leading-[1.5] text-pretty">{load.discovery.reason}</p>
                   </div>
                 </div>
               </div>
