@@ -221,8 +221,13 @@ const TIER_FAIR_MIN = 46
  */
 function tierPhrase(recommendation: number): { mark: string | null; text: string } | null {
   if (recommendation >= TIER_GOOD_MIN) return { mark: '✨', text: '이날 가기 좋아요' }
-  if (recommendation >= TIER_FAIR_MIN) return { mark: null, text: '이런 곳도 있어요' }
-  return null
+  if (recommendation >= TIER_FAIR_MIN) return { mark: null, text: '여기는 어때요' }
+  /*
+   * 최하 구간에도 문구를 둔다 (2026-09-15, 사용자 결정). 비워 두니 한 카드만 말이 빠져 고장처럼 보였다.
+   * "이런 곳도 있어요"는 깎아내리지도 다른 장소와 견주지도 않는다 — 발견 카드 제목과 같은 말이고,
+   * 발견 카드도 이 구간 카드와 같은 모양으로 그린다.
+   */
+  return { mark: null, text: '이런 곳도 있어요' }
 }
 
 /**
@@ -952,9 +957,9 @@ export function AlternativeSheet({
             한적도를 매길 수 없어 지금까지 어떤 추천에도 오르지 못했다 — 사용자가 직접
             검색하지 않는 한 영영 보이지 않는 곳들이라, 점수 밖에 자리를 하나 따로 낸다.
 
-            <p><b>대안 카드와 같은 모양으로 그리지 않는다.</b> 구간 문구·한적 배지·추천도가
-            없는데 같은 틀에 넣으면 "점수가 아직 안 온 카드"로 읽힌다. 테두리만 있는 납작한
-            카드에, 왜 점수가 없는지를 서버 문구(note)로 적는다.
+            <p><b>대안 카드와 같은 틀로 그린다</b> (2026-09-15, 사용자 결정). 예전에는 점선 테두리의 납작한 카드였는데,
+            최하 구간 카드("이런 곳도 있어요")와 같은 말을 쓰면서 모양도 맞췄다. 한적 배지·추천도 자리에는
+            거리를 두고, 왜 한적도가 없는지를 서버 문구(note)로 적는다 — 점수가 아직 안 온 카드로 읽히지 않게 하는 것은 이 문구다.
 
             <p>⚠️ "한적한·덜 붐비는·사람 적은"이라고 쓰지 않는다. 예측이 없고, 후보 자격에 쓴
             검색량은 방문 수가 아니다. 말할 수 있는 것은 "가깝고, 아직 잘 알려지지 않은 곳"까지다.
@@ -963,15 +968,17 @@ export function AlternativeSheet({
           */}
           {load.phase === 'loaded' && load.discovery && (
             <section
-              className="border-line bg-surface rounded-[18px] border border-dashed p-4 mt-2.5 flex flex-col gap-2.5"
+              className="bg-surface shadow-rest mt-2.5 flex flex-col gap-3 rounded-[18px] p-4"
               aria-label="이런 곳도 있어요"
             >
-              <span className="text-hint text-[12px] font-semibold">이런 곳도 있어요</span>
-              <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-brand-deep text-[15.5px] leading-[1.35] font-bold tracking-[-0.01em]">
+                  이런 곳도 있어요
+                </span>
                 <span className="text-fg text-base leading-[1.35] font-semibold tracking-[-0.01em]">
                   {load.discovery.place.name}
                 </span>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
                   <span className="text-hint text-[12.5px]">{load.discovery.place.categoryName}</span>
                   <span className="text-fg font-mono text-[12.5px] font-semibold">
                     <span className="sr-only">직선거리 </span>
@@ -983,7 +990,7 @@ export function AlternativeSheet({
               <p className="text-hint m-0 text-[12px] leading-[1.5]">{load.discovery.note}</p>
               <button
                 type="button"
-                className="press border-line text-fg hover:border-brand hover:bg-bg rounded-ui h-11 cursor-pointer border bg-transparent text-[14.5px] font-semibold"
+                className="press bg-brand hover:bg-brand-hover rounded-ui h-11 cursor-pointer text-[14.5px] font-semibold text-fg"
                 onClick={() => {
                   const found = load.discovery!
                   rememberSwapEvidence(found.place.id, {
