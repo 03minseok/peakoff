@@ -771,7 +771,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 집중률 예측 | `/B551011/TatsCnctrRateService/tatsCnctrRatedList` | `KtoCongestionClient.fetch` | 사용 |
 | 연관 관광지 | `/B551011/TarRlteTarService1/areaBasedList1` | `KtoRelatedClient.fetch` | 사용 |
 | 중심 관광지 | `/B551011/LocgoHubTarService1/areaBasedList1` | `KtoHubClient.fetch` | 사용 |
-| 관광빅데이터 기초지자체 방문자 수 | `/B551011/DataLabService/locgoRegnVisitrDDList` | `KtoVisitorClient.fetch` | 사용 (챗봇 지역 체급, 2026-09-15) |
+| 관광빅데이터 기초지자체 방문자 수 (활용신청명 "한국관광공사_빅데이터_지역별 방문자수_GW", 개발계정 2026-09-14 승인) | `/B551011/DataLabService/locgoRegnVisitrDDList` | `KtoVisitorClient.fetch` | 사용 (챗봇 지역 체급, 2026-09-15) |
 
 **공통 파라미터** (`KtoApiCaller.uriOf`): `serviceKey` · `MobileOS=ETC` · `MobileApp=PEAKOFF` · `_type=json`
 
