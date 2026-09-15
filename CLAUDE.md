@@ -21,7 +21,8 @@
    - 심사 시 인증키로 호출 이력을 검증하므로, 개발 기간 내내 실제 호출이 발생해야 한다.
    - 인메모리 캐시는 허용. 기본 TTL 6시간(`RegionCache.DEFAULT_TTL`).
    - 금지: 데이터를 DB에 영구 적재하고 API를 사실상 호출하지 않는 구조.
-     현재 DB(H2/PostgreSQL)에는 **회원·저장코스·여행·즐겨찾기만** 들어간다.
+     현재 DB(H2/PostgreSQL)에는 **회원·저장코스·여행·즐겨찾기·사용 기록(`usage_events`)만** 들어간다.
+     사용 기록은 "무엇이 떴고 무엇이 눌렸나"(장소 id·상태·자리)이지 공사 예측값이 아니다 — 한적도·집중률 원값은 담지 않는다(3.10).
    - **공사가 침묵할 때만 옛 값으로 메꾸고, 최대 사흘이다** (`TtlCache.MAX_STALE`).
    - ⚠️ **빈 응답(200 + 0건)이 멀쩡한 옛 값을 밀어내지 못하게 한다.**
      `RegionCache`의 `usable` 술어가 이 역할을 한다 — 예외로 던지지 않고 옛 값을 지킨다.
@@ -618,6 +619,25 @@ MAX_RESOLVE_ATTEMPTS = 12
 
 ---
 
+### 3.10 관리자 페이지 · 사용 기록 `[구현 완료 · 2026-09-16]`
+
+**화면** `/admin` (`routes/AdminPage.tsx`) · **집계** `GET /api/admin/summary?days=` (`analytics/admin/`) · **기록** `analytics/domain/UsageEvent`
+
+- **누가 보나**: `PEAKOFF_ADMIN_EMAILS`(쉼표 구분)에 든 이메일로 로그인한 회원만(`AdminAccess`). 아니면 **404**(관리자 경로가 있다는 것도 안 알려준다), 게스트는 401.
+  `MemberResponse.admin`은 네비 "관리" 링크를 가리는 값일 뿐 권한이 아니다. 소셜로만 가입해 이메일이 없는 계정은 관리자가 될 수 없다.
+- **무엇을 남기나** (`UsageEventType` 7종, 한 테이블, 익명 — 회원 id 없음):
+  `DIAGNOSED`(칸 수·못 매긴 이유별 수) · `PLACE_OFF_OPENED`(상태) · `PLACE_OFF_SHOWN`(카드마다: 장소·자리·출처 RELATED/REGIONAL_FALLBACK/DISCOVERY·개선폭) ·
+  `PLACE_OFF_ACCEPTED` · `TIME_OFF_OPENED`(상태·최선 개선폭·이동 일수) · `TIME_OFF_ACCEPTED`(이동 일수) · `CHAT_ASKED`(상태만, 질문 없음)
+- **노출은 서버가, 수락은 화면이**: 노출은 답을 만드는 자리(`RecommendationService` · `DateAlternativeService` · `CourseDiagnosisService` · `RegionChatService`)에서 `UsageRecorder`가 남긴다.
+  수락은 화면이 `POST /api/events`(공개)로 보내고, 응답에 실려 온 `recommendationId`로 잇는다. 짝이 없는 id·화면이 보낸 노출 종류는 200으로 답하되 버린다.
+  근처 장소(예측 없는 자리)·원안 되돌리기는 추천이 아니라 보내지 않는다.
+- **기록 실패는 본 기능을 막지 않는다** — 전부 WARN만.
+- **`Alternative.source`**: 출처별 수락률을 세려고 도메인에 달았다. 응답에는 안 나간다.
+- **화면 절**: 추천 분산(뜬 카드·서로 다른 장소·**HHI**·상위 1곳 비율·상위 20곳·발견 슬롯 비율/선택률) · PLACE OFF 전환(상태 분포·수락률=바꿈÷추천이 있던 답·출처별·자리별·자주 교체된 원래 자리) ·
+  TIME OFF 전환(상태·수락률·평균 이동 일수·평균 개선폭) · 진단 커버리지(매겨진 비율=진단÷(칸−예측 대상 아님)·이유별·지역별) · 사용량(저장 코스 누적·공개 수·챗봇 상태·`/api/quotas`)
+- ⚠️ **감시용이지 추천을 조정하는 도구가 아니다.** "자주 뜨는 곳"을 더 밀면 2차 쏠림이다. 화면 머리에 이 문장을 박아 두었다.
+- 집계는 기간(1~365일)의 기록을 한 번 읽어 메모리에서 센다. 장소 이름은 받아 둔 카탈로그에서만 찾고 공사를 새로 부르지 않는다.
+
 ## 4. 핵심 계산식과 정책값
 
 **모든 값을 2026-09-12에 코드에서 다시 확인했다.**
@@ -1057,6 +1077,7 @@ Java 21 필요. Swagger UI: `http://localhost:8080/docs`
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | DB | 기본 H2 파일(`./data/peakoff`) |
 | `PEAKOFF_DEV_ENDPOINTS` | `/api/dev/**` 개방 | 기본 `false` |
 | `PEAKOFF_CHAT_MODEL` / `PEAKOFF_CHAT_DAILY_LIMIT` | LLM 모델·상한 | `gemini-3.1-flash-lite` / 600 |
+| `PEAKOFF_ADMIN_EMAILS` | 관리자 페이지(`/admin`) 허용 이메일, 쉼표 구분 (배포는 GitHub Secret → `.env`) | 관리자 없음. 서비스는 그대로 |
 | `VITE_KAKAO_MAP_KEY` (프론트) | 카카오맵 JS 키 | 지도 자리만 대체 표시 |
 
 로컬 개발에서는 `backend/src/main/resources/application-local.yml`이 같은 값을 담는다.
@@ -1126,6 +1147,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | **이동수단별 거리 제한** | **미구현 (의도적 제외)** | 15km 고정 |
 | **선호 유형(여행 스타일) 문항** | **미구현 (의도적 제외)** | 후보가 쪼그라들어 걷어냄 |
 | **집중률 API 페이징** | **미구현** | 상한 초과 시 WARN만 |
+| **관리자 페이지 · 사용 기록** | 구현 완료 (2026-09-16) | `/admin` · `analytics/` · 3.10. 기록은 배포 후부터 쌓인다 — 심사일에는 팀 테스트분뿐이고 가짜 기록은 넣지 않는다 |
 | **지역별 방문자수 빅데이터** (챗봇 체급) | 구현 완료 (2026-09-15) | `KtoVisitorClient` · `KtoRegionScaleProvider` · `RegionChatPicker` 두 카드 모두 상위 3곳 제외 · 카드 방문 규모 줄 · 실측 `analysis/region-scale/RESULTS.md` |
 | 시간대 조정 제안 | **미구현 (보류)** | 공사 데이터에 시간대 정보 확인 안 됨 |
 | 짜 온 코스 붙여넣어 진단 | **미구현 (안 만들기로 확정, 2026-09-10)** | 주제를 넓혀 가장 강한 칸을 묽게 만든다 |
@@ -1261,6 +1283,8 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 | GET/POST | `/api/auth/oauth/{provider}/authorize`, `/api/auth/oauth/{provider}`, `/link` | 공개 | `OAuthController` |
 | GET/POST | `/api/chat/status`, `/api/chat/regions`, `/api/chat/regions/lines` | 공개 | `ChatController` |
 | GET | `/api/quotas?date=` | 공개 | `QuotaController` |
+| POST | `/api/events` | 공개 (익명 수락 기록) | `UsageEventController` |
+| GET | `/api/admin/summary?days=` | 인증 + `PEAKOFF_ADMIN_EMAILS` (아니면 404) | `AdminController` |
 | GET | `/api/dev/kto-calls`, `/api/dev/chat-intent`, `/api/dev/chat-regions` | `peakoff.dev.endpoints=true`일 때만 | 개발용 |
 | GET | `/docs`, `/v3/api-docs`, `/swagger-ui/**` | 공개 | springdoc |
 
