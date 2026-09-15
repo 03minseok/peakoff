@@ -565,7 +565,11 @@ LEISURE·EXPERIENCE·SHOPPING·NONE).
 **지역 고르기** (`RegionChatPicker.pick`):
 1. 거르기 — 관심사 비율이 **중앙값 이상**인 지역만 (`filtersRegions()`가 true일 때만)
 2. 자르기 — 한적한 순 **위쪽 절반**, 최소 4곳(`MIN_POOL`)
-3. 뽑기 — 그 통에서 **균등 무작위** 2장(`CARD_COUNT`)
+3. 뽑기 — 첫 장은 그 통에서 **균등 무작위**, 둘째 장은 통에서 **최근 방문 규모 상위 3곳을 뺀 나머지**에서 균등
+   (`LARGE_REGION_COUNT`, 2026-09-15). 나머지가 없으면 통 전체. 체급은 `RegionScaleProvider` ← 공사 OpenAPI
+   관광빅데이터 기초지자체 방문자 수(`KtoVisitorClient`, 최근 28일 외지인+외국인 합, 24h 캐시). 자료가 없으면 예전처럼 둘 다 통에서.
+   실측 `analysis/region-scale/RESULTS.md`: 상위 3곳 카드 21.3% → 10.7%, 카드 한적 비율 34.2 → 35.6, 한 지역 최대 19%.
+   스위치 `peakoff.region-scale.enabled`(`PEAKOFF_REGION_SCALE_ENABLED`)
 4. 표시 순서만 `quietShare` 내림차순
 
 **카드 숫자** = 그 기간의 (장소 × 날짜) 관측 중 **한적(≥65)인 관측의 비율**
@@ -767,12 +771,22 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 집중률 예측 | `/B551011/TatsCnctrRateService/tatsCnctrRatedList` | `KtoCongestionClient.fetch` | 사용 |
 | 연관 관광지 | `/B551011/TarRlteTarService1/areaBasedList1` | `KtoRelatedClient.fetch` | 사용 |
 | 중심 관광지 | `/B551011/LocgoHubTarService1/areaBasedList1` | `KtoHubClient.fetch` | 사용 |
-| 지역별 방문자수 빅데이터 | — | — | **현재 미사용** |
+| 관광빅데이터 기초지자체 방문자 수 | `/B551011/DataLabService/locgoRegnVisitrDDList` | `KtoVisitorClient.fetch` | 사용 (챗봇 지역 체급, 2026-09-15) |
 
 **공통 파라미터** (`KtoApiCaller.uriOf`): `serviceKey` · `MobileOS=ETC` · `MobileApp=PEAKOFF` · `_type=json`
 
-> **"현재 미사용"은 지우지 않고 남긴다.** 계산에 넣지 않은 데이터를 근거로 말할 수는 없으므로
-> 화면과 기능설명서에서는 빼되, 나중에 붙일 자리로 표에는 남겨 둔다.
+#### ⑤ 관광빅데이터 기초지자체 방문자 수 — `DataLabService/locgoRegnVisitrDDList`
+
+| | |
+|---|---|
+| 요청 | `startYmd`·`endYmd`(오늘−70일 ~ 오늘) · `numOfRows=10000` · `pageNo` 페이지 순회(최대 5) — 지역 파라미터가 없어 **전국이 한 번에** 온다(하루 807행) |
+| 사용 응답 필드 | `signguCode`(앞 5자리로 `SupportedRegion` 매칭) · `baseYmd` · `touDivCd`(1 현지인 · 2 외지인 · 3 외국인) · `touNum` · `totalCount` |
+| 쓰는 기능 | **챗봇 지역 카드의 체급만** — 둘째 카드에서 최근 28일 외지인+외국인 합 상위 3곳을 비운다 |
+| 캐시 | 24h(`TtlCache`, 빈 표 방어). 실패 시 옛 값(≤3일), 없으면 빈 표 → 체급 없이 동작 |
+| 성격 | **과거 실적**(최신 값이 조회일보다 약 한 달 늦다). 그래서 "이번 주" 판단에는 쓰지 않고 지역 크기에만 쓴다 |
+| 여수 | 응답에 없다(전남광주통합특별시 행정코드 개편 추정) → 체급 미상 = 둘째 카드 제외 대상이 아니다 |
+
+⚠️ **점수에 넣지 않는다.** 한적 비율과 섞으면 카드에 없는 값으로 순위가 정해진다. 자리 하나의 조건이다(PLACE OFF 2+1과 같은 문법).
 
 #### ① 집중률 예측 — `TatsCnctrRateService/tatsCnctrRatedList`
 
@@ -1108,7 +1122,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | **이동수단별 거리 제한** | **미구현 (의도적 제외)** | 15km 고정 |
 | **선호 유형(여행 스타일) 문항** | **미구현 (의도적 제외)** | 후보가 쪼그라들어 걷어냄 |
 | **집중률 API 페이징** | **미구현** | 상한 초과 시 WARN만 |
-| **지역별 방문자수 빅데이터** | **미구현 (계획 없음)** | 표에 자리만 남김 |
+| **지역별 방문자수 빅데이터** (챗봇 체급) | 구현 완료 (2026-09-15) | `KtoVisitorClient` · `KtoRegionScaleProvider` · `RegionChatPicker` 둘째 카드 · 실측 `analysis/region-scale/RESULTS.md` |
 | 시간대 조정 제안 | **미구현 (보류)** | 공사 데이터에 시간대 정보 확인 안 됨 |
 | 짜 온 코스 붙여넣어 진단 | **미구현 (안 만들기로 확정, 2026-09-10)** | 주제를 넓혀 가장 강한 칸을 묽게 만든다 |
 | 커뮤니티 (리뷰·댓글·게시판) | **범위 밖** | — |

@@ -380,11 +380,11 @@ function FlowSection() {
         <ol className="m-0 flex list-none flex-col p-0">
           <Step
             no={1}
-            title="공사 OpenAPI 네 곳을 부른다"
+            title="공사 OpenAPI 다섯 곳을 부른다"
             body={
               <>
                 국문 관광정보(장소·분류·좌표·사진) · 집중률 예측(한적도의 원천) · 중심 관광지 ·
-                연관 관광지. 지역과 분류는 <strong className="text-fg font-semibold">법정동 코드와 신분류 코드</strong>로
+                연관 관광지 · 관광빅데이터 기초지자체 방문자 수(챗봇의 지역 체급). 지역과 분류는 <strong className="text-fg font-semibold">법정동 코드와 신분류 코드</strong>로
                 지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다. 공사 OpenAPI가 아닌 자료는
                 하나입니다 — 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든{' '}
                 <strong className="text-fg font-semibold">장소 규모 등급표</strong>(장소 ID → 소·중·대). 파일로
@@ -1498,6 +1498,17 @@ function RegionOffSection() {
             <span className="text-fg text-[12px] leading-[1.7]">
               가중이 아니라 <strong className="font-semibold">균등</strong>입니다. 자격으로 이미 자른 뒤
               남은 점수 차는 우열이 아니라 같은 등급 안의 잔차입니다.
+            </span>
+          </li>
+          <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
+            <span className="text-fg text-[12.5px] font-semibold">둘째 카드 · 방문 규모 상위 3곳은 비웁니다</span>
+            <span className="text-muted text-[12px] leading-[1.7]">
+              한적 비율은 관광지마다 자기 평소 대비를 센 것이라, 원래 사람이 몰리는 지역도 자기 비수기면 통에
+              듭니다. 그래서 둘째 카드는 공사 관광빅데이터(기초지자체 방문자 수, 최근 <Num>28</Num>일 외지인·외국인)로
+              본 <strong className="text-fg font-semibold">방문 규모 상위 3곳을 뺀 나머지</strong>에서 뽑습니다.
+              실측(2026-09-15)에서 상위 3곳(제주시·서귀포·경주)은 13개월 내내 같았고, 이 규칙으로 그 세 곳의 카드 비중이{' '}
+              <Num>21.3%</Num> → <Num>10.7%</Num>, 카드의 한적 비율은 오히려 <Num>34.2</Num> → <Num>35.6</Num>입니다.
+              점수에 섞지 않고 자리 하나에 조건을 겁니다 — 방문자 수는 과거 실적이라 "이번 주" 판단에는 쓰지 않습니다.
             </span>
           </li>
         </ol>
