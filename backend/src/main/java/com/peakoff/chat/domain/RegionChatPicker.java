@@ -5,10 +5,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import java.util.Set;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import lombok.RequiredArgsConstructor;
-
+import com.peakoff.place.domain.SupportedRegion;
 import com.peakoff.recommendation.domain.WeightedPicker;
 
 /**
@@ -60,13 +63,23 @@ import com.peakoff.recommendation.domain.WeightedPicker;
  * 후보에서 결국 위쪽 한둘만 나온다. 그러면 <b>우리가 미는 지역이 새로운 혼잡지가 된다</b> —
  * 그것도 이 서비스가 하지 말자고 만든 일이다.
  *
+ * <h2>둘째 카드는 체급 상위 지역을 비운다 (2026-09-15)</h2>
+ * 한적 비율은 관광지마다 자기 최성수기=100인 상대값을 센 것이라, <b>원래 사람이 몰리는 지역</b>도
+ * 자기 비수기면 통에 든다. 지역 오버투어리즘 과제에서 그 지역으로 사람을 보내는 것은 거꾸로다.
+ * 그래서 <b>첫 카드는 통에서 균등, 둘째 카드는 통에서 최근 방문 규모 상위 {@value #LARGE_REGION_COUNT}곳을
+ * 뺀 나머지에서 균등</b>이다({@link RegionScaleProvider} — 공사 방문자 수 OpenAPI). 나머지가 없으면 통 전체다.
+ *
+ * <p>점수에 섞지 않고 <b>자리 하나의 조건</b>으로 둔다 — PLACE OFF의 2+1과 같은 문법이다. 실측
+ * (analysis/region-scale/RESULTS.md): 상위 3곳 카드 21.3% → 10.7%, 카드의 한적 비율은 오히려 34.2 → 35.6,
+ * 한 지역 최대 비중 19%. 하위 절반에서만 뽑는 안은 속초·통영에 몰려(최대 24%) 쓰지 않았다.
+ * 체급 자료가 없으면 예전처럼 둘 다 통에서 균등이다.
+ *
  * <h2>표시 순서는 한적한 순이다</h2>
  * 뽑은 뒤 세우지만, <b>줄 세운 값이 카드에 그대로 적혀 있다.</b> 대안 추천에서
  * "구간 단위까지만 정렬한다"고 정한 것과 같은 근거다 — 화면에 보이는 값으로만 줄을 세운다.
  * 분산은 <b>어느 지역이 뽑히느냐</b>에 있지 순서에 있지 않으므로, 세워도 죽지 않는다.
  */
 @Component
-@RequiredArgsConstructor
 public class RegionChatPicker {
 
 	/**
@@ -92,7 +105,22 @@ public class RegionChatPicker {
 	 */
 	private static final int MIN_POOL = 4;
 
+	/** 둘째 카드에서 비우는 체급 상위 지역 수. 실측에서 상위 3곳(제주시·서귀포·경주)이 13개월 내내 같았다. */
+	static final int LARGE_REGION_COUNT = 3;
+
 	private final WeightedPicker picker;
+	private final RegionScaleProvider scale;
+
+	/** 스프링용. 실데이터가 아니면 체급 빈이 없으므로 {@link RegionScaleProvider#NONE}이 자리를 지킨다. */
+	@Autowired
+	public RegionChatPicker(WeightedPicker picker, ObjectProvider<RegionScaleProvider> scale) {
+		this(picker, scale.getIfAvailable(() -> RegionScaleProvider.NONE));
+	}
+
+	public RegionChatPicker(WeightedPicker picker, RegionScaleProvider scale) {
+		this.picker = picker;
+		this.scale = scale;
+	}
 
 	/**
 	 * @param profiles 지역 프로필 전체. 순서는 상관없다
@@ -174,7 +202,17 @@ public class RegionChatPicker {
 				ranked.subList(0, Math.min(Math.max(half, MIN_POOL), ranked.size())));
 
 		List<RegionProfile> drawn = new ArrayList<>();
-		drawEvenly(pool, drawn, CARD_COUNT);
+		drawEvenly(pool, drawn, 1);
+		/*
+		 * 둘째 카드부터는 체급 상위 지역을 비운다. 첫 카드는 그대로 두는 이유: 그 지역이 그 기간에
+		 * 실제로 한적한 편이면 권하는 것이 맞고, 두 장 다 막으면 "상위 3곳은 절대 안 권한다"가 된다.
+		 * 한 자리만 비워도 그쪽 비중이 절반으로 준다(실측 21.3 → 10.7%).
+		 */
+		Set<SupportedRegion> large = scale.largest(LARGE_REGION_COUNT);
+		List<RegionProfile> rest = new ArrayList<>(pool.stream()
+				.filter(profile -> !large.contains(profile.region()))
+				.toList());
+		drawEvenly(rest.isEmpty() ? pool : rest, drawn, CARD_COUNT - drawn.size());
 		return drawn;
 	}
 

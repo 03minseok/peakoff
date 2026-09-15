@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RegionChatPickerTest {
 
 	private final RegionChatPicker picker = new RegionChatPicker(
-			new WeightedPicker(RandomGenerator.getDefault()));
+			new WeightedPicker(RandomGenerator.getDefault()), RegionScaleProvider.NONE);
 
 	/**
 	 * 실측값으로 만든 프로필(2026-09-05). 한적 비율은 실제로 잰 값이고,
@@ -143,6 +143,39 @@ class RegionChatPickerTest {
 		 */
 		assertThat(seen).hasSize(6);
 		assertThat(combinations).hasSizeGreaterThan(10);
+	}
+
+	/** 체급 상위 지역은 둘째 카드에 서지 않는다 — 첫 카드에는 설 수 있다(그 기간에 실제로 한적한 편이면). */
+	@Test
+	@DisplayName("둘째 카드는 방문 규모 상위 지역을 비운다")
+	void secondCardSkipsLargestRegions() {
+		Set<SupportedRegion> large = Set.of(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU);
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()), count -> large);
+		// 통(상위 절반 6곳)에 경주가 든다 — 관심사 없음이면 열한 곳 중 한적 순 여섯: 통영·남원·가평·충주·태안·여수
+		List<RegionProfile> profiles = List.of(
+				profile(SupportedRegion.GYEONGJU, 70, 0.3), profile(SupportedRegion.JEJU, 68, 0.3),
+				profile(SupportedRegion.TONGYEONG, 65, 0.3), profile(SupportedRegion.NAMWON, 62, 0.3),
+				profile(SupportedRegion.GAPYEONG, 59, 0.3), profile(SupportedRegion.CHUNGJU, 56, 0.3));
+
+		boolean largeOnFirst = false;
+		for (int i = 0; i < 500; i++) {
+			List<RegionProfile> cards = scaled.pick(profiles, Interest.NONE);
+			assertThat(cards).hasSize(2);
+			// 표시 순서는 한적 순이라 "둘째로 뽑힌 것"은 목록 순서로 못 가린다 — 두 장 다 상위 지역이면 안 된다는 것으로 확인한다
+			assertThat(cards.stream().filter(card -> large.contains(card.region())).count()).isLessThanOrEqualTo(1);
+			largeOnFirst |= cards.stream().anyMatch(card -> large.contains(card.region()));
+		}
+		assertThat(largeOnFirst).as("첫 카드에는 상위 지역도 설 수 있다").isTrue();
+	}
+
+	@Test
+	@DisplayName("체급 상위 지역을 빼면 남는 후보가 없을 때는 통 전체에서 뽑는다")
+	void fallsBackWhenOnlyLargeRemain() {
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
+				count -> Set.of(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO));
+		List<RegionProfile> profiles = List.of(profile(SupportedRegion.JEJU, 60, 0.3), profile(SupportedRegion.SEOGWIPO, 55, 0.3));
+
+		assertThat(scaled.pick(profiles, Interest.NONE)).hasSize(2);
 	}
 
 	@Test
