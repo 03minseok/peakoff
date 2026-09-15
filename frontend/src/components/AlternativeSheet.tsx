@@ -5,6 +5,7 @@ import { alternativesFor, forgetAlternatives } from '../services/alternativeCach
 import type { Alternative, CongestionLevel, DiscoveryCard, NearbyPlace } from '../types/api'
 import { ChevronRight } from './icons'
 import { CongestionBadge } from './CongestionBadge'
+import { formatMonthDay } from '../utils/date'
 import { withJosa } from '../utils/josa'
 import { useScrollLock } from '../hooks/useScrollLock'
 import { QUIETNESS_BASIS_NOTE, RECOMMENDATION_NOTE } from '../constants/copy'
@@ -518,16 +519,22 @@ export function AlternativeSheet({
             </button>
           </div>
           {/*
-            ■ 원래 자리의 그날 상태 줄을 걷었다 (2026-09-15)
+            ■ 원래 자리의 숫자는 남기고, 문장은 걷었다 (2026-09-15)
 
             "9월 15일은 평소보다 한적할 것 같아요 · 예상 한적도 72"가 시트 맨 위에 있었다. "다른 장소를 둘러보는 창"의
-            첫 줄이 원래 장소 이야기라 후보 설명으로 헷갈렸고, 72가 아래 후보의 78과 나란히 읽혀
-            "저기가 사람이 더 적다"는 오해를 불렀다(분석가 피드백 1순위). 원래 자리의 그날 상태는
-            후보 카드마다 "{원래}는 그날 …할 것으로, {후보}는 …할 것으로 예측해요"로 이미 따로 적힌다.
+            첫 줄이 주어 없이 상태를 말해 <b>후보 설명으로 헷갈렸다.</b> 그 문장은 후보 카드마다
+            "{원래}는 그날 …할 것으로, {후보}는 …할 것으로 예측해요"로 이미 따로 적힌다.
 
-            <p>남은 한 줄은 <b>지표의 정의</b>다 — 후보 카드에 한적도 숫자가 서므로 그것이 장소마다 자기 평소 기준이라는 것을
-            한 번 말한다. 문장은 constants/copy 한 곳에만 있다.
+            <p>숫자는 남긴다 — 원래 자리를 두고 고르는 창이라 기준이 되는 값이 보여야 한다. 대신 <b>누구의 값인지</b>
+            (장소 이름)와 <b>언제의 예측인지</b>(날짜)를 앞에 붙여 후보 설명과 갈라지게 한다.
+            72와 후보 78을 견주지 않게 하는 것은 바로 아래 지표 정의 한 줄이 맡는다(문장은 constants/copy 한 곳에만 있다).
           */}
+          {originQuietness !== null && (
+            <p className="text-hint m-0 text-[12.5px] leading-[1.5]">
+              {originName} · {formatMonthDay(visitDate)} 예상 한적도{' '}
+              <span className="text-fg font-mono font-semibold">{originQuietness}</span>
+            </p>
+          )}
           {originLevel !== null && !nearbyMode && (
             <p className="text-hint m-0 text-[12px] leading-[1.5] text-pretty">{QUIETNESS_BASIS_NOTE}</p>
           )}
