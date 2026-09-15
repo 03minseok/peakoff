@@ -75,7 +75,7 @@ import { ChevronRight } from './icons'
  * 갈리면 캐시 열쇠가 달라져 **데운 것이 쓰이지 않는다** — 여기를 고치면 저기도 고칠 것.
  * 어긋나도 고장은 아니고 그 칩만 예전처럼 느려진다.
  */
-const EXAMPLES = ['사람 적은 바다 여행지 없나요?', '다음 주에 어디가 한산해요?']
+const EXAMPLES = ['한적한 바다 여행지 없나요?', '다음 주엔 어디가 여유로워요?']
 
 /**
  * 답을 받은 뒤 입력을 잠그는 시간(초).
@@ -211,7 +211,7 @@ export function RegionChat() {
   /**
    * 카드 문장을 뒤따라 받아 갈아끼운다. 실패하면 아무 일도 하지 않는다.
    *
-   * <p>바꾸는 것은 <b>문장뿐</b>이다. 한적 비율·모수·막대는 첫 응답의 값(서버가 계산한 것)이
+   * <p>바꾸는 것은 <b>관심사 문장뿐</b>이다. 방문 규모 줄은 첫 응답의 값(서버가 공사 실측으로 정한 것)이
    * 그대로 남는다 — 같은 값을 두 번 받아 덮으면 둘이 어긋날 자리가 생긴다.
    *
    * <p>서버가 보내는 문장은 이미 검증을 통과한 것이고, 걸렸으면 <b>템플릿이 담겨 온다</b>.
@@ -224,7 +224,7 @@ export function RegionChat() {
       written = await fetchChatLines(
         question,
         answer.interestCode,
-        answer.cards.map((card) => ({ slug: card.region, quietShare: card.quietShare })),
+        answer.cards.map((card) => ({ slug: card.region })),
       )
     } catch {
       // 카드는 이미 서 있다. 문장이 안 왔을 뿐이라 사용자에게 알릴 것이 없다.
@@ -644,7 +644,7 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
     return (
       <Bubble side="bot">
         {answer.status === 'OFF_TOPIC'
-          ? '여행지를 고르는 질문에 답할 수 있어요. "사람 적은 바다 여행지 없나요?"처럼 물어보세요.'
+          ? '여행지를 고르는 질문에 답할 수 있어요. "한적한 바다 여행지 없나요?"처럼 물어보세요.'
           : '지금은 답을 찾지 못했어요. 잠시 후 다시 시도해 주세요.'}
       </Bubble>
     )
@@ -683,16 +683,21 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
         보였다 — 사람은 이 정도를 한 번에 말한다.
       */}
       <Bubble side="bot">
+        {/*
+          ■ 붐비는 기간 판단이 바뀌었다 (2026-09-15) — 전 지역 한적 40% 미만 → <b>뽑힌 카드가 모두 붐빔 과반</b>.
+          카드에 숫자가 없어서, 추천한 곳이 붐빌 것 같을 때 그 사실을 말할 자리는 이 앞말뿐이다.
+          날짜를 옮기라는 말은 쏠림 분산의 핵심 행동이라 빼지 않는다.
+        */}
         {answer.crowdedPeriod
-          ? `${answer.basis}은 어디나 붐빌 것 같아요. ${
-              answer.interest ? `그중 ${answer.interest} 여행하기 좋은 곳` : '그중 여행하기 좋은 곳'
-            }으로 골라봤어요.`
+          ? `${answer.basis}은 ${
+              answer.interest ? `${answer.interest} 여행하기 좋은 곳도` : '골라 본 곳도'
+            } 붐비는 날이 많을 것 같아요. 날짜를 옮겨 보면 더 여유로워요.`
           : `${answer.basis} 기준으로 ${
-              answer.interest ? `${answer.interest} 여행하기 좋은 곳` : '평소보다 한적한 곳'
+              answer.interest ? `${answer.interest} 여행하기 좋은 곳` : '붐비는 날이 적은 편인 곳'
             }을 골라봤어요.`}
       </Bubble>
 
-      {answer.cards.map((card, index) => (
+      {answer.cards.map((card) => (
         /*
           링크 카드. 메신저의 공유 카드처럼 <b>아래에 버튼이 붙은</b> 형태다 —
           말풍선 안에 링크 글자만 두면 손가락으로 누를 자리가 너무 좁다.
@@ -701,56 +706,27 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           key={card.region}
           className="bg-surface shadow-rest w-full overflow-hidden rounded-[16px] rounded-tl-[5px]"
         >
-          <div className="flex flex-col gap-1.5 p-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">
-                {card.regionName}
-              </span>
-              {/*
-                ⚠️ 이 값은 <b>한적도가 아니라 비율</b>이라 3단계 배지를 붙이지 않는다.
-                대신 한적을 뜻하는 색(quiet)으로 칠해 무엇에 대한 숫자인지 읽히게 한다.
-                모수를 함께 적는 이유: 비율만 내걸면 몇 곳을 보고 한 말인지 알 수 없다.
-              */}
-              <span className="flex-none text-[12px] font-semibold whitespace-nowrap">
-                {/*
-                  ⚠️ <b>고정폭 글꼴을 한글에 씌우지 않는다.</b> 자간이 벌어져 "한적"이
-                  <b>"한 적"</b> 두 낱말로 읽힌다. 숫자만 고정폭으로 두면 카드끼리
-                  자릿수가 맞아 세로로 견주기 쉽다.
-                */}
-                <span className="text-quiet-deep">한적 </span>
-                <span className="text-quiet-deep font-mono">{card.quietShare}%</span>
-                <span className="text-hint ml-1 font-normal">/ {card.forecastSize}곳</span>
-              </span>
-            </div>
+          {/*
+            ■ 숫자를 적지 않는다 (2026-09-15)
 
-            {/*
-              ■ <b>이 막대가 이 화면의 메시지다.</b>
+            "한적 20%" 막대가 있었다. 카드의 목표가 지역끼리 차이를 보이는 것이 아니라 <b>사람이 덜 몰리는 지역을
+            추천하는 것</b>이 되면서 숫자가 할 일이 없어졌고, 좁은 기간에는 오히려 빈약해 보였다. 그리고 "붐비지 않음 75%"
+            같은 숫자는 사용자가 읽지 못한다 — 무엇의 75%인지, 좋은 값인지 알 수 없다.
 
-              하려는 말은 "통영 66%"가 아니라 <b>"통영은 66%인데 제주시는 22%"</b>다.
-              숫자만 오른쪽에 세워 두면 그 차이를 <b>읽어야</b> 알지만, 막대가 세로로
-              나란히 서면 <b>보인다.</b> 카드를 여럿 놓기로 한 이유가 여기서 완성된다.
-
-              긍정 신호는 브랜드색이 아니라 한적색이 맡는다(CLAUDE.md) — 비밀번호 강도
-              막대와 같은 자리다. 브랜드 틸로 칠하면 "강조"와 "등급"이 섞인다.
-
-              ⚠️ 눈금은 <b>0~100 고정</b>이다. 카드 중 가장 큰 값을 꽉 채우는 방식으로
-              그리면 66%와 22%가 "가득 참 대 3분의 1"로 과장된다 — 실제 차이가 이미
-              충분히 크므로 부풀릴 이유가 없다.
-
-              숫자를 글로 읽는 사람에게는 바로 위 "한적 66%"가 같은 말을 한다.
-              그래서 이 막대는 <b>보조</b>이고, 화면 낭독에서는 빠진다.
-            */}
-            <div
-              className="bg-line h-1.5 w-full overflow-hidden rounded-full"
-              aria-hidden="true"
-            >
-              <div
-                className="bar-grow bg-quiet h-full rounded-full"
-                style={{ width: `${card.quietShare}%`, animationDelay: `${index * 70}ms` }}
-              />
-            </div>
-
-            <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>
+            <p>남은 것은 <b>확인한 사실 두 줄</b>이다. 관심사 줄은 그 분류의 몫이 중앙값 이상이라 통과한 사실,
+            방문 규모 줄은 공사 방문자 수(최근 4주)가 중앙값 아래라는 사실. 둘 다 없으면 이름만 선다 —
+            지어낸 줄로 채우지 않는다.
+          */}
+          <div className="flex flex-col gap-1 p-3">
+            <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
+            {card.line && (
+              <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>
+            )}
+            {card.scaleLine && (
+              <p className="text-quiet-deep m-0 text-[12.5px] leading-[1.5] font-semibold break-keep">
+                {card.scaleLine}
+              </p>
+            )}
           </div>
 
           {/*

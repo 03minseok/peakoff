@@ -1,3 +1,4 @@
+import { DATALAB_ATTRIBUTION } from '../constants/copy'
 import { useEffect, useState } from 'react'
 import { CongestionBadge } from '../components/CongestionBadge'
 import { defaultRegionSlug, regionNameOf, regionOptions } from '../constants/regions'
@@ -373,22 +374,23 @@ function FlowSection() {
   return (
     <Section
       id="flow"
-      lead="공사 데이터는 파일로 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다. 예외는 장소 규모 등급표 하나뿐이고, 그것은 공사 데이터가 아닙니다."
+      lead="공사 데이터는 파일로 받아 두거나 DB에 적재하지 않습니다. 값이 필요할 때마다 공사에 묻고, 성능을 위해 원자료만 잠시 기억합니다. 예외는 장소 규모 등급표 하나뿐이고, 그것은 OpenAPI가 아니라 한국관광 데이터랩에서 내려받은 파일을 가공한 것입니다."
     >
       <div className={`${CARD} p-4.5`}>
         <ol className="m-0 flex list-none flex-col p-0">
           <Step
             no={1}
-            title="공사 OpenAPI 네 곳을 부른다"
+            title="공사 OpenAPI 다섯 곳을 부른다"
             body={
               <>
                 국문 관광정보(장소·분류·좌표·사진) · 집중률 예측(한적도의 원천) · 중심 관광지 ·
-                연관 관광지. 지역과 분류는 <strong className="text-fg font-semibold">법정동 코드와 신분류 코드</strong>로
+                연관 관광지 · 관광빅데이터 기초지자체 방문자 수(챗봇의 지역 체급). 지역과 분류는 <strong className="text-fg font-semibold">법정동 코드와 신분류 코드</strong>로
                 지정합니다. 폐기 예정인 옛 지역·분류 코드는 쓰지 않습니다. 공사 OpenAPI가 아닌 자료는
                 하나입니다 — 한국관광 데이터랩 "지역별 관광지 검색순위"로 만든{' '}
                 <strong className="text-fg font-semibold">장소 규모 등급표</strong>(장소 ID → 소·중·대). 파일로
                 받아 서버에 실어 두며, 아래 PLACE OFF의 여섯째 문과 발견 슬롯에만 씁니다. 표가 없어도 서비스는
-                그대로 돕니다.
+                그대로 돕니다. 이용 조건은 한국관광공사에 문의해 확인했습니다(2026-09-15 회신 — 출처 표기 후 이용 가능).
+                표기: <span className="text-fg">{DATALAB_ATTRIBUTION}</span>
               </>
             }
           />
@@ -475,7 +477,7 @@ function ScoreSection() {
             <span className="text-hint text-[11.5px]">원본 지표</span>
           </div>
           <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-            그 장소가 그 날짜에 얼마나 덜 붐빌지. 공사 집중률 예측에서 바로 나오므로{' '}
+            그 장소가 그 날짜에 자기 평소보다 얼마나 덜 붐빌지. 공사 집중률 예측에서 바로 나오므로{' '}
             <strong className="text-fg font-semibold">비교 대상 없이도 존재</strong>합니다. 진단 화면의
             모든 장소에 표시하고, 대안 목록에서도 판단의 원본 수치로 함께 보여줍니다.
           </p>
@@ -750,7 +752,10 @@ function ThresholdSection() {
             <Num>14%</Num>가 빠져, 명백한 역전 한 칸만 막기로 했습니다.
           </p>
           <p className="m-0 mt-2">
-            규모의 원천은 한국관광 데이터랩 "지역별 관광지 검색순위"(과거 12개월 검색건수)입니다.{' '}
+            규모의 원천은 한국관광 데이터랩 "지역별 관광지 검색순위"(과거 12개월)입니다. 이 건수는{' '}
+            <strong className="text-fg font-semibold">티맵 내비게이션에서 목적지를 조회하고 실제로 100m·1분 이상 이동한 건수</strong>라,
+            자동차로 가지 않는 사람은 빠지고 출퇴근 같은 일상 이동이 섞이며 제공처도 방문자 수로 환산할 수 없다고 밝힙니다. 차로
+            닿기 어려운 섬(제주 우도는 소형으로 잡힌다)은 실제보다 작게 나올 수 있습니다.{' '}
             <strong className="text-fg font-semibold">검색건수는 방문자 수가 아니라</strong> 제공처 안내대로
             같은 시군구 안의 상대 서열로만 쓰고, 서버에는 검색건수 없이{' '}
             <strong className="text-fg font-semibold">장소 ID와 등급(소·중·대)만</strong> 실어 둡니다. 검색 행이
@@ -819,7 +824,7 @@ function ThresholdSection() {
             ①은 한 번 바뀐 자입니다. 처음엔 "가장 적은 배지 20% 이상"이었는데 충북·경남이 통째로
             떨어졌습니다 —{' '}
             <strong className="text-fg font-semibold">한적 배지가 절반을 넘어서</strong>였고, 그건 그
-            지역이 실제로 한산하다는 뜻이라 한산한 곳으로 사람을 보내는 서비스가 그 이유로 빼는 것은
+            지역 관광지들이 평소보다 한적한 날이 많다는 뜻이라, 그런 곳으로 사람을 보내는 서비스가 그 이유로 빼는 것은
             앞뒤가 맞지 않았습니다. 사용자가 보는 것은 6칸짜리 코스 하나라, 대리 지표 대신 그것을
             직접 재는 자로 바꿨습니다. 그러자 충주(<Num>52.5%</Num>)가 경주(<Num>47.4%</Num>)와 같은
             자리였습니다.
@@ -1392,7 +1397,7 @@ function RegionOffSection() {
         </ol>
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           <strong className="text-fg font-semibold">위아래가 다 죽어도 가운데는 돕니다.</strong> ①이 없으면
-          관심사 없이 한적한 곳을 고르고, ②가 없으면 서버 템플릿이 문장을 씁니다. 인증키가 없거나 하루
+          관심사 없이 붐비지 않는 곳을 고르고, ②가 없으면 서버 템플릿이 문장을 씁니다. 인증키가 없거나 하루
           상한에 닿아도 오류가 아니라 설문으로 안내합니다 — 화면 한 칸이 빨갛게 죽는 것이 더 손해입니다.
         </p>
       </div>
@@ -1407,7 +1412,7 @@ function RegionOffSection() {
             넘어올 자리가 없습니다. 같은 이유로 관심사도 자유 문자열이 아니라{' '}
             <strong className="text-fg font-semibold">정해진 여덟</strong> 중 하나입니다 — 음식 · 바다 ·
             자연 · 역사 · 문화 · 레저 · 체험 · 쇼핑. 목록에 없는 값을 주면 "관심사 없음"으로 흘려보내고,
-            그때는 관심사로 거르지 않은 채 한적한 곳만 봅니다.
+            그때는 관심사로 거르지 않은 채 붐비지 않는 곳만 봅니다.
           </p>
         </div>
         <div className="flex flex-col gap-1">
@@ -1422,7 +1427,7 @@ function RegionOffSection() {
       </div>
 
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
-        <CardHead title="물어본 기간만 셉니다" measured="2026-09-08 실측" />
+        <CardHead title="물어본 기간만 셉니다" measured="2026-09-08 실측 · 한적 비율로 잰 예" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           기간을 안 말하면 예측이 닿는 기간 전체를, 말하면 그 며칠만 셉니다.{' '}
           <strong className="text-fg font-semibold">사소한 차이가 아닙니다</strong> — 같은 자료를 창만 바꿔
@@ -1452,25 +1457,29 @@ function RegionOffSection() {
       </div>
 
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
-        <CardHead title="카드에 적히는 숫자는 평균이 아닙니다" measured="설계 규칙" />
+        <CardHead title="카드에는 숫자를 적지 않습니다" measured="2026-09-15" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-          그 기간의 <strong className="text-fg font-semibold">(장소 × 날짜) 관측 중 한적(65+)인 관측의
-          비율</strong>입니다. 지역 평균 한적도가 아닙니다 — 열한 곳이 전부 <Num>48~63</Num>으로
-          "보통"이라 평균으로는 카드가 서로 구분되지 않습니다. 비율로 세면 제주시 <Num>17%</Num>에서 통영{' '}
-          <Num>52%</Num>까지 벌어집니다.
+          카드는 지역끼리 차이를 보이는 자리가 아니라 <strong className="text-fg font-semibold">사람이 덜 몰리는 지역을
+          추천하는 자리</strong>입니다. 그래서 확인한 사실 두 줄만 적습니다 — 관심사 사실("바닷가·물가 명소가 많아요")과,
+          공사 방문자 수가 10개 지역 중앙값 아래일 때만 붙는{' '}
+          <strong className="text-fg font-semibold">"최근 4주 방문이 적은 편인 지역이에요"</strong>.
         </p>
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-          ⚠️ 이 값에는 <strong className="text-fg font-semibold">3단계 배지를 붙이지 않습니다.</strong>{' '}
-          <Num>65</Num>/<Num>35</Num>는 한적도의 경계라 이 값에는 뜻이 없습니다. 문구를 가르는 기준도
-          따로입니다 — <Num>40%</Num> 이상이면 "평소보다 한적한 곳이 많은 편이에요", 아래면 "평소보다
-          한적한 곳이 많지는 않은 편이에요".{' '}
-          <Num>18%</Num>인데 "한적한 곳이 많다"고 하면 <strong className="text-fg font-semibold">화면이
-          스스로 모순됩니다.</strong>
+          고르는 데 쓰는 값은 그 기간 (장소 × 날짜) 관측 중{' '}
+          <strong className="text-fg font-semibold">붐비지 않는(보통+한적) 관측의 비율</strong>입니다. 예전에는 한적(65+)만
+          셌는데, 주말에는 열 곳이 전부 <Num>7~18%</Num>라 순위가 사실상 무작위였습니다. 붐비지 않음 비율은 같은 주말에{' '}
+          <Num>36~64%</Num>로 갈립니다. 이 값을 카드에 적지 않는 이유는 "붐비지 않음 <Num>75%</Num>"를 사용자가 읽을 수
+          없어서입니다 — 무엇의 <Num>75%</Num>인지, 좋은 값인지 알 수 없습니다.
+        </p>
+        <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
+          ⚠️ 문구를 가르던 <Num>40%</Num> 경계는 걷어냈습니다. 스냅샷 하나로 고른 값이었습니다. 대신 뽑힌 카드가{' '}
+          <strong className="text-fg font-semibold">모두 붐비는 날이 과반</strong>이면 카드보다 먼저 "날짜를 옮겨 보면 더
+          여유로워요"라고 말합니다 — 과반이라는 뜻 말고 다른 근거를 두지 않았습니다.
         </p>
       </div>
 
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
-        <CardHead title="두 장 다 한적한 쪽에서 고릅니다" measured="2026-09-08 되돌림" />
+        <CardHead title="두 장 다 붐비지 않는 쪽에서, 사람이 몰리는 지역은 빼고 고릅니다" measured="2026-09-15" />
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
           <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
             <span className="text-fg text-[12.5px] font-semibold">거르기 · 관심사의 몫이 중앙값 이상</span>
@@ -1481,7 +1490,7 @@ function RegionOffSection() {
             </span>
           </li>
           <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
-            <span className="text-fg text-[12.5px] font-semibold">자르기 · 한적한 순 위쪽 절반</span>
+            <span className="text-fg text-[12.5px] font-semibold">자르기 · 붐비지 않는 순 위쪽 절반</span>
             <span className="text-muted text-[12px] leading-[1.7]">
               바닥으로 <strong className="text-fg font-semibold">최소 <Num>4</Num>곳</strong>을 둡니다.
               관심사가 좁으면 후보가 다섯뿐이라 절반만 남기면 통이 둘~셋이 되고, 그러면 늘 같은 조합이
@@ -1495,12 +1504,26 @@ function RegionOffSection() {
               남은 점수 차는 우열이 아니라 같은 등급 안의 잔차입니다.
             </span>
           </li>
+          <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
+            <span className="text-fg text-[12.5px] font-semibold">두 장 모두 · 방문 규모 상위 3곳은 비웁니다</span>
+            <span className="text-muted text-[12px] leading-[1.7]">
+              붐비지 않음 비율은 관광지마다 자기 평소 대비를 센 것이라, 원래 사람이 몰리는 지역도 자기 비수기면 통에
+              듭니다. 그래서 공사 관광빅데이터(기초지자체 방문자 수, 최근 <Num>28</Num>일 외지인·외국인)로 본{' '}
+              <strong className="text-fg font-semibold">방문 규모 상위 3곳을 두 장 모두에서 빼고</strong>, 남은 곳에서 균등하게
+              뽑습니다. 가장 작은 곳에 가중하지 않습니다 — 그러면 그 지역이 새로운 쏠림 대상이 됩니다. 상위 3곳(제주시·서귀포·경주)은
+              13개월 내내 같았습니다.
+              ⚠️ 다만 늘 세 곳을 빼면 관심사가 좁을 때 <strong className="text-fg font-semibold">뽑을 곳이 딱 둘만 남아 매번 같은
+              조합</strong>이 나갔습니다(실측 <Num>31.4%</Num>, 주말 <Num>52.8%</Num>). 그래서 남은 곳이 <Num>3</Num>곳 미만이면 빼는
+              수를 <Num>2</Num>곳 → <Num>1</Num>곳으로 줄입니다 — 가장 큰 곳은 끝까지 빠집니다. 그 결과 조합이 굳는 경우{' '}
+              <Num>0%</Num>, 상위 3곳 카드 비중 <Num>13.3%</Num>(제주시 <Num>0</Num>), 한 지역 최대 통영 <Num>19.5%</Num>입니다.
+            </span>
+          </li>
         </ol>
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           ⚠️ 한때 <strong className="text-fg font-semibold">아래쪽에서 하나를 일부러 끼웠다가
           되돌렸습니다.</strong> "붐비는 곳이 하나 섞여야 차이가 보인다"고 만들었는데, 추천받는 사람에게는{' '}
-          <strong className="text-fg font-semibold">고를 것이 하나뿐</strong>이었습니다. 한산한 곳으로
-          사람을 보내는 것이 목적인 서비스가 덜 한산한 곳에 한 자리를 보장하고 있었습니다.
+          <strong className="text-fg font-semibold">고를 것이 하나뿐</strong>이었습니다. 사람이 덜 몰리는 곳으로
+          보내는 것이 목적인 서비스가 붐비는 쪽에 한 자리를 보장하고 있었습니다.
         </p>
       </div>
 
@@ -1508,7 +1531,7 @@ function RegionOffSection() {
         <CardHead title="계산하지 않은 것을 말하지 않게 막습니다" measured="실제로 나온 답에서" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           LLM이 쓴 문장은 검증을 통과해야 카드에 오릅니다 — <Num>40</Num>자 이하 ·{' '}
-          <strong className="text-fg font-semibold">숫자 금지</strong>(카드의 숫자는 전부 서버가 계산합니다)
+          <strong className="text-fg font-semibold">숫자 금지</strong>(카드에는 숫자를 적지 않습니다)
           · 다른 지역 이름 금지 · 금칙어. 걸리면 템플릿이 그 자리를 지킵니다.
         </p>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -1522,8 +1545,12 @@ function RegionOffSection() {
               why: '어느 기간을 봤는지는 서버가 말한다. 모델이 적으면 한 달치를 보고 이레의 이야기인 척한다',
             },
             {
+              words: '한적 · 한산 · 붐 · 여유',
+              why: '카드 문장에는 혼잡 정보를 넘기지 않는다 — 붐비는 기간은 챗봇의 앞말이 말한다',
+            },
+            {
               words: '방문객 · 관광객 · 인파 · 유명',
-              why: '우리는 사람 수를 세지 않는다 — "제주시는 방문객이 많은 편이에요"',
+              why: '모델에게는 사람 수를 넘기지 않는다 — 방문 규모는 공사 실측으로 서버 템플릿만 말한다',
             },
           ].map((row) => (
             <li key={row.words} className="bg-crowded-tint rounded-ui flex flex-col gap-0.5 px-3.5 py-2.5">
@@ -1844,7 +1871,7 @@ function SpreadSection() {
         </p>
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
           홈의 "이번 주 한적한 곳"이 그랬습니다 — 지역마다 상위 6곳을 이어 와 그중 상위 3곳에서
-          가중으로 뽑으니, 곱하면 <strong className="text-fg font-semibold">지역마다 가장 한적한 세 곳이
+          가중으로 뽑으니, 곱하면 <strong className="text-fg font-semibold">지역마다 한적도가 가장 높은 세 곳이
           전부</strong>라 화면에 한적도 <Num>83~91</Num>만 떴습니다. 후보를{' '}
           <strong className="text-fg font-semibold">지역 상위 35%</strong>로 넓히고 그 안에서는 고르게 뽑자
           한적도가 <Num>70~90</Num>으로 퍼졌습니다. 35%인 이유는 그 경계의 한적도가 지역마다{' '}

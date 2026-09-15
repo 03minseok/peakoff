@@ -831,9 +831,8 @@ export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
 /**
  * 챗봇 카드 한 장. 서버 RegionCardResponse와 짝을 이룬다.
  *
- * ⚠️ <b>quietShare는 한적도가 아니라 비율이다.</b> CongestionBadge를 붙이지 말 것 —
- * 65/35 경계는 한적도의 경계라 이 값에는 뜻이 없다. 이 값이 하는 일은 카드 둘을
- * 나란히 놓았을 때 <b>차이를 보이는 것</b>이다(제주시 17% vs 통영 52%, 30일 창 기준).
+ * ⚠️ <b>숫자가 없다</b>(2026-09-15). 카드는 지역끼리 차이를 보이는 자리가 아니라 사람이 덜 몰리는 지역을
+ * <b>추천</b>하는 자리다. 확인한 사실 두 줄만 온다 — 관심사 사실(`line`)과 방문 규모 사실(`scaleLine`, 공사 실측).
  *
  * region이 슬러그로 오는 이유는 "이 지역에서 코스 발견하기"가 그대로 넘길 값이기 때문이다.
  * 이름으로 슬러그를 되찾게 두면 표기가 바뀌는 순간 그 길이 끊긴다.
@@ -841,9 +840,10 @@ export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
 export interface RegionCard {
   region: string
   regionName: string
-  quietShare: number
-  forecastSize: number
-  line: string
+  /** 관심사 사실 — "바닷가·물가 명소가 많아요". 관심사가 없으면 null */
+  line: string | null
+  /** 방문 규모 사실 — "최근 4주 방문이 적은 편인 지역이에요". 방문 규모가 중앙값 아래인 지역만, 아니면 null */
+  scaleLine: string | null
 }
 
 /** 챗봇의 답. cards는 status가 'OK'일 때만 차 있다. */
@@ -872,17 +872,16 @@ export interface ChatAnswer {
    */
   moreLines: boolean
   /**
-   * 그 기간이 <b>열한 곳 어디나 붐비는가</b>.
+   * 뽑힌 카드가 <b>모두</b> 그 기간 붐비는 날이 과반인가(2026-09-15, 과반 규칙).
    *
-   * ⚠️ 뽑힌 카드 둘이 아니라 <b>그 기간의 전 지역</b>을 보고 서버가 정한 값이다.
-   * 카드 둘만 보면 거짓이 된다 — "바다"를 물었을 때 뽑힌 둘이 낮은 것은 기간이
-   * 붐벼서가 아니라 바닷가 지역이 붐벼서이고, 같은 기간에 통영은 55%다.
+   * `true`면 화면이 카드보다 먼저 "날짜를 옮겨 보면 더 여유로워요"라고 말한다. 카드에 숫자가 없으므로
+   * 추천한 곳이 붐빌 때 그 사실을 말할 자리가 여기뿐이다.
    */
   crowdedPeriod: boolean
   cards: RegionCard[]
 }
 
-/** `POST /api/chat/regions/lines`의 답. **문장만** 온다 — 숫자는 첫 응답의 것이 남는다 */
+/** `POST /api/chat/regions/lines`의 답. **관심사 문장만** 온다 — 방문 규모 줄은 첫 응답의 것이 남는다 */
 export interface ChatLines {
   lines: { region: string; line: string }[]
 }

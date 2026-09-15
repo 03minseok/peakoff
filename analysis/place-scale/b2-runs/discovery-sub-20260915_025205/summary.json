@@ -1,0 +1,11 @@
+{
+ "totals": {
+  "pairs": 5201,
+  "flag_pairs": 115,
+  "expo": 342920,
+  "flag_expo": 24099,
+  "flag_places": 66
+ },
+ "near_km": 0.5,
+ "rows": 115
+}

@@ -60,7 +60,9 @@ public class KtoCallLog {
 			"KorService2", "국문 관광정보",
 			"TatsCnctrRateService", "집중률 예측",
 			"TarRlteTarService1", "연관 관광지",
-			"LocgoHubTarService1", "중심 관광지");
+			"LocgoHubTarService1", "중심 관광지",
+			// 활용신청명 "한국관광공사_빅데이터_지역별 방문자수_GW" (2026-09-14 승인) — 챗봇 지역 체급
+			"DataLabService", "지역별 방문자수");
 
 	/** 개발계정 기본값으로 알려진 값. <b>확인된 값이 아니다</b> — 포털 마이페이지에서 확인이 필요하다. */
 	public static final int ASSUMED_DAILY_LIMIT = 1000;

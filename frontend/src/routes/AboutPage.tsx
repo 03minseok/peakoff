@@ -376,7 +376,7 @@ function Problem() {
           <Lead>
             특정 날짜, 특정 관광지에 몰리는 여행. 같은 지역이라도 언제, 어디를 가느냐에 따라
             경험은 완전히 달라져요. 줄부터 서고 밥집은 한 시간 대기인 곳 바로 옆에,
-            하루만 옮기면 한산한 곳과 <strong className="text-fg font-semibold">몰랐던 좋은 곳</strong>이
+            하루만 옮기면 평소보다 여유로워지는 곳과 <strong className="text-fg font-semibold">몰랐던 좋은 곳</strong>이
             있어요.
           </Lead>
           <Lead>
@@ -612,7 +612,7 @@ function FullPanel() {
     <Panel title="어디로 갈지 물어보기 · 두 가지만 고르기">
       <div className="flex justify-end">
         <p className="bg-brand-tint text-fg m-0 max-w-[88%] rounded-ui px-3 py-2 text-[12.5px] leading-[1.55]">
-          다음 주말 바다 보러 가고 싶은데, 안 붐비는 데 없을까?
+          다음 주말 바다 보러 가고 싶은데, 평소보다 한적한 데 없을까?
         </p>
       </div>
       <div className="flex gap-2">
@@ -732,7 +732,7 @@ function Service() {
               cta="코스 짜고 진단해 보기"
               panel={<PlaceOffPanel />}
             >
-              가려던 여행의 흐름은 그대로 두고, 더 한적하면서 잘 어울리는 곳을 찾아드려요.
+              가려던 여행의 흐름은 그대로 두고, 그날 자기 평소보다 여유로울 것으로 예측되는 비슷한 곳을 찾아드려요.
               작은 곳 자리에 그 지역의 대표 관광지를 밀어 넣지는 않고, 세 곳 중 한 곳은 아직 잘 알려지지
               않은 곳으로 채워요. 왜 이곳인지도 함께 보여드려요.
             </Feature>

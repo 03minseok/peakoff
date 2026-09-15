@@ -1,0 +1,61 @@
+{
+ "run_id": "20260914_224558",
+ "started": "2026-09-14T22:45:58",
+ "seed": 20260914,
+ "sims": 40,
+ "snapshot_reused_from": "analysis/place-scale/b2-runs/20260914_224520",
+ "regions": {
+  "seogwipo": {
+   "snapshot_sha256": {
+    "catalog_items": "ba488c521557fdea138914f9a88add0b64c391437c6b234b3dec47ce7b184692",
+    "congestion_items": "8c578e602a829016501509e07ee4dc55b5591709f9a50e3798f042c5861e59cf",
+    "related_items": "1bb53816a9011554f873f3352a26c0514fb3533459cd9df4dd3e7402c7d82fd7",
+    "diagnosis": "8a14dba9102f536b1210d1270ff8280d682565d37148ec0a4f4e7ea1dcd6c719"
+   },
+   "search_csv": {
+    "folder": "20260914170822_서귀포시_202509-202608_데이터랩_다운로드",
+    "file": "20260914170822_지역별 관광지 검색순위.csv",
+    "period": "202509-202608",
+    "sha256": "66596de37542bc2681cd79d1ea55586c15191819517a2ba974c32b28d48a83cd",
+    "rows": 501
+   },
+   "forecast_window": [
+    "2026-09-14",
+    "2026-10-13",
+    30
+   ],
+   "diagnosis_source": "같은 날 서버 진단 캐시 (2026-09-14)"
+  }
+ },
+ "related_base_month": "202504",
+ "python": "3.14.7",
+ "constants": {
+  "MIN_GAIN": 5,
+  "MAX_KM": 15.0,
+  "PENALTY_PER_KM": 5.0,
+  "WEIGHTS": [
+   70,
+   30
+  ],
+  "CROWDED_BELOW": 35,
+  "POOL": 3,
+  "BIAS": 1.2,
+  "LIMIT": 3,
+  "GRADE_TOP": 0.2,
+  "GRADE_MID": 0.6,
+  "CRITERIA": {
+   "full3_drop_pp": 1.5,
+   "distinct_drop_pct": 5.0,
+   "fixed_rise_pp": 2.0
+  }
+ },
+ "git_commit": "29ebeadebaf145777f2ec1a61a8a61359e33973f",
+ "git_dirty_files": 23,
+ "code_sha256": {
+  "search_rank_b2.py": "4e0bf8bbf4345efc6be27bdcc4681fea84720a7581ebcc272940b9a09ed2c354",
+  "SearchRankMatch.java": "d7bd8231e90dfbfebaf84cdede62870244db9321ed286ebb3c78effd889e1e33",
+  "NameLink.java": "4a667b88538bd81665ad9cf42b01bca53500394de169d93701ac30a349e597b8",
+  "NameKeys.java": "0b4831e281af037cf1c5fd344ee3316ea743bd3bcd306e66db5336d1dfe2dcf0"
+ },
+ "finished": "2026-09-14T22:46:15"
+}

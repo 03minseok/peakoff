@@ -34,9 +34,11 @@
      갱신은 `analysis/place-scale/search_rank_b2.py` → `build_scale_grades.py --only <통과 지역>`.
    - 예외의 확장(사용자 결정 2026-09-15, 분석가 "보완 후 적용"): 같은 파일의 `discovery` 목록(예측 없음 + 지역 안 검색량이
      중형 하한 미만인 340곳)을 **PLACE OFF 2+1 발견 슬롯의 후보**로 쓴다. 후보 여부만 알고 검색건수는 없다.
-     ⚠️ 이 용도는 파일 자료로 "추천 후보를 만드는" 것이라 관문보다 이용조건에 민감하다 — **데이터랩 이용조건은 아직
-     확인 전**이다. 문제가 되면 `PEAKOFF_DISCOVERY_ENABLED=false`로 끈다(코드 되돌리기 없음). 발견 후보 340곳의
-     품질 감사(`analysis/place-scale/b2-runs/discovery-w-*/discovery_audit_340.csv`)도 미완이다.
+     **이용조건 확인됨 (2026-09-15, 한국관광공사 관광데이터허브팀 회신)**: 출처 표기 후 이용 가능. 우리는 등급으로 가공해 쓰므로
+     표기 형식은 `데이터 제공 : 한국관광공사(한국관광 데이터랩), 지역별 관광지 검색순위(티맵 모빌리티㈜)` — 이 표기를 화면에 둔다
+     (사이트 하단 · /data). 원본 수치를 쓰면 `출처 : 한국관광 데이터랩 (검색일: YYYY-M-D)` 형식이지만 우리는 원본을 노출하지 않는다.
+     공모전 접수페이지의 파일데이터 조항은 이 회신과 별개로 미확인. 끄는 스위치 `PEAKOFF_DISCOVERY_ENABLED` · `PEAKOFF_SCALE_GATE_ENABLED`는 그대로 둔다.
+     발견 후보 340곳의 품질 감사(`analysis/place-scale/b2-runs/discovery-w-*/discovery_audit_340.csv`)는 미완이다.
 3. **폐기 예정 코드 사용 금지.** 지역/분류 지정은 **법정동 코드 / 신분류 코드**를 쓴다.
    - 사용 금지: 구 `지역코드 조회`, 구 `서비스 분류코드 조회`
    - 코드상 근거: `SupportedRegion`(법정동 10자리), `PlaceCategories`(`lclsSystm1`/`lclsSystm2`)
@@ -562,26 +564,30 @@ LEISURE·EXPERIENCE·SHOPPING·NONE).
 
 **지역 고르기** (`RegionChatPicker.pick`):
 1. 거르기 — 관심사 비율이 **중앙값 이상**인 지역만 (`filtersRegions()`가 true일 때만)
-2. 자르기 — 한적한 순 **위쪽 절반**, 최소 4곳(`MIN_POOL`)
-3. 뽑기 — 그 통에서 **균등 무작위** 2장(`CARD_COUNT`)
-4. 표시 순서만 `quietShare` 내림차순
+2. 자르기 — 그 기간 **붐비지 않는(보통+한적, 한적도 ≥ 35) 관측 비율** 순 **위쪽 절반**, 최소 4곳(`MIN_POOL`) (2026-09-15, 한적 비율에서 바꿈)
+3. 비우기 — 공사 OpenAPI 관광빅데이터 기초지자체 방문자 수(`KtoVisitorClient`, 최근 28일 외지인+외국인, 24h 캐시)로 본
+   **방문 규모 상위 3곳을 두 카드 모두에서** 뺀다(`LARGE_REGION_COUNT`). **남은 곳이 3곳 미만이면 2곳 → 1곳 제외로 줄인다**(`MIN_CHOICES`, 가장 큰 곳은 끝까지 빠진다).
+   둘을 뽑는데 남은 곳이 둘이면 매번 같은 조합이라서다(8081 실검증: 음식 질문 20번 모두 속초·통영). 하나만 빼도 모자라면 통 전체
+4. 뽑기 — 남은 곳에서 **균등 무작위** 2장. 가장 작은 곳에 가중하지 않는다(그 지역이 새 쏠림 대상이 된다). 표시는 뽑힌 순서
+   실측 `analysis/region-scale/chat_calm_sim.py`(RESULTS.md 끝 절): 늘 3곳을 빼면 상위 3곳 카드 2.1%지만 조합이 굳는 경우 31.4%(주말 52.8%).
+   줄이는 규칙으로 굳는 경우 0%, 상위 3곳 카드 13.3%(서귀포 10.2 · 경주 3.1 · 제주시 0), 한 지역 최대 19.5%(통영), 카드 붐빔 비율 33.4%.
+   스위치 `peakoff.region-scale.enabled`(`PEAKOFF_REGION_SCALE_ENABLED`) — 끄면 체급 제외·방문 규모 줄이 모두 빠진다
 
-**카드 숫자** = 그 기간의 (장소 × 날짜) 관측 중 **한적(≥65)인 관측의 비율**
-(`KtoRegionProfileProvider.windowOf`). 지역 평균 한적도가 아니다.
-`forecastSize`는 그 창에 자료가 있던 **장소 수**다.
+**카드에 숫자가 없다** (2026-09-15). 목표가 지역끼리 차이를 보이는 것이 아니라 사람이 덜 몰리는 지역으로 보내는 것이라서다.
+- 관심사 줄 — "바닷가·물가 명소가 많아요" (`CardLineTemplate.interestLine`, 관심사가 없으면 없음)
+- 방문 규모 줄 — "최근 4주 방문이 적은 편인 지역이에요" (`CardLineTemplate.FEW_VISITORS`, 방문자 수가 10개 지역 중앙값 아래일 때만 — `RegionScaleProvider.smallerHalf`)
+- ⚠️ 예전의 "한적 N% / N곳"과 막대, "평소보다 한적한 곳이 많은(많지는 않은) 편이에요"와 40% 경계는 걷어냈다(스냅샷 하나로 고른 경계)
 
-**문구 갈림** (`RegionProfile.MANY_QUIET_SHARE = 40`):
-- 40% 이상 → "평소보다 한적한 곳이 많은 편이에요" / 40% 미만 → "평소보다 한적한 곳이 많지는 않은 편이에요"
-- 그 기간 **전 지역**이 40% 미만 → `crowdedPeriod=true` → "어디나 붐빌 것 같아요"
-- ⚠️ 한때 40% 미만을 "덜 붐비는 편", 관심사 없음을 "다른 지역보다 …"라고 했다. 집중률이 자기 최성수기=100인
-  상대값이라 붐빔을 견주는 말을 걷었다 (2026-09-14, 브랜치 `fix/cnctr-rate-semantics`)
+**붐비는 기간 안내** (`RegionProfile.CALM_MAJORITY = 50`, 과반 규칙): 뽑힌 카드가 **모두** 붐빔 과반(붐비지 않음 < 50)이면
+`crowdedPeriod=true` → "… 붐비는 날이 많을 것 같아요. 날짜를 옮겨 보면 더 여유로워요." 과반이라는 뜻 말고 근거를 두지 않는다.
 
 **LLM 문장 검증** (`RegionCards.isUsable`) — 통과 못 하면 템플릿이 그 자리를 지킨다:
 40자 이하 · **숫자 금지** · 다른 지역 이름 금지 · 금칙어
 (`지금 현재 실시간 오늘 요즘 이번 주 이번주 이번 달 이번달 방문객 관광객 인파 유명`
-· 붐빔 비교: `다른 지역보다 덜 붐 더 한적 더 한산 사람이 적 사람 적`)
+· 붐빔 비교: `다른 지역보다 덜 붐 더 한적 더 한산 사람이 적 사람 적` · 혼잡 주장(2026-09-15): `한적 한산 붐 여유`)
+LLM은 **관심사 줄만** 다듬는다. 혼잡·방문 규모 정보를 넘기지 않으므로 그걸 말하면 버린다. 방문 규모는 서버 템플릿만 공사 실측으로 말한다.
 ⚠️ `보다` 한 조각은 넣지 않는다 — 템플릿의 "평소보다"까지 걸린다.
-⚠️ 챗봇 예시 칩("사람 적은 바다 여행지 없나요?")은 `ChatWarmer` 캐시 키와 묶여 있어 **바꾸지 않았다**.
+⚠️ 챗봇 예시 칩은 `ChatWarmer` 캐시 키와 **같은 문자열**이라 함께 고친다. 2026-09-15에 "사람 적은 …" → "한적한 바다 여행지 없나요?" / "다음 주엔 어디가 여유로워요?"로 바꿨다. "평소보다"는 질문이 아니라 답(카드 문장)이 말한다.
 
 **상태 4종**: `OK` / `OFF_TOPIC` / `TOO_FAR`(창 밖 기간) / `UNAVAILABLE`
 **호출 제한**: `CallLimiter`(키당) + `DailyBudget`(하루 600, `LlmProperties.DEFAULT_DAILY_LIMIT`)
@@ -648,7 +654,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 **경계 이동 시 함께 움직이는 것** — 잊으면 조용히 어긋난다:
 - `CrowdSensitivity.QUIET`의 "붐비는 곳 제외" 범위 (35를 본다)
 - `QuietWeekService`의 QUIET 등급 필터 (65를 본다)
-- `KtoRegionProfileProvider.windowOf`의 챗봇 카드 비율 (65를 본다)
+- `KtoRegionProfileProvider.windowOf`의 챗봇 붐비지 않음 비율 (35를 본다, 2026-09-15부터)
 - `Alternatives.decide`의 `ALREADY_QUIET` 판정 (65를 본다)
 - `DateAlternativeService.decide`의 `ALREADY_QUIET` 판정 (65를 본다)
 
@@ -697,7 +703,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 서버 기본 limit | 5 (최대 20) | `PlaceController.DEFAULT_ALTERNATIVE_LIMIT` |
 | FULL Pool·bias | 민감도별 (∞/8/5 · 1.0/1.5/2.0) | `CrowdSensitivity` |
 | FULL 후보 풀 | **100** | `CourseDraftService.POOL_SIZE` |
-| 챗봇 카드 수 / 최소 통 | **2** / **4** | `RegionChatPicker.CARD_COUNT` / `MIN_POOL` |
+| 챗봇 카드 수 / 최소 통 / 제외 후 최소 | **2** / **4** / **3** | `RegionChatPicker.CARD_COUNT` / `MIN_POOL` / `MIN_CHOICES` |
 | 이번주 상위 비율 / 최소 | **0.35** / **5** | `QuietWeekService.TOP_SHARE` / `MIN_CANDIDATES` |
 | 난수원 | `ThreadLocalRandom` 래퍼 — **시드 고정 없음** | `global/config/RandomConfig` |
 | 세션 고정 | 메모리 Map, `planKey` 변경 시 전체 비움 | `services/alternativeCache.ts` |
@@ -765,12 +771,22 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 집중률 예측 | `/B551011/TatsCnctrRateService/tatsCnctrRatedList` | `KtoCongestionClient.fetch` | 사용 |
 | 연관 관광지 | `/B551011/TarRlteTarService1/areaBasedList1` | `KtoRelatedClient.fetch` | 사용 |
 | 중심 관광지 | `/B551011/LocgoHubTarService1/areaBasedList1` | `KtoHubClient.fetch` | 사용 |
-| 지역별 방문자수 빅데이터 | — | — | **현재 미사용** |
+| 관광빅데이터 기초지자체 방문자 수 (활용신청명 "한국관광공사_빅데이터_지역별 방문자수_GW", 개발계정 2026-09-14 승인) | `/B551011/DataLabService/locgoRegnVisitrDDList` | `KtoVisitorClient.fetch` | 사용 (챗봇 지역 체급, 2026-09-15) |
 
 **공통 파라미터** (`KtoApiCaller.uriOf`): `serviceKey` · `MobileOS=ETC` · `MobileApp=PEAKOFF` · `_type=json`
 
-> **"현재 미사용"은 지우지 않고 남긴다.** 계산에 넣지 않은 데이터를 근거로 말할 수는 없으므로
-> 화면과 기능설명서에서는 빼되, 나중에 붙일 자리로 표에는 남겨 둔다.
+#### ⑤ 관광빅데이터 기초지자체 방문자 수 — `DataLabService/locgoRegnVisitrDDList`
+
+| | |
+|---|---|
+| 요청 | `startYmd`·`endYmd`(오늘−70일 ~ 오늘) · `numOfRows=10000` · `pageNo` 페이지 순회(최대 5) — 지역 파라미터가 없어 **전국이 한 번에** 온다(하루 807행) |
+| 사용 응답 필드 | `signguCode`(앞 5자리로 `SupportedRegion` 매칭) · `baseYmd` · `touDivCd`(1 현지인 · 2 외지인 · 3 외국인) · `touNum` · `totalCount` |
+| 쓰는 기능 | **챗봇 지역 카드의 체급만** — 최근 28일 외지인+외국인 합 상위 3곳을 두 카드 모두에서 비우고(남은 곳이 3곳 미만이면 2→1곳), 중앙값 아래 지역에 "최근 4주 방문이 적은 편" 줄을 붙인다 |
+| 캐시 | 24h(`TtlCache`, 빈 표 방어). 실패 시 옛 값(≤3일), 없으면 빈 표 → 체급 없이 동작 |
+| 성격 | **과거 실적**(최신 값이 조회일보다 약 한 달 늦다). 그래서 "이번 주" 판단에는 쓰지 않고 지역 크기에만 쓴다 |
+| 여수 | 응답에 없다(전남광주통합특별시 행정코드 개편 추정) → 체급 미상 = 제외 대상도 "방문 적은 편" 대상도 아니다 |
+
+⚠️ **점수에 넣지 않는다.** 한적 비율과 섞으면 카드에 없는 값으로 순위가 정해진다. 자리 하나의 조건이다(PLACE OFF 2+1과 같은 문법).
 
 #### ① 집중률 예측 — `TatsCnctrRateService/tatsCnctrRatedList`
 
@@ -842,7 +858,11 @@ MAX_RESOLVE_ATTEMPTS = 12
 | **Kakao 길찾기 API** | — | **사용하지 않는다** | — |
 | **Kakao / Naver OAuth** | 소셜 로그인 | `auth/oauth/` | ❌ |
 | **Google Gemini** | 챗봇 질문 읽기·문장 쓰기만. 지역은 안 고른다 | `external/llm/` | ❌ (꺼져도 서비스는 돈다) |
-| **한국관광 데이터랩 검색순위** (파일 → 등급표) | PLACE OFF 규모 관문의 소·중·대 등급만. 검색건수는 서버에 없다 | `resources/scale-grades.json` · `recommendation/scale/` | ❌ (규모만. 점수·한적도에 안 섞인다. 없어도 돈다) |
+| **한국관광 데이터랩 검색순위** (파일 → 등급표) | PLACE OFF 규모 관문의 소·중·대 등급 + 발견 슬롯 후보 여부. 검색건수는 서버에 없다 | `resources/scale-grades.json` · `recommendation/scale/` | ❌ (규모만. 점수·한적도에 안 섞인다. 없어도 돈다) |
+
+⚠️ **검색건수가 무엇을 센 것인가** (데이터랩 데이터 설명): 제공처 티맵 모빌리티㈜의 내비게이션 데이터 — Tmap 사용자가 목적지를 조회하고
+100m·1분 이상 이동한 건수. **자동차 이동만** 반영(대중교통·도보·타 내비게이션 제외), **방문자 수 추계 불가**, 출퇴근 등 비관광 목적 포함,
+소급 고도화로 과거 조회값이 바뀔 수 있음. 그래서 차로 닿기 어려운 곳(섬 — 제주 우도가 소형)은 규모가 작게 잡힌다.
 
 **Kakao Local을 혼잡도로 쓰지 않는다는 방향은 코드와 일치한다.** 좌표·주소는 전부 공사 값이다.
 
@@ -937,7 +957,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 추천도 (25~80) | **펼쳐보기 안에서만** — "추천도 구성 내역" | **서버** |
 | 항목별 점수·반영 비율 | 같은 펼쳐보기 (`factors[]`) | **서버** |
 | 거리 (`N.Nkm`) | 대안 카드 · 초안 슬롯 근거 | **서버**(`detail` 문자열) |
-| 챗봇 카드 비율 (`한적 N%`) | 홈 챗봇 카드 | **서버**(`quietShare`) |
+| ~~챗봇 카드 비율~~ | **걷어냄 (2026-09-15)** — 챗봇 카드에는 숫자가 없다(3.8) | — |
 
 **프론트엔드가 계산하는 것은 하나도 없다.** 점수·등급·판정은 전부 서버가 준 값이다.
 
@@ -1102,7 +1122,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | **이동수단별 거리 제한** | **미구현 (의도적 제외)** | 15km 고정 |
 | **선호 유형(여행 스타일) 문항** | **미구현 (의도적 제외)** | 후보가 쪼그라들어 걷어냄 |
 | **집중률 API 페이징** | **미구현** | 상한 초과 시 WARN만 |
-| **지역별 방문자수 빅데이터** | **미구현 (계획 없음)** | 표에 자리만 남김 |
+| **지역별 방문자수 빅데이터** (챗봇 체급) | 구현 완료 (2026-09-15) | `KtoVisitorClient` · `KtoRegionScaleProvider` · `RegionChatPicker` 두 카드 모두 상위 3곳 제외 · 카드 방문 규모 줄 · 실측 `analysis/region-scale/RESULTS.md` |
 | 시간대 조정 제안 | **미구현 (보류)** | 공사 데이터에 시간대 정보 확인 안 됨 |
 | 짜 온 코스 붙여넣어 진단 | **미구현 (안 만들기로 확정, 2026-09-10)** | 주제를 넓혀 가장 강한 칸을 묽게 만든다 |
 | 커뮤니티 (리뷰·댓글·게시판) | **범위 밖** | — |
