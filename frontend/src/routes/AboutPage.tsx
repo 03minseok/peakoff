@@ -966,37 +966,96 @@ function HowItWorks() {
    06 THE IMPACT
    ───────────────────────────────────────────────────────────── */
 
-/** 사진 위에 원안·개선안. 결과 화면에서 실제로 나란히 보게 되는 두 수다 */
+/**
+ * 원안 → 개선안. 결과 화면에서 실제로 나란히 보게 되는 두 수다.
+ *
+ * <h3>■ 사진 위에 떠 있던 상자를 한 장의 카드로 (2026-09-16)</h3>
+ * 예전에는 사진 위에 흰 상자를 띄우고 그 안에 41 → 68을 적었다. 넓은 화면에서는 큰 사진 구석의
+ * 작은 표였고, 좁은 화면에서는 상자가 사진을 거의 다 덮어 사진이 띠로 줄었다. 무엇보다 두 수가
+ * <b>나란히 선 숫자 둘</b>일 뿐 "코스가 옮겨 갔다"는 그림이 아니었다.
+ *
+ * <p>지금은 사진이 머리, 몸통이 <b>한적도 자 하나</b>다. 0~100 자에 붐빔·보통·한적 구간을 깔고,
+ * 코스의 점이 41(보통)에서 68(한적)로 건너간다. 차이를 숫자(+27)로 적지 않는다 —
+ * 자 위의 거리가 곧 변화이고, 사용자가 읽어야 할 것은 "얼마나"보다 <b>"어느 구간으로"</b>다.
+ *
+ * <p>⚠️ 구간 폭(35 · 30 · 35)은 {@code CongestionLevel}의 경계(35 / 65)를 그림으로 옮긴 것이다.
+ * 판정 코드가 아니라 예시 그림이라 여기 적어 둔다. 경계를 옮기면 이 그림도 함께 고친다.
+ *
+ * <p>움직임은 하나 — 절이 들어오면 개선안 점이 원안 자리에서 출발해 제자리로 간다({@code .about-shift}).
+ * 움직임을 줄인 사용자와 인쇄에서는 처음부터 끝 자리에 있다.
+ */
 function ImpactVisual() {
+  const before = 41
+  const after = 68
+  const zones = [
+    { label: '붐빔', width: 35, tone: 'bg-crowded-tint', text: 'text-hint' },
+    { label: '보통', width: 30, tone: 'bg-moderate-tint', text: 'text-hint' },
+    { label: '한적', width: 35, tone: 'bg-quiet-tint', text: 'text-quiet-deep font-semibold' },
+  ]
   return (
-    <div className="rounded-card shadow-raised relative aspect-[16/10] overflow-hidden">
-      <span
-        className="absolute inset-0 bg-cover bg-center"
+    <figure className={`${CARD} m-0 overflow-hidden`}>
+      <div
+        className="aspect-[16/9] bg-cover bg-center sm:aspect-[21/9]"
         style={{ backgroundImage: "url('/images/card-discover.jpg')" }}
         aria-hidden="true"
       />
-      <span
-        className="from-fg/60 pointer-events-none absolute inset-0 bg-gradient-to-t via-transparent to-transparent"
-        aria-hidden="true"
-      />
-      <div className={`${CARD} absolute right-4 bottom-4 left-4 flex items-center gap-4 p-4 sm:left-auto sm:w-[19rem]`}>
-        <div className="flex flex-1 flex-col gap-1">
-          <span className="text-hint text-[10.5px] font-semibold tracking-[0.06em]">원안</span>
-          <span className="text-fg font-mono text-[26px] leading-none font-bold tabular-nums">41</span>
-          <CongestionBadge level="MODERATE" size="xs" />
-        </div>
-        <span className="text-hint" aria-hidden="true">
-          <ArrowRight size={16} />
-        </span>
-        <div className="flex flex-1 flex-col gap-1">
-          <span className="text-brand-deep text-[10.5px] font-semibold tracking-[0.06em]">개선안</span>
-          <span className="text-fg font-mono text-[26px] leading-none font-bold tabular-nums">
-            68 <span className="text-quiet-deep text-[13px]">+27</span>
+      <figcaption className="flex flex-col gap-5 px-4.5 pt-4.5 pb-5 sm:px-6 sm:pt-5.5 sm:pb-6">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-muted text-[11.5px] font-semibold">원안</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-muted font-mono text-[34px] leading-none font-semibold tabular-nums sm:text-[40px]">
+                {before}
+              </span>
+              <CongestionBadge level="MODERATE" size="xs" />
+            </span>
+          </div>
+          <span className="text-hint pb-2" aria-hidden="true">
+            <ArrowRight size={18} />
           </span>
-          <CongestionBadge level="QUIET" size="xs" />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-brand-deep text-[11.5px] font-semibold">개선안</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-fg font-mono text-[34px] leading-none font-bold tabular-nums sm:text-[40px]">
+                {after}
+              </span>
+              <CongestionBadge level="QUIET" size="xs" />
+            </span>
+          </div>
         </div>
-      </div>
-    </div>
+
+        <div className="flex flex-col gap-2" role="img" aria-label={`코스 한적도가 ${before}(보통)에서 ${after}(한적)로 바뀐 예시`}>
+          <div className="relative h-5">
+            <div className="absolute inset-x-0 top-1/2 flex h-2 -translate-y-1/2 overflow-hidden rounded-full">
+              {zones.map((zone) => (
+                <span key={zone.label} className={zone.tone} style={{ width: `${zone.width}%` }} />
+              ))}
+            </div>
+            <span
+              className="about-grow from-moderate to-quiet absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-gradient-to-r"
+              style={{ left: `${before}%`, width: `${after - before}%` }}
+            />
+            <span
+              className="bg-surface border-moderate-strong absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+              style={{ left: `${before}%` }}
+            />
+            <span
+              className="about-shift pointer-events-none absolute inset-0"
+              style={{ '--shift-from': `${before}%`, '--shift-to': `${after}%` } as CSSProperties}
+            >
+              <span className="bg-quiet ring-surface shadow-cta absolute top-1/2 left-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-3" />
+            </span>
+          </div>
+          <div className="flex text-[11px]" aria-hidden="true">
+            {zones.map((zone) => (
+              <span key={zone.label} className={`text-center ${zone.text}`} style={{ width: `${zone.width}%` }}>
+                {zone.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </figcaption>
+    </figure>
   )
 }
 

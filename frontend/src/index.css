@@ -952,6 +952,27 @@
   }
 
   /*
+   * 소개 06절의 한적도 자. 개선안 점이 <b>원안 자리에서 출발해</b> 제자리로 가고, 그 사이 띠가 뒤따라 자란다.
+   * 점을 감싼 상자가 자의 전체 폭이라 {@code translate}의 %가 곧 자 위의 눈금이다 — {@code left}를
+   * 움직이면 매 프레임 레이아웃을 다시 잰다. 등장(640ms)이 거의 끝난 뒤에 출발한다.
+   */
+  .about-shift {
+    translate: var(--shift-from, 0) 0;
+    transition: translate 900ms var(--ease-out-quart) 460ms;
+  }
+  .reveal[data-inview] .about-shift {
+    translate: var(--shift-to, 0) 0;
+  }
+  .about-grow {
+    transform-origin: left center;
+    scale: 0 1;
+    transition: scale 900ms var(--ease-out-quart) 460ms;
+  }
+  .reveal[data-inview] .about-grow {
+    scale: 1 1;
+  }
+
+  /*
    * ■ 스크롤에 <b>직접</b> 묶이는 움직임 — 진보적 향상
    *
    * 위의 등장은 "들어온 순간 한 번"이고, 이것은 <b>스크롤 위치가 곧 진행도</b>다.
@@ -1191,6 +1212,14 @@
     transform: none;
     transition: none;
   }
+  .about-shift {
+    translate: var(--shift-to, 0) 0;
+    transition: none;
+  }
+  .about-grow {
+    scale: 1 1;
+    transition: none;
+  }
   .about-drift,
   .about-settle {
     animation: none;
@@ -1209,6 +1238,14 @@
   }
   .about-day {
     transform: none;
+  }
+  .about-shift {
+    translate: var(--shift-to, 0) 0;
+    transition: none;
+  }
+  .about-grow {
+    scale: 1 1;
+    transition: none;
   }
   .about-drift,
   .about-settle {
