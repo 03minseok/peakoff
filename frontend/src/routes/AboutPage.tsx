@@ -11,7 +11,7 @@ import { useInView } from '../hooks/useInView'
  * PEAKOFF를 처음 만난 사람에게 <b>쓰면 무엇을 겪게 되는지</b> 보여주는 화면.
  *
  * <h3>짜임 (2026-09-13, 시안을 따라 다시 세웠다)</h3>
- * 일곱 절이 한 이야기다 — 소개 → 문제 → 접근 → 세 가지 발견 → 분산의 원리 → 여행 뒤의 변화
+ * 일곱 절이 한 이야기다 — 소개 → 문제 → 접근 → 네 가지 발견 → 분산의 원리 → 여행 뒤의 변화
  * → 맺음. 절마다 <b>영문 이름표 · 큰 카피 · 짧은 설명 · 그림 하나</b>가 한 벌이고,
  * 넓은 화면에서는 글이 왼쪽, 그림이 오른쪽에 선다. 좁은 화면에서는 위아래로 쌓인다.
  *
@@ -516,7 +516,7 @@ function Approach() {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   04 OUR SERVICE — 세 가지 발견
+   04 OUR SERVICE — 네 가지 발견
    ───────────────────────────────────────────────────────────── */
 
 /** 날짜 띠. 실제 화면의 표를 같은 색으로 줄였다. 막대는 월요일부터 차례로 자란다 */
@@ -556,12 +556,17 @@ function DateStrip() {
   )
 }
 
-/** 기능 카드 안의 작은 화면. 시안의 기기 화면 자리 */
+/**
+ * 기능 카드 안의 작은 화면. 시안의 기기 화면 자리.
+ *
+ * <p>같은 줄 카드의 판넬끼리 <b>높이를 맞춘다</b>(2026-09-16). 2×2가 되면서 TIME OFF 판넬이 PLACE OFF보다
+ * 한참 낮아, 설명 아래가 텅 빈 채 판넬만 바닥에 붙었다. 판넬이 남는 높이를 받고 내용은 가운데 선다.
+ */
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-bg rounded-ui flex flex-col gap-3 p-3.5">
+    <div className="bg-bg rounded-ui flex flex-1 flex-col gap-3 p-3.5">
       <p className="text-hint m-0 text-[11px] font-semibold break-keep">{title}</p>
-      {children}
+      <div className="flex flex-1 flex-col justify-center gap-3">{children}</div>
     </div>
   )
 }
@@ -607,43 +612,126 @@ function PlaceOffPanel() {
   )
 }
 
-function FullPanel() {
+/** 판넬 안에서 "입력 → 결과"의 이음매. 두 판넬(REGION OFF · FULL PEAKOFF)이 같은 자로 넘어간다 */
+function PanelStep({ children }: { children: React.ReactNode }) {
   return (
-    <Panel title="어디로 갈지 물어보기 · 두 가지만 고르기">
+    <p className="text-hint m-0 flex items-center gap-1.5 text-[11px] font-semibold">
+      <ArrowRight size={12} className="rotate-90" />
+      {children}
+    </p>
+  )
+}
+
+/**
+ * REGION OFF — <b>대화</b>의 문법. 홈 챗봇({@code RegionChat})의 말풍선과 링크 카드를 줄였다.
+ *
+ * <p>카드 문장은 서버 템플릿({@code CardLineTemplate})이 실제로 내는 꼴을 따른다 — 지역 이름으로
+ * 시작하고, 그 지역에 대한 사실만 말한다. ⚠️ 두 지역을 견주는 말("더 한적")을 넣지 않는다.
+ * 실제 카드 이름 옆의 막대도 옮기지 않았다 — 나란히 줄이면 지역끼리 대 보는 그림이 된다.
+ */
+function RegionOffPanel() {
+  const cards = [
+    { name: '통영', line: '통영은 바닷가·물가 명소가 많고, 이때 한적한 편이에요' },
+    { name: '태안', line: '태안은 이때 한적한 편이고, 바닷가·물가 명소도 많아요' },
+  ]
+  return (
+    <Panel title="어디로 갈지 대화로 묻기">
       <div className="flex justify-end">
-        <p className="bg-brand-tint text-fg m-0 max-w-[88%] rounded-ui px-3 py-2 text-[12.5px] leading-[1.55]">
-          다음 주말 바다 보러 가고 싶은데, 평소보다 한적한 데 없을까?
+        <p className="bg-brand text-fg m-0 max-w-[88%] rounded-[14px] rounded-tr-[5px] px-3 py-2 text-[12.5px] leading-[1.55] break-keep">
+          다음 주말 바다 보러 가고 싶은데, 평소보다 여유로운 데 없을까?
         </p>
       </div>
-      <div className="flex gap-2">
-        {['통영', '태안'].map((r) => (
-          <span key={r} className="bg-surface text-fg rounded-chip px-3 py-1.5 text-[12.5px] font-semibold">
-            {r}
-          </span>
-        ))}
-      </div>
-      <div className="border-line flex flex-wrap gap-1.5 border-t pt-3">
-        {['여유롭게', '알차게', '유명한 곳도', '한적한 곳 위주'].map((c, i) => (
-          <span
-            key={c}
-            className={`rounded-chip px-2.5 py-1 text-[11.5px] font-semibold ${
-              i === 0 || i === 3
-                ? 'bg-brand-tint text-brand-deep'
-                : 'border-line text-hint border'
-            }`}
-          >
-            {c}
-          </span>
-        ))}
+      <PanelStep>지역 두 곳 추천</PanelStep>
+      <div className="flex items-start gap-2">
+        <div className="bg-brand-tint grid h-7 w-7 flex-none place-items-center rounded-chip">
+          <BrandMark size={16} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {cards.map((card) => (
+            <div
+              key={card.name}
+              className="bg-surface shadow-rest flex flex-col gap-0.5 rounded-[14px] rounded-tl-[5px] px-3 py-2.5"
+            >
+              <span className="text-fg text-[13px] font-semibold">{card.name}</span>
+              <span className="text-muted text-[11.5px] leading-[1.5] break-keep">{card.line}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </Panel>
   )
 }
 
-/** 발견 하나. 셋이 같은 위계라 모양도 같다. 카드가 등장 상자이고 스크롤에 맞춰 자리를 잡는다 */
+/**
+ * FULL PEAKOFF — <b>고르기</b>의 문법. 설문({@code RecommendPage})의 칩 두 줄이 코스 한 줄로 이어진다.
+ *
+ * <p>REGION OFF 판넬과 일부러 모양을 가른다 — 저쪽은 말풍선과 지역 카드, 이쪽은 칩과 순서 있는 동선.
+ * 코스에는 한적도 배지를 달지 않는다. 장소끼리 배지를 나란히 두면 "가장 한적한 곳만 모았다"로 읽힌다.
+ * 근거 줄은 서버({@code CourseDraftService.reasonFor})가 실제로 쓰는 꼴("하루를 시작하는 곳" · "직전 장소에서 N.Nkm")이다.
+ */
+function FullPanel() {
+  const choices = [
+    { label: '일정', options: ['여유롭게', '적당히', '알차게'], on: 0 },
+    { label: '붐비는 곳', options: ['유명한 곳도', '섞어서', '한적한 곳 위주'], on: 1 },
+  ]
+  const stops = [
+    { name: '대릉원', reason: '하루를 시작하는 곳' },
+    { name: '첨성대', reason: '대릉원에서 0.6km' },
+    { name: '월정교', reason: '첨성대에서 1.0km' },
+  ]
+  return (
+    <Panel title="경주 · 1박 2일 · 두 가지만 고르기">
+      <div className="flex flex-col gap-2">
+        {choices.map((row) => (
+          <div key={row.label} className="flex items-start gap-1.5">
+            <span className="text-hint w-14 flex-none pt-1 text-[11px]">{row.label}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {row.options.map((option, i) => (
+                <span
+                  key={option}
+                  className={`rounded-chip px-2.5 py-1 text-[11.5px] font-semibold ${
+                    i === row.on ? 'bg-brand-tint text-brand-deep' : 'border-line text-hint border'
+                  }`}
+                >
+                  {option}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <PanelStep>코스 초안</PanelStep>
+      <div className="bg-surface shadow-rest rounded-[14px] px-3 py-2.5">
+        <p className="text-brand-deep m-0 mb-1.5 text-[11px] font-semibold">1일차</p>
+        <ol className="m-0 flex list-none flex-col p-0">
+          {stops.map((stop, i) => (
+            <li key={stop.name} className="relative flex items-center gap-2.5 py-1">
+              {i < stops.length - 1 && (
+                <span className="bg-line absolute top-1/2 left-[9px] h-full w-px" aria-hidden="true" />
+              )}
+              <span className="bg-brand-tint text-brand-deep relative grid h-[19px] w-[19px] flex-none place-items-center rounded-full font-mono text-[10px] font-semibold tabular-nums">
+                {i + 1}
+              </span>
+              <span className="text-fg text-[12.5px] font-semibold">{stop.name}</span>
+              <span className="text-hint ml-auto text-[11px]">{stop.reason}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </Panel>
+  )
+}
+
+/**
+ * 발견 하나. 넷이 같은 위계라 모양도 같다. 카드가 등장 상자이고 스크롤에 맞춰 자리를 잡는다.
+ *
+ * <p>{@code need}는 "어떤 고민일 때 이 문인가"다. 넷을 한 체계로 읽히게 하는 것이 이 한 줄이다 —
+ * 날짜 · 장소 하나 · 지역 · 코스 전체.
+ */
 function Feature({
   no,
   name,
+  need,
   title,
   to,
   cta,
@@ -652,6 +740,7 @@ function Feature({
 }: {
   no: string
   name: string
+  need: string
   title: string
   to: string
   cta: string
@@ -666,16 +755,19 @@ function Feature({
       data-lead=""
     >
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="bg-brand-tint text-brand-deep grid h-6 w-6 place-items-center rounded-full font-mono text-[10.5px] font-semibold tabular-nums">
             {no}
           </span>
           <span className="text-fg text-[12px] font-bold tracking-[0.08em]">{name}</span>
+          <span className="bg-bg text-muted rounded-chip ml-auto px-2 py-0.5 text-[11px] font-medium break-keep">
+            {need}
+          </span>
         </div>
         <h3 className="text-fg m-0 text-[19px] leading-[1.4] font-bold tracking-[-0.01em] break-keep">{title}</h3>
       </div>
-      <p className="text-muted m-0 flex-1 text-[13.5px] leading-[1.8] break-keep">{children}</p>
-      <div className="reveal-visual">{panel}</div>
+      <p className="text-muted m-0 text-[13.5px] leading-[1.8] break-keep">{children}</p>
+      <div className="reveal-visual flex flex-1 flex-col">{panel}</div>
       {/*
         측정해 보니 이 줄의 높이가 19px이었다 — 손가락 표적의 최소치(44px)의 절반도 안 된다.
         {@code touch-hitbox}는 보이는 크기를 건드리지 않고 <b>보이지 않는 히트 영역만</b>
@@ -702,20 +794,26 @@ function Service() {
           <Copy id="about-service">
             여행의 시작부터,
             <br />
-            <Accent>세 가지 발견.</Accent>
+            <Accent>네 가지 발견.</Accent>
           </Copy>
           <Lead>
-            어디까지 정했든 상관없어요. 이미 코스가 있어도, 지역만 정했어도, 아무것도 안
-            정했어도 — 더 좋은 날짜와 새로운 장소, 새로운 여행을 찾아드려요.
+            어디까지 정했든 상관없어요. 코스가 있다면 더 좋은 날짜와 새로운 장소를, 어디로
+            갈지 모르겠다면 새로운 지역을, 코스가 필요하다면 새로운 여행을 찾아드려요.
           </Lead>
         </>
       }
       visual={
+        /*
+          ■ 넷을 2×2로 세운다 (2026-09-16). 한 줄에 넷이면 판넬이 좁아져 말풍선이 네댓 줄로 쪼개지고,
+          셋 아래에 하나를 덧대면 넷째가 곁다리로 읽힌다. 윗줄은 코스가 있을 때(날짜 · 장소),
+          아랫줄은 아직 없을 때(지역 · 코스 전체)라 줄 자체가 순서를 말한다.
+        */
         <div className="flex flex-col gap-3.5">
-          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             <Feature
               no="01"
               name="TIME OFF"
+              need="날짜가 고민일 때"
               title="더 좋은 날의 발견"
               to="/plan"
               cta="코스 짜고 진단해 보기"
@@ -727,6 +825,7 @@ function Service() {
             <Feature
               no="02"
               name="PLACE OFF"
+              need="장소 하나가 고민일 때"
               title="새로운 장소의 발견"
               to="/plan"
               cta="코스 짜고 진단해 보기"
@@ -738,17 +837,30 @@ function Service() {
             </Feature>
             <Feature
               no="03"
+              name="REGION OFF"
+              need="어디로 갈지 고민일 때"
+              title="새로운 지역의 발견"
+              to="/"
+              cta="홈에서 대화로 물어보기"
+              panel={<RegionOffPanel />}
+            >
+              갈 곳을 아직 못 정했어도 괜찮아요. 가고 싶은 여행을 편하게 말하면, 관심사와 여행
+              시기에 어울리는 지역 두 곳을 골라 드려요. 몰랐던 여행지를 대화로 발견해 보세요.
+            </Feature>
+            <Feature
+              no="04"
               name="FULL PEAKOFF"
+              need="코스 전체가 필요할 때"
               title="새로운 여행의 발견"
               to="/recommend"
               cta="설문으로 코스 만들기"
               panel={<FullPanel />}
             >
-              아직 구체적인 계획이 없어도 괜찮아요. 어디로 갈지 말로 물어보거나, 두 가지만
-              골라 코스 초안을 받아 보세요.
+              지역과 날짜, 여행 기간을 정하고 일정의 여유와 붐비는 곳을 얼마나 피할지만 고르면
+              여행 코스 초안을 짜 드려요. 장소마다 평소 대비 여유와 이동 동선을 함께 살펴요.
             </Feature>
           </div>
-          <Example>화면의 장소·숫자·답변은 예시예요</Example>
+          <Example>화면의 장소·지역·숫자·답변은 예시예요</Example>
         </div>
       }
     />
