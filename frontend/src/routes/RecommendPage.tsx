@@ -25,7 +25,7 @@ import {
   today,
 } from '../utils/date'
 import { withJosa } from '../utils/josa'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { PEAK_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 설문으로 코스를 추천받는 화면.
@@ -931,7 +931,7 @@ function DraftResult({ draft, regionName, onStart, onReroll, onEditAnswers }: Re
       </section>
       {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
       <p className="text-hint m-0 -mt-1 px-1 text-[12px] leading-[1.5] text-pretty">
-        {RELATIVE_BASIS_NOTE}
+        {PEAK_BASIS_NOTE}
       </p>
 
       {/*

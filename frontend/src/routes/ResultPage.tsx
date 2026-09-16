@@ -21,7 +21,7 @@ import type { CongestionLevel, CourseDiagnosis, DiagnosedSlot, Place } from '../
 import { recallSwapEvidence, type SwapKind } from '../services/swapEvidence'
 import { formatCompactDate, formatKoreanDate } from '../utils/date'
 import { withJosa } from '../utils/josa'
-import { RELATIVE_BASIS_NOTE } from '../constants/copy'
+import { PEAK_BASIS_NOTE } from '../constants/copy'
 
 /**
  * 한적도가 실제로 매겨진 슬롯.
@@ -1174,7 +1174,7 @@ export function ResultPage() {
               </p>
               {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
               <p className="m-0 text-[11.5px] leading-[1.5] text-pretty text-white/70">
-                {RELATIVE_BASIS_NOTE}
+                {PEAK_BASIS_NOTE}
               </p>
             </div>
           </section>
