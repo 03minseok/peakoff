@@ -56,7 +56,7 @@ public final class RegionCards {
 			String scaleLine = fewVisitors != null && fewVisitors.contains(profile.region())
 					? CardLineTemplate.fewVisitorsLine(scaleMonth)
 					: null;
-			cards.add(new RegionCard(profile.region(), line, source, scaleLine));
+			cards.add(new RegionCard(profile.region(), line, source, scaleLine, profile.calmShare()));
 		}
 		return List.copyOf(cards);
 	}

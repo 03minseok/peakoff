@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { DATALAB_ATTRIBUTION } from '../constants/copy'
 import { BrandLockup } from '../components/BrandMark'
 import { ChevronRight, Heart } from '../components/icons'
 import { PlaceDetailSheet } from '../components/PlaceDetailSheet'
@@ -1520,6 +1521,11 @@ export function HomePage() {
         <p className="text-hint m-0 pt-5 pb-2 text-center text-[11.5px]">
           혼잡 예측은 통계·예측값이라 실제와 다를 수 있어요 · 출처: ⓒ한국관광공사
         </p>
+        {/*
+          데이터랩 표기(2026-09-16). Layout 아래 화면은 껍데기 footer가 이 줄을 들지만 홈은 Layout 밖이라
+          자기 줄이 필요하다. 형식은 constants/copy 한 곳 — 공사 회신이 "출처 표기 후 이용"을 조건으로 걸었다.
+        */}
+        <p className="text-hint m-0 pb-2 text-center text-[11px] break-keep">{DATALAB_ATTRIBUTION}</p>
       </div>
 
       {/*

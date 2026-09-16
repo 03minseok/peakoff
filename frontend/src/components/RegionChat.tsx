@@ -608,6 +608,33 @@ function SendIcon() {
   )
 }
 
+/** 막대 칸 수. 여덟이면 12.5% 단위라 두 지역의 차이가 한 칸으로 드러난다. */
+const CALM_BAR_SEGMENTS = 8
+
+/**
+ * 붐비지 않음 비율 막대. 숫자 없이 칸만 채운다 — 뜻은 보조 기술로만 읊는다.
+ *
+ * <p>비율은 서버가 준 값이다(한적도 ≥ 35인 관측의 몫). 화면은 경계를 모르고 칸 수만 계산한다.
+ */
+function CalmBar({ share }: { share: number }) {
+  const filled = Math.round((Math.min(Math.max(share, 0), 100) / 100) * CALM_BAR_SEGMENTS)
+  return (
+    <span
+      role="img"
+      aria-label={`그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸`}
+      className="flex flex-none items-center gap-[2px]"
+    >
+      {Array.from({ length: CALM_BAR_SEGMENTS }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className={`h-2 w-1.5 rounded-[1.5px] ${i < filled ? 'bg-brand' : 'bg-line'}`}
+        />
+      ))}
+    </span>
+  )
+}
+
 /**
  * 답 말풍선들.
  *
@@ -695,22 +722,6 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           : `${answer.basis} 기준으로 ${
               answer.interest ? `${answer.interest} 여행하기 좋은 곳` : '붐비는 날이 적은 편인 곳'
             }을 골라봤어요.`}
-        {/*
-          ■ 뺀 지역을 말한다 (2026-09-16)
-
-          방문 규모 상위 지역을 두 카드 모두에서 비우는 규칙이 있는데, 사용자는 왜 이 둘인지 알 길이 없었다.
-          <b>실제로 뺀 요청에서만</b> 이름을 적는다 — 서버가 통에 있었던 지역만 excludedRegions에 담으므로,
-          3→2→1로 줄인 답에서는 뺀 곳만 선다. 빈 목록이면 이 문장이 없다.
-
-          <p>같은 말풍선 안 둘째 줄이다. 따로 떼면 "골라봤어요" 뒤에 사족이 하나 더 붙은 것처럼 보인다.
-          ⚠️ "덜 붐빈다"고 하지 않는다. 방문 규모는 과거 실적이고, 여기서 말할 수 있는 것은 뺐다는 사실뿐이다.
-        */}
-        {answer.excludedRegions.length > 0 && (
-          <>
-            <br />
-            {`방문 규모가 큰 ${answer.excludedRegions.join('·')}는 이번엔 뺐어요.`}
-          </>
-        )}
       </Bubble>
 
       {answer.cards.map((card) => (
@@ -730,18 +741,30 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
             같은 숫자는 사용자가 읽지 못한다 — 무엇의 75%인지, 좋은 값인지 알 수 없다.
 
             <p>남은 것은 <b>확인한 사실 두 줄</b>이다. 관심사 줄은 그 분류의 몫이 중앙값 이상이라 통과한 사실,
-            방문 규모 줄은 공사 방문자 수(최근 4주)가 중앙값 아래라는 사실. 둘 다 없으면 이름만 선다 —
+            방문 규모 줄은 공사 방문자 수(기준월 실적)가 중앙값 아래라는 사실. 둘 다 없으면 이름만 선다 —
             지어낸 줄로 채우지 않는다.
           */}
           <div className="flex flex-col gap-1 p-3">
-            <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
+            {/*
+              ■ 이름 옆에 막대 하나 (2026-09-16, 사용자 결정)
+
+              숫자는 여전히 적지 않는다 — "붐비지 않음 75%"는 무엇의 75%인지 읽히지 않는다. 대신 그 기간
+              붐비지 않을 것으로 예측된 관측의 몫을 <b>여덟 칸 막대</b>로만 보인다. 두 카드를 나란히 놓으면
+              길이 차이가 곧 신호다. 값이 없으면 막대도 없다.
+
+              ⚠️ 글자(▓░)로 그리지 않는다 — 글꼴에 따라 폭이 달라 두 카드의 막대 길이가 어긋난다.
+              색은 토큰(bg-brand · bg-line)이고 3단계 혼잡색은 쓰지 않는다 — 이 값은 장소의 등급이 아니라 지역의 비율이다.
+            */}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
+              {card.calmShare !== null && <CalmBar share={card.calmShare} />}
+            </div>
             {card.line && (
               <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>
             )}
+            {/* 방문 규모 줄은 강조 없이 본문색 — 관심사 줄과 같은 급의 사실이다(2026-09-16) */}
             {card.scaleLine && (
-              <p className="text-quiet-deep m-0 text-[12.5px] leading-[1.5] font-semibold break-keep">
-                {card.scaleLine}
-              </p>
+              <p className="text-fg m-0 text-[12.5px] leading-[1.5] break-keep">{card.scaleLine}</p>
             )}
           </div>
 
@@ -763,21 +786,6 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           </Link>
         </article>
       ))}
-      {/*
-        ■ 출처 줄 — 두 시제를 나란히 (2026-09-16)
-
-        앞말은 물어본 <b>미래</b> 기간의 예측이고, 카드의 규모 줄은 한 달쯤 늦은 <b>과거</b> 실적이다.
-        어느 자료가 어느 시점의 것인지 한 줄에 갈라 적어야 "9월 20일~21일"과 "8월 방문 규모"가
-        서로 다른 이야기라는 것이 보인다. 방문자 수 자료가 없으면 그 조각만 빠진다.
-
-        ⚠️ 출처 표기는 텍스트로만(CLAUDE.md 절대 규칙 4). 기간 문구는 전부 서버가 준 값이다 —
-        화면이 "이번 주"라고 지어 쓰지 않는다.
-      */}
-      <p className="text-hint m-0 px-1 text-[11px] leading-[1.6] break-keep">
-        {`예측: ${answer.basis}`}
-        {answer.visitorBasis && ` · 방문자 수: ${answer.visitorBasis} 실적`}
-        {' · 출처: ⓒ한국관광공사'}
-      </p>
     </>
   )
 }
