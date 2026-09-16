@@ -519,11 +519,45 @@ for day in 1..nights+1:
 
 **요청에는 한적도를 담지 않는다.** 첫 코스는 사용자의 의도를 존중하고, 점수는 서버가 진단해서 돌려준다.
 
+#### 성수기 보조 문구 `[구현 완료 · 2026-09-16]`
+
+진단된 칸에만, **세 조건을 모두 넘을 때** `peakSeasonNote`로 한 줄이 실려 나간다 —
+`성수기에는 크게 붐비는 곳이에요` (`course/domain/PeakSeasonNotice`).
+
+| # | 조건 | 어디서 |
+|---|---|---|
+| 1 | 규모 **대형** | `ScaleGradeProvider.gradeOf` (데이터랩 등급표) |
+| 2 | 진폭이 크다 — **창 안 최댓값 ≥ 90 AND 월~금 중앙값 ≤ 65** | `congestion/domain/SeasonSwing` ← 이미 받아 둔 집중률 예측에서 **매번 계산**(공사 호출 안 늘어남) |
+| 3 | 그날 배지가 **붐빔이 아님** | `CongestionLevel.fromQuietness` — 붐빔 옆에 서면 같은 말을 두 번 한다 |
+
+**왜**: 집중률이 장소마다 자기 최성수기를 100으로 둔 상대값이라 큰 곳의 한적도 70과 작은 곳의 70이
+같은 사람 수가 아니다. 그렇다고 "실제로는 붐빈다"고 고쳐 말할 수는 없다(절대 인원 자료가 없다) —
+**우리가 실제로 계산한 진폭만** 덧붙인다. 실측에서 ①②를 넘는 곳이 **73곳**
+(`analysis/concentration-curve/RESULTS.md` 보강 2~3).
+
+⚠️ **새 문턱이 아니다.** 90은 "100 = 자기 최성수기"라는 자료의 닻에서 바로 나오고,
+65는 한적도로 뒤집으면 `CongestionLevel.MODERATE_THRESHOLD`와 같은 자다.
+⚠️ **점수·등급·배지 색을 바꾸지 않는다.** 한적도 79는 여전히 한적이고 줄만 하나 더 선다.
+⚠️ **규모 미상 313곳(32.2%)은 애초에 대상이 아니다** — 이 장치의 가장 큰 구멍. 미상을 대형처럼 다루면
+자료가 없다는 이유로 없는 말을 짓게 된다. `PEAKOFF_SCALE_GATE_ENABLED=false`면 이 줄도 함께 사라진다.
+⚠️ **서버에 공휴일 표가 없어** 월~금을 전부 평일로 센다 — 연휴가 중앙값을 올려 73곳 중 **70곳**만 잡힌다(덜 붙이는 쪽).
+손으로 관리하는 날짜 목록을 들이지 않기로 했다.
+⚠️ 화면은 **진단 화면의 장소 카드 한 곳에만** 그린다(`DiagnosisPage`). 대안 카드는 문구가 이미 많고
+대형 스파이크형의 노출이 3.4%라 넣지 않았다.
+
 ### 3.6 원안 vs 개선안 비교 `[구현 완료]`
 
 `routes/ResultPage.tsx` — `state.baseline`(원안 plan+days)과 현재 plan+days를 **각각 진단**해 맞댄다.
 - 원안은 **그때의 날짜로** 진단한다. 지금 날짜로 계산하면 날짜를 옮겨 얻은 개선이 원안에도 반영된다
 - 양쪽 다 `totalPresentable`일 때만 숫자를 견준다
+- ⚠️ **분모(진단된 칸 수)가 달라지면 총점끼리 맞대지 않는다** (2026-09-16). 예측 자료가 없는 곳
+  (발견 카드·근처 목록)으로 바꾸면 그 칸이 평균의 분모에서 빠져, 붐비던 칸이 사라지며 총점이 저절로 오른다.
+  실측으로 **99.6%가 오르고 중앙값 +4 · 43.1%가 +5 이상**이었다(무작위 6칸 코스 20,000개) — `+5`는 PLACE OFF가
+  "권할 만하다"고 부르는 값이라 가짜 개선이 그 크기로 뜨던 자리다. `totalPresentable`로는 안 걸린다(5/6 = 83%)
+- 대신 **공통 자리로 다시 견준다** — 원안을 "개선안에서 점수가 남은 자리"로만 한 번 더 진단(`useDiagnosis`)해
+  같은 분모로 맞댄다. 그래야 발견 카드를 받아도 **날짜 이동 효과가 살아남는다**(실측 +21).
+  순수 교체만 한 코스는 0이 나오고, 그때는 숫자 대신 한 일을 적는다 — `붐비던 자리 1곳(한적도 20)을 새로운 곳으로 바꿨어요`
+- **평균은 여전히 서버가 낸다.** 화면은 어느 자리를 맞댈지만 고르고 진단을 한 번 더 부른다(6.1 규칙 유지)
 - 좁은 화면에서는 `transform` 기반 스와이프 + 스위치로 번갈아 본다 (스크롤 상자를 쓰지 않는다)
 - 바꾼 것이 없으면 두 갈래로 말한다: 날짜만 옮겼으면 그렇게, 아무것도 안 했으면 "원안 그대로입니다"
 
@@ -733,6 +767,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | 세션 고정 | 메모리 Map, `planKey` 변경 시 전체 비움 | `services/alternativeCache.ts` |
 | 교체 근거 보존 | `sessionStorage`, 최대 60건 | `services/swapEvidence.ts` |
 | 규모 등급 경계 | 지역 안 상위 **20%** 대형 · 중간 **40%** 중형 · 하위 **40%** 소형 · 표에 없음 = 미상(통과). 동률은 같은 등급. 검색 행이 본체의 부속 시설(안내소·매표소·선착장·수영장·방파제 …)이면 등급에 쓰지 않는다(`SUB_FACILITY`) | `analysis/place-scale/build_scale_grades.py` → `resources/scale-grades.json` (10개 지역 659곳, 여수 없음) |
+| 성수기 보조 문구 조건 | 대형 등급 AND (창 안 최댓값 ≥ **90** AND 월~금 중앙값 ≤ **65**) AND 그날 붐빔 아님. 실측 73곳(서버 계산은 공휴일 표가 없어 70곳) | `SeasonSwing` · `PeakSeasonNotice` (3.5) |
 | 규모 관문 스위치 | `peakoff.scale-gate.enabled` 기본 `true` (`PEAKOFF_SCALE_GATE_ENABLED`) | `ResourceScaleGradeProvider` — `false`면 전부 미상 = 관문 열림 |
 | 발견 슬롯 스위치 | `peakoff.discovery.enabled` 기본 `true` (`PEAKOFF_DISCOVERY_ENABLED`) | 같은 클래스 — `false`면 후보 없음 = 대안 3곳 전부 예측 후보(예전 그대로) |
 | 발견 후보 | 예측 없음 AND 지역 안 검색건수 < 중형 하한 AND 코스 가능 분류 AND 이름이 주차장·화장실·안내소·매표소·휴게소가 아님 — 10개 지역 340곳 | `build_scale_grades.py` → `scale-grades.json`의 `regions.*.discovery` |
@@ -993,6 +1028,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 | TIME OFF 상태 문구 5종 | 서버 `TimeOffStatus.message()` |
 | PLACE OFF 상태 문구 6종 | 서버 `PlaceOffStatus.message()` |
 | 진단 불가 사유 문구 | 서버 `DiagnosisGap.message()` (`CATEGORY_NOT_FORECASTED`은 **null**) |
+| 성수기 보조 문구 | 서버 `PeakSeasonNotice.MESSAGE` (조건을 못 넘으면 **null**) |
 | 추천 근거 문구 | 서버 `CandidateSource.noteFor()` |
 | FULL 슬롯 근거 | 서버 `CourseDraftService.reasonFor()` |
 | 챗봇 카드 문장 | 서버 템플릿(`CardLineTemplate`) 또는 검증 통과한 LLM 문장 |
@@ -1088,12 +1124,16 @@ Java 21 필요. Swagger UI: `http://localhost:8080/docs`
 ```bash
 cd backend  && ./gradlew build          # 컴파일 + 테스트
 cd backend  && ./gradlew test
-cd frontend && npx tsc --noEmit         # 타입 검사
+cd frontend && npx tsc -b               # 타입 검사 (⚠️ --noEmit은 헛돈다 — 아래 주의)
 cd frontend && npm run lint             # oxlint
 cd frontend && npm run build            # tsc -b && vite build
 cd frontend && npm run ui:flow          # E2E 흐름 (서버가 떠 있어야 함, CI 제외)
 cd frontend && npm run ui:shot          # 화면 스크린샷 (CI 제외)
 ```
+
+⚠️ **`npx tsc --noEmit`은 아무것도 보지 않는다** (2026-09-16 발견). `frontend/tsconfig.json`이
+`files: []` + `references`만 가진 솔루션 파일이라 검사할 대상이 없다 — 문법 오류가 있는 코드에서도
+`exit 0`이 난다. **`npx tsc -b`를 쓴다.** `npm run build`(`tsc -b && vite build`)가 결과적으로 걸러 주고 있었다.
 
 **CI** (`.github/workflows/ci.yml`) — PR과 main push에서 두 job이 나란히 돈다:
 백엔드 `./gradlew build` / 프론트 `tsc --noEmit` → `lint` → `build`.
@@ -1122,6 +1162,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | **코스 편집** (검색·추가·삭제·순서·지도) | 구현 완료 | `CoursePage.tsx` · `useDragSort` |
 | 검색 전 대표 관광지 칩 | **걷어냄 (2026-09-14)** | 인기순으로 코스를 유도한다. 서버 경로(`PlaceService.search` keyword 빈값)는 남아 있다 |
 | **한적도 진단** (3단계 배지) | 구현 완료 | `CourseDiagnosisService` · `CongestionLevel` |
+| 성수기 보조 문구 (진단 화면) | 구현 완료 (2026-09-16) | `SeasonSwing` · `PeakSeasonNotice` · 실측 `analysis/concentration-curve/RESULTS.md`. 규모 미상 32%는 대상 밖 |
 | **TIME OFF** (날짜 대안) | 구현 완료 | `DateAlternativeService` · 상태 5종 |
 | **PLACE OFF** (장소 교체) | 구현 완료 | `KtoRecommendationProvider` · 상태 6종 |
 | **FULL PEAKOFF** (설문 코스) | **부분 구현** | 2문항만. 선호 유형·이동수단 없음. 연관 관광지 미사용 |

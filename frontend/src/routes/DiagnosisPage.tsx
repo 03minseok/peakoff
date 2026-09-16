@@ -11,7 +11,7 @@ import { LEVEL_COLOR_VAR, LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
 import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
-import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
+import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { fetchDateAlternatives, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
 import { useTrip } from '../state/tripContext'
@@ -98,6 +98,20 @@ export function DiagnosisPage() {
   // 원안은 그때의 날짜(baseline.plan)로 진단한다. 지금 날짜로 계산하면
   // 날짜를 옮겨 얻은 개선이 원안에도 반영돼 차이가 사라진다.
   const baseline = useDiagnosis(state.baseline?.plan ?? null, state.baseline?.days ?? null)
+
+  /*
+    개선폭을 <b>둘로 쪼개기 위한</b> 재진단. 양쪽에서 모두 점수가 매겨진 자리만 남겨 원안을 다시 매기면,
+    "실제로 잰 개선"과 "예상 혼잡 자료가 없는 칸이 빠져서 올라 보이는 몫"이 갈린다.
+    분모가 같을 때는 commonScoredDays가 null이라 훅이 idle이다 — 그때는 호출이 나가지 않는다.
+  */
+  const commonDays = useMemo(
+    () => commonScoredDays(currentDiagnosis(baseline), currentDiagnosis(current)),
+    [baseline, current],
+  )
+  const baselineOnCommon = useDiagnosis(
+    commonDays ? (state.baseline?.plan ?? null) : null,
+    commonDays,
+  )
 
   /*
    * 날짜 대안에 넘길 방문 목록.
@@ -232,6 +246,44 @@ export function DiagnosisPage() {
   */
   const total = showTotal ? (diagnosis?.totalQuietness ?? null) : null
   const improvement = total !== null && baselineTotal !== null ? total - baselineTotal : 0
+
+  /**
+   * 평균을 낸 <b>칸 수가 달라졌는가</b>. 달라졌으면 위 개선폭은 다른 분모의 두 값을 뺀 것이다.
+   *
+   * <p>예상 혼잡 자료가 없는 곳(발견 카드·근처 목록)으로 바꾸면 그 칸이 분모에서 빠진다.
+   * 사람이 바꾸는 자리는 대개 가장 붐비는 칸이라, 제일 낮은 점수가 평균에서 사라지며 총점이 저절로 오른다 —
+   * <b>코스가 한적해진 것이 아니라 못 매긴 칸이 하나 는 것</b>이다(실측: 99.6%가 오르고 중앙값 +4,
+   * {@code analysis/concentration-curve/}).
+   *
+   * <p>⚠️ <b>여기서는 숫자를 감추지 않는다.</b> 이 화면은 바꿔 보며 결과를 확인하는 자리라
+   * 값이 사라지면 방금 누른 것이 어떻게 됐는지 알 수 없다. 대신 <b>색을 물린다</b> —
+   * 한적 색은 잰 방법이 같을 때만 준다. 최종 화면은 반대로 색을 그대로 두고 모수를 라벨에 적는다.
+   */
+  const denominatorChanged =
+    baselineShowsTotal && diagnosis !== null
+      ? baseline.diagnosis.diagnosedCount !== diagnosis.diagnosedCount
+      : false
+
+  /**
+   * 개선폭을 둘로 쪼갠 값. 쪼갤 수 없으면 null이다.
+   *
+   * <p>{@code scored}는 <b>원래 한적도가 있던 자리들만</b>으로 잰 개선 — 날짜를 옮겼거나 예측 있는 곳으로
+   * 바꿔 실제로 나아진 몫이다. {@code dropped}는 예상 혼잡 자료가 없는 칸이 분모에서 빠져 올라 보이는 몫이다.
+   * 둘을 더하면 위에 적힌 개선폭이 된다 — 화면이 그 등식을 그대로 보여준다.
+   *
+   * <p>색은 {@code scored}에만 준다. {@code dropped}는 잰 것이 아니라 <b>분모가 달라져 생긴 차이</b>라
+   * 회색으로 둔다.
+   */
+  const split = (() => {
+    const commonBase = currentDiagnosis(baselineOnCommon)?.totalQuietness ?? null
+    if (!denominatorChanged || commonBase === null || total === null || baselineTotal === null) {
+      return null
+    }
+    return { scored: total - commonBase, dropped: commonBase - baselineTotal }
+  })()
+
+  /** 부호를 붙인 표시. 0은 부호 없이 적는다 — "+0"은 오른 것처럼 읽힌다. */
+  const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`)
 
   /*
     총점을 못 보여줄 때 대신 펴는 한 줄. 셀 수 있는 것만 말한다.
@@ -571,10 +623,39 @@ export function DiagnosisPage() {
               {improvement !== 0 && baselineTotal !== null && (
                 <p className="m-0 text-center text-[13px] sm:text-left">
                   원안 {baselineTotal} → 지금{' '}
-                  <strong className={improvement > 0 ? 'text-quiet-deep' : ''}>
-                    {total}
-                    {improvement > 0 ? ` (+${improvement})` : ` (${improvement})`}
-                  </strong>
+                  {/*
+                    ⚠️ <b>분모가 달라졌으면 개선폭을 둘로 쪼개 적는다</b> (2026-09-16).
+
+                    "(+4 +10)" — 앞은 <b>원래 한적도가 있던 자리들</b>로 잰 실제 개선이고,
+                    뒤는 예상 혼잡 자료가 없는 칸이 분모에서 빠져 올라 보이는 몫이다. 둘을 더하면
+                    괄호 앞의 총점 변화가 된다.
+
+                    <p>색은 앞엣것에만 준다. 뒤엣것은 잰 값이 아니라 분모가 달라져 생긴 차이라
+                    회색으로 둔다 — 초록으로 칠하면 잰 적 없는 개선을 축하하게 된다.
+
+                    <p>쪼갤 수 없을 때(재진단이 아직 안 왔거나 자리가 모자랄 때)는 한 덩어리로 적되
+                    색만 물린다. 숫자를 감추지는 않는다 — 이 화면은 바꿔 보며 결과를 확인하는 자리라
+                    값이 사라지면 방금 누른 것이 어떻게 됐는지 알 수 없다.
+                  */}
+                  {split !== null ? (
+                    <>
+                      <strong className="text-fg">{total}</strong>{' '}
+                      <span className="text-hint">(</span>
+                      <strong className={split.scored > 0 ? 'text-quiet-deep' : 'text-hint'}>
+                        {signed(split.scored)}
+                      </strong>{' '}
+                      <span className="text-hint">{signed(split.dropped)})</span>
+                    </>
+                  ) : (
+                    <strong
+                      className={
+                        improvement > 0 && !denominatorChanged ? 'text-quiet-deep' : 'text-hint'
+                      }
+                    >
+                      {total}
+                      {improvement > 0 ? ` (+${improvement})` : ` (${improvement})`}
+                    </strong>
+                  )}
                 </p>
               )}
               {dateMoved && state.baseline && (
@@ -1198,21 +1279,21 @@ export function DiagnosisPage() {
                           이건 잘못된 상태가 아니라 우리가 아직 매기지 못한 자리일 뿐이다.
                         */}
                         {/*
-                          바꾼 자리가 점수 없는 곳이면 <b>어디서 골랐는지</b>가 사유보다 먼저다 (2026-09-15).
-                          발견 카드로 바꾼 자리에 "예상 혼잡 정보가 없는 장소예요"만 서면, 방금 서비스가
-                          권한 곳을 서비스가 모르는 곳이라 말하는 셈이다. 근처 목록(밥집)도 같은 줄로 갈라 둔다.
+                          바꾼 자리가 점수 없는 곳이면 <b>어디서 골랐는지</b>를 밝히던 자리다 (2026-09-15).
+
+                          ⚠️ <b>발견 카드로 바꾼 자리는 그 말을 걷었다</b> (2026-09-16). "이런 곳도 있어요에서
+                          발견한 곳" → "새로 발견한 곳"으로 줄이다가, 결국 사용자가 이 칸에서 알아야 할 것은
+                          <b>예상 혼잡을 매기지 못했다</b>는 사실 하나뿐이라는 결론이 났다. 어디서 골랐는지는
+                          방금 자기가 누른 것이라 이미 안다. 그래서 서버가 주는 사유 문구를 그대로 쓴다 —
+                          같은 사실을 화면마다 다른 말로 적지 않는다.
+
+                          <p>근처 목록(밥집)은 남겨 둔다. 그쪽은 <b>서버가 침묵하는</b> 분류(예측 대상이 아님)라
+                          아무 말도 서지 않는데, 방금 바꾼 자리가 조용히 비면 무슨 일이 일어난 것인지 알 수 없다.
                         */}
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
                           const evidence =
                             swapped && slot.quietness === null ? recallSwapEvidence(slot.place.id) : null
-                          if (evidence?.kind === 'discovery') {
-                            return (
-                              <p className="bg-brand-tint text-brand-deep rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
-                                "이런 곳도 있어요"에서 발견한 곳 · 예상 혼잡 자료는 없어요
-                              </p>
-                            )
-                          }
                           if (evidence?.kind === 'nearby') {
                             return (
                               <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
@@ -1226,6 +1307,30 @@ export function DiagnosisPage() {
                             </p>
                           ) : null
                         })()}
+
+                        {/*
+                          성수기에 크게 붐비는 곳이라는 <b>보조 문구 한 줄</b> (2026-09-16).
+
+                          ■ 왜 이 줄이 있나
+                          집중률은 관광지마다 <b>자기 최성수기를 100으로 둔 상대값</b>이다. 그래서 큰 곳의
+                          한적도 70과 작은 곳의 한적도 70이 같은 사람 수를 뜻하지 않는다 — 성수기에 크게
+                          붐비는 곳이라면 평소에도 사람이 있을 수 있는데, 화면에는 "한적"으로만 보인다.
+                          실측에서 규모가 대형이면서 평소엔 보통·한적으로 보이는 곳이 <b>73곳</b>이었다
+                          (analysis/concentration-curve/RESULTS.md 보강 2).
+
+                          ■ 그런데 "실제로는 붐빈다"고 고쳐 말하지는 않는다
+                          그날의 절대 인원 자료가 우리에게 없다. 그래서 <b>우리가 실제로 계산한 것</b>
+                          (이 장소의 예측 진폭)만 덧붙인다. 붙일지 말지는 서버가 정하고 문장도 서버가 만든다 —
+                          화면은 값이 왔는지만 본다.
+
+                          ⚠️ <b>배지·점수·색을 건드리지 않는다.</b> 이 줄이 있어도 한적도 79는 한적이다.
+                          그래서 경고색을 쓰지 않고 회색으로 조용히 둔다 — 위 "자료 없음" 안내와 같은 무게다.
+                        */}
+                        {slot.peakSeasonNote && (
+                          <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
+                            {slot.peakSeasonNote}
+                          </p>
+                        )}
 
                       </div>
 

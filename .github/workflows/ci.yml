@@ -77,7 +77,7 @@ jobs:
       # 셋을 따로 돌린다. 한 줄로 묶으면 어디서 깨졌는지 로그를 뒤져야 한다.
       - name: 타입 검사
         working-directory: frontend
-        run: npx tsc --noEmit
+        run: npx tsc -b
 
       - name: 린트
         working-directory: frontend

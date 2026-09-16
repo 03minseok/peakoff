@@ -78,6 +78,17 @@ public record RegionForecast(
 		return rate == null ? OptionalDouble.empty() : OptionalDouble.of(rate);
 	}
 
+	/**
+	 * 그 이름의 <b>창 전체 시계열</b>. 없으면 빈 맵.
+	 *
+	 * <p>{@link #rateOf(String, LocalDate)}가 하루씩 묻는 자리라면 이쪽은 <b>모양을 보는</b> 자리다 —
+	 * 이 장소가 창 안에서 얼마나 오르내리는지({@code SeasonSwing})를 재려면 날짜를 하나씩 물어서는 알 수 없다.
+	 * 이미 받아 둔 지역 예측을 그대로 꺼내므로 공사 호출이 늘지 않는다.
+	 */
+	public Map<LocalDate, Double> seriesOf(String apiPlaceName) {
+		return ratesByName.getOrDefault(apiPlaceName, Map.of());
+	}
+
 	/** 그 이름이 예측 대상 목록에 있는지. 날짜와 무관하다. */
 	public boolean hasPlace(String apiPlaceName) {
 		return ratesByName.containsKey(apiPlaceName);

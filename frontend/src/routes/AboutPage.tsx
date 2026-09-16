@@ -277,13 +277,13 @@ function Intro() {
           to="/plan"
           className={`${PRIMARY_BUTTON} inline-flex items-center justify-center gap-1.5 no-underline sm:w-auto sm:px-7`}
         >
-          PEAKOFF 시작하기 <ArrowRight size={15} />
+          코스 짜러 가기 <ArrowRight size={15} />
         </Link>
         <Link
           to="/recommend"
-          className={`${SECONDARY_BUTTON} inline-flex items-center justify-center no-underline sm:px-6`}
+          className={`${SECONDARY_BUTTON} inline-flex items-center justify-center gap-1.5 no-underline sm:px-6`}
         >
-          어디로 갈지부터 찾아보기
+          코스 발견 하기 <ArrowRight size={15} />
         </Link>
       </div>
       <p className="text-hint m-0 text-[10.5px] font-semibold tracking-[0.2em]">
@@ -969,7 +969,26 @@ function Impact() {
 function Ending() {
   return (
     <section aria-labelledby="about-ending" className="flex flex-col gap-6">
-      <Reveal className="bg-fg rounded-card flex flex-col items-center gap-7 px-6 py-14 text-center md:py-20">
+      <Reveal className="bg-fg rounded-card relative isolate flex flex-col items-center gap-7 overflow-hidden px-6 py-14 text-center md:py-20">
+        {/*
+          진단 결과 화면의 마무리 카드와 같은 장치 — 모서리에서 비어져 들어오는 틸 원 셋.
+          글이 앉는 가운데는 비우고 네 모서리에서만 카드를 물들여, 가운데 정렬한 글의 대비를
+          건드리지 않는다. 원이 카드 밖으로 나가야 동그라미가 아니라 빛으로 읽히므로
+          overflow-hidden이 자른다. 크기·옅기를 달리해 같은 원을 복사한 것으로 보이지 않게 한다.
+          색은 토큰(bg-brand/…)이다 — 팔레트를 고치면 함께 따라온다.
+        */}
+        <span
+          aria-hidden="true"
+          className="bg-brand/16 pointer-events-none absolute -z-10 -top-12 -right-10 h-40 w-40 rounded-full lg:h-52 lg:w-52"
+        />
+        <span
+          aria-hidden="true"
+          className="bg-brand/8 pointer-events-none absolute -z-10 -bottom-14 -left-10 h-36 w-36 rounded-full lg:h-48 lg:w-48"
+        />
+        <span
+          aria-hidden="true"
+          className="bg-brand/6 pointer-events-none absolute -z-10 -top-16 left-1/4 h-24 w-24 rounded-full lg:h-32 lg:w-32"
+        />
         <p className="m-0 flex items-center gap-2.5">
           <span className="text-brand font-mono text-[11px] font-semibold tabular-nums">07</span>
           <span className="text-[11px] font-semibold tracking-[0.16em] text-white/60">FOR A BETTER TOMORROW</span>
@@ -998,13 +1017,13 @@ function Ending() {
             to="/plan"
             className={`${PRIMARY_BUTTON} inline-flex items-center justify-center gap-1.5 no-underline`}
           >
-            PEAKOFF 시작하기 <ArrowRight size={15} />
+            코스 짜러 가기 <ArrowRight size={15} />
           </Link>
           <Link
             to="/recommend"
-            className={`${SECONDARY_BUTTON} grid w-full place-items-center no-underline`}
+            className={`${SECONDARY_BUTTON} inline-flex w-full items-center justify-center gap-1.5 no-underline`}
           >
-            어디로 갈지부터 찾아보기
+            코스 발견 하기 <ArrowRight size={15} />
           </Link>
         </div>
       </Reveal>

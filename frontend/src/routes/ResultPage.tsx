@@ -13,7 +13,7 @@ import {
   SECONDARY_BUTTON,
 } from '../components/styles'
 import { regionNameOf } from '../constants/regions'
-import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
+import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { saveCourse, updateCourse } from '../services/api'
 import { recallPlaces } from '../services/placeCache'
 import { useTrip } from '../state/tripContext'
@@ -302,6 +302,36 @@ export function ResultPage() {
   const original = useDiagnosis(state.baseline?.plan ?? null, state.baseline?.days ?? null)
   const improved = useDiagnosis(plan, state.days)
 
+  /**
+   * 양쪽에서 <b>모두 점수가 매겨진 자리</b>만 남긴 원안. 분모가 달라졌을 때만 만든다.
+   *
+   * <p>예측 없는 곳으로 바꾸면 총점끼리는 못 맞대지만, <b>남은 칸들은 여전히 맞댈 수 있다.</b>
+   * 원안을 같은 자리들로만 다시 진단해 오면 분모가 같아져 날짜 이동·예측 있는 곳끼리의 교체 효과가
+   * 그대로 살아난다 — 발견 카드 하나를 받았다고 날짜를 옮겨 얻은 개선까지 사라질 이유는 없다.
+   *
+   * <p>⚠️ <b>평균은 여전히 서버가 낸다.</b> 화면은 "어느 자리를 맞댈지"만 고르고 진단을 한 번 더 부른다 —
+   * 프론트가 점수를 만들지 않는다는 규칙을 그대로 지킨다. 진단은 받아 둔 예측 위에서 도는 계산이라
+   * 공사 호출이 늘지 않는다.
+   *
+   * <p>개선안에서 점수가 매겨진 자리가 <b>원안에서도 전부 매겨졌을 때만</b> 성립한다.
+   * 그래야 개선안 총점이 곧 공통 자리의 평균이라 한 번만 더 부르면 된다.
+   * 아니면(예측 없던 자리를 예측 있는 곳으로 바꾼 드문 경우) 견주지 않는다.
+   */
+  const commonDays = useMemo(
+    () => commonScoredDays(currentDiagnosis(original), currentDiagnosis(improved)),
+    [original, improved],
+  )
+
+  /*
+    분모가 같을 때는 부르지 않는다({@code commonDays}가 null이면 훅이 idle이다).
+    즉 <b>발견 카드를 받은 코스에서만</b> 진단이 한 번 더 나간다.
+  */
+  const baselineOnCommon = useDiagnosis(
+    commonDays ? (state.baseline?.plan ?? null) : null,
+    commonDays,
+  )
+
+
   /*
    * 로그인·가입을 마치고 돌아온 경우 시트를 연 채로 시작한다.
    * 그 화면들이 "돌아와 바로 저장할 수 있어요"라고 약속하고 보냈다.
@@ -445,12 +475,33 @@ export function ResultPage() {
   const showBefore = ready && beforeDiagnosis.totalPresentable
   const showAfter = ready && afterDiagnosis.totalPresentable
 
+  /**
+   * 평균을 낸 <b>칸 수가 달라졌는가</b>. 달라졌으면 두 총점은 다른 분모의 값이다.
+   *
+   * <p>예측 자료가 없는 곳(발견 카드·근처 목록)으로 바꾸면 그 칸이 <b>분모에서 빠진다.</b>
+   * 사람이 바꾸는 자리는 대개 가장 붐비는 칸이라, 제일 낮은 점수가 평균에서 사라지면서
+   * 총점이 저절로 오른다 — <b>코스가 한적해진 것이 아니라 못 매긴 칸이 하나 는 것</b>이다.
+   *
+   * <p>크기가 작지 않다. 무작위 6칸 코스 20,000개에서 가장 붐비는 칸 하나를 예측 없는 곳으로
+   * 바꿔 보니 <b>99.6%가 올랐고 중앙값이 +4, 43.1%가 +5 이상</b>이었다(2026-09-16 실측,
+   * {@code analysis/concentration-curve/}). +5는 PLACE OFF가 "권할 만하다"고 부르는 최소 개선폭이라,
+   * 아무것도 재지 않고 얻는 상승이 우리가 의미 있다고 부르는 값과 같은 크기로 뜬다.
+   *
+   * <p>⚠️ {@code totalPresentable}로는 걸러지지 않는다 — 6칸 중 5칸이면 83%라 늘 통과한다.
+   */
+  const denominatorChanged =
+    ready && beforeDiagnosis.diagnosedCount !== afterDiagnosis.diagnosedCount
+
   /*
-    <b>양쪽 다 보여줄 수 있을 때만 견준다.</b> 한쪽이라도 근거가 얇으면 그 차이가
+    <b>양쪽 다 보여줄 수 있고 분모가 같을 때만 견준다.</b> 한쪽이라도 근거가 얇으면 그 차이가
     코스가 나아진 것인지 진단된 칸 수가 달라진 것인지 가릴 수 없다 —
     이 화면은 발표에서 가리킬 자리라, 설명할 수 없는 숫자를 세워 둘 수 없다.
+
+    ⚠️ 날짜를 옮긴 코스(TIME OFF)와 예측 있는 곳끼리 바꾼 코스는 분모가 그대로라
+    <b>예전과 똑같이</b> 개선폭이 뜬다. 접는 것은 분모가 움직인 경우뿐이다.
   */
-  const comparable = showBefore && showAfter && beforeTotal !== null && afterTotal !== null
+  const comparable =
+    showBefore && showAfter && beforeTotal !== null && afterTotal !== null && !denominatorChanged
   /*
     ⚠️ <b>견주지 않기로 했으면 0도 쓰지 않는다.</b>
 
@@ -460,7 +511,20 @@ export function ResultPage() {
 
     없는 값은 null로 두고, 문장과 타일이 각자 비켜간다.
   */
-  const gain = comparable ? afterTotal - beforeTotal : null
+  const commonBase = currentDiagnosis(baselineOnCommon)?.totalQuietness ?? null
+
+  /**
+   * 공통 자리 기준 개선폭. 분모를 맞춘 값이라 <b>총점 대신 이 값을 쓴다.</b>
+   *
+   * <p>순수하게 장소만 바꾼 코스에서는 0이다 — 남은 칸들은 날짜도 장소도 그대로라
+   * 평균이 움직일 이유가 없다. <b>그게 사실이고</b>, 예전에 뜨던 +5는 분모가 줄어 생긴 값이었다.
+   */
+  const commonGain =
+    !comparable && showAfter && afterTotal !== null && commonBase !== null
+      ? afterTotal - commonBase
+      : null
+
+  const gain = comparable ? afterTotal - beforeTotal : commonGain
 
   // 날짜 이동과 장소 교체는 서로 다른 회피 경로다. 무엇을 해서 나아졌는지
   // 구분해 보여줘야 "왜 좋아졌는지"가 화면에 남는다.
@@ -485,6 +549,40 @@ export function ResultPage() {
     `${regionNameOf(plan.region)} ${
       plan.nights === 0 ? '당일치기' : `${plan.nights}박 ${plan.nights + 1}일`
     }`.trim()
+
+  /**
+   * 예측 자료가 없는 곳(발견 카드·근처 목록)으로 바꾼 자리들.
+   *
+   * <p>이 자리들이 총점의 분모를 줄인다. 대신 <b>무엇을 했는지는 셀 수 있다</b> —
+   * 숫자가 0이거나 없는 자리에 "한 일"을 적어 두는 것은 없는 개선을 지어내는 것과 다르다.
+   */
+  const unforecastSwaps = changes.filter((change) => change.after.quietness === null)
+
+  /**
+   * 그중 <b>원래 붐비던</b> 자리. 사용자가 실제로 한 일이 여기 있다.
+   *
+   * <p>⚠️ 바꾼 곳이 더 한적하다고 말하지 않는다 — 그 곳의 예측이 없어서 모른다.
+   * 말할 수 있는 것은 <b>비운 자리가 붐빌 것으로 예측됐다</b>는 사실뿐이다.
+   */
+  const crowdedSwapped = unforecastSwaps.filter(
+    (change) => change.before.level === 'CROWDED' && change.before.quietness !== null,
+  )
+
+  const swappedOutNote =
+    crowdedSwapped.length === 0
+      ? null
+      : crowdedSwapped.length === 1
+        ? `붐비던 자리 1곳(한적도 ${crowdedSwapped[0].before.quietness})을 새로운 곳으로 바꿨어요.`
+        : `붐비던 자리 ${crowdedSwapped.length}곳을 새로운 곳으로 바꿨어요.`
+
+  /**
+   * 총점을 <b>공통 자리로 다시 견줬는가</b>. 타일 라벨에 모수를 적을지 가른다.
+   *
+   * <p>⚠️ 예전에는 이 자리에 문장이 있었다("예상 혼잡 자료가 없는 장소가 코스에 포함돼 있어요").
+   * 걷어냈다 — 타일 라벨의 모수("한적도 (5곳)")가 같은 것을 이미 말하고, 진단 화면에서는 그 칸마다
+   * 사유가 적혀 있다. 축하 자리에 설명을 겹쳐 두면 정작 무엇을 했는지가 그 사이에 묻힌다.
+   */
+  const commonBasis = commonGain !== null && commonDays !== null
 
   const crowdedBefore = beforeDiagnosis
     ? beforeDiagnosis.slots.filter((slot) => slot.level === 'CROWDED').length
@@ -529,8 +627,15 @@ export function ResultPage() {
     설명 문단과 짝지어 두는데(DiagnosisPage의 !showTotal 갈래) 이 화면만 맨점을 찍고 있었다.
   */
   const comparisonGap =
-    !comparable && beforeDiagnosis !== null && afterDiagnosis !== null
+    !comparable && gain === null && beforeDiagnosis !== null && afterDiagnosis !== null
       ? /*
+          ⚠️ <b>분모가 달라진 것이 먼저다.</b> 양쪽 다 숫자를 보여줄 수 있는데도 안 견주는
+          유일한 경우라, 사유를 말하지 않으면 개선폭 칸만 조용히 사라진다.
+          두 수를 함께 적는 이유는 {@link gapReason}과 같다 — 모수를 밝히면 사용자가 직접 검산할 수 있다.
+        */
+        showBefore && showAfter && denominatorChanged
+        ? `예측 자료로 매긴 칸이 원안 ${beforeDiagnosis.diagnosedCount}곳 · 개선안 ${afterDiagnosis.diagnosedCount}곳으로 달라요.`
+        : /*
           ⚠️ <b>바꾼 것이 없으면 두 코스는 같은 코스다.</b> 그때 원안과 개선안을
           따로 설명하면 <b>같은 문장이 두 번</b> 나가고, 읽는 사람은 서로 다른 두 사정이
           있다고 읽는다. 한 번만 말하고 이름도 나누지 않는다.
@@ -627,8 +732,23 @@ export function ResultPage() {
       ? '🌿 지금 여행, 그대로도 좋아요'
       : summary.length === 0
       ? '원안 그대로입니다'
-      : gain === null
-        ? `${summary.join(' · ')} · 총점은 견주지 않았어요`
+      : /*
+          ⚠️ <b>못 견준 코스에서도 제목은 사용자가 한 일을 말한다</b> (2026-09-16).
+
+          예측 없는 곳으로 바꾸면 분모가 달라져 총점을 맞대지 않는데, 그때 제목까지
+          "총점은 견주지 않았어요"가 되면 <b>방금 서비스가 권한 발견</b>이 못 한 일처럼 읽힌다.
+          숫자를 못 재는 것과 한 일이 없는 것은 다르다 — <b>제목은 한 일, 숫자는 잴 수 있을 때만</b>이다.
+
+          <p>"N곳 발견했어요"는 개선폭이 아니라 <b>센 것</b>이라 분모와 무관하게 참이다.
+          못 견줬다는 사실은 바로 아래 본문({@code comparisonGap})이 이유까지 함께 말한다.
+          축하 장치({@code celebrating})는 그대로 꺼져 있다 — 잰 적 없는 개선을 칩으로 세우지 않는다.
+
+          <p>⚠️ <b>견줄 수 있는데 내려간 코스는 그대로 내려갔다고 말한다.</b> 아래 gain 갈래를 건드리지 않는다.
+        */
+        gain === null || (gain === 0 && unforecastSwaps.length > 0)
+        ? changes.length > 0
+          ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
+          : `${summary.join(' · ')} · 총점은 견주지 않았어요`
         : gain > 0
           ? changes.length > 0
             ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
@@ -647,11 +767,20 @@ export function ResultPage() {
     남는 것은 <b>화면의 다른 것으로는 알 수 없는 말</b>뿐이다 —
     왜 못 견줬는지, 다음에 무엇을 할 수 있는지, 그리고 이 서비스가 무엇을 했는지.
   */
+  /**
+   * 기본 갈래 본문에 앞세울 줄들.
+   *
+   * <p>숫자로 못 담은 한 일을 적는다({@code swappedOutNote}). 없으면 예전 그대로 축하 문장만 남는다.
+   */
+  const extraBodyLines = [swappedOutNote].filter((line): line is string => line !== null)
+
   const heroBodyDefault =
     comparisonGap !== null
       ? [
           comparisonGap,
           '그래서 두 총점은 견주지 않았어요.',
+          // 숫자를 못 재도 <b>한 일</b>은 말할 수 있다. 붐비던 자리를 비운 것은 센 사실이다.
+          swappedOutNote,
           // 바꾼 것도 없고 견주지도 못했으면 여기서 할 일이 없다. 나갈 길을 함께 준다.
           summary.length === 0 ? noChangeHint : null,
         ]
@@ -666,7 +795,7 @@ export function ResultPage() {
             "분산에 기여했어요"라고 하면 하지 않은 일을 했다고 말하는 것이다.
             이 서비스가 심사받는 지점(오버투어리즘 완화)이라 더더욱 정직해야 한다.
           */
-          celebrating && changes.length > 0
+          extraBodyLines.length > 0 || (celebrating && changes.length > 0)
           ? /*
               ⚠️ <b>이 한 줄만 문자열이 아니라 JSX다.</b> 좁은 화면에서 쉼표 뒤를 끊으려면
               화면 폭에 따라 있고 없고가 갈리는 줄바꿈이 필요한데, 문자열에 넣은 줄바꿈 문자는
@@ -689,9 +818,19 @@ export function ResultPage() {
             */
             (
               <>
-                붐비는 곳 대신 새로운 곳을 골라,{' '}
-                <br className="sm:hidden" />
-                관광 수요 분산에 한 걸음 보탰어요.
+                {extraBodyLines.length > 0 && (
+                  <>
+                    {extraBodyLines.join('\n')}
+                    {celebrating && changes.length > 0 ? '\n' : ''}
+                  </>
+                )}
+                {celebrating && changes.length > 0 && (
+                  <>
+                    붐비는 곳 대신 새로운 곳을 골라,{' '}
+                    <br className="sm:hidden" />
+                    관광 수요 분산에 한 걸음 보탰어요.
+                  </>
+                )}
               </>
             )
           : ''
@@ -763,7 +902,16 @@ export function ResultPage() {
     ...(showAfter && afterTotal !== null
       ? [
           {
-            label: '한적도',
+            /*
+              ⚠️ <b>근거가 바뀌면 색이 아니라 라벨로 말한다</b> (2026-09-16).
+
+              공통 자리로 다시 견준 코스에서는 <b>값도 개선폭도 그 자리들만의 것</b>이라,
+              모수를 적어 두면 두 수가 한 기준 위에 선다. 색을 회색으로 돌리는 안도 있었지만
+              이 화면에서 회색은 이미 <b>내려갔다</b>는 뜻이라, 날짜를 옮겨 얻은 진짜 개선이
+              나쁜 소식으로 읽힌다 — 한 칸에서 색이 두 가지를 뜻하면 어느 쪽인지 읽히지 않는다.
+              색은 방향에만 쓴다.
+            */
+            label: commonBasis ? `한적도 (${commonDays?.flat().length ?? 0}곳)` : '한적도',
             value: `${afterTotal}`,
             /*
               <b>도착점과 이동폭을 크기로 가른다.</b> 한 문자열로 붙여 "62 (+60)"이라고
@@ -774,6 +922,11 @@ export function ResultPage() {
             // 변화가 0이면 적지 않는다. "(0)"은 뜻을 더하지 않고 자리만 차지한다
             delta:
               gain === null || gain === 0 ? undefined : `(${gain > 0 ? '+' : ''}${gain})`,
+            /*
+              ⚠️ <b>색은 방향만 뜻한다.</b> 공통 자리로 다시 견준 값도 오른 것은 오른 것이라 한적 색을 준다
+              (2026-09-16 회색 안을 실제 화면에서 보고 되돌렸다 — 옆 타일의 "붐비는 곳 (-2)"만 초록으로 남아
+              주 지표가 보조 지표보다 약해 보였다). 근거가 다르다는 사실은 <b>라벨의 모수</b>가 말한다.
+            */
             deltaTone: gain !== null && gain > 0 ? 'text-quiet-soft' : 'text-white/70',
           },
         ]

@@ -11,11 +11,14 @@ import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.congestion.domain.DiagnosisGap;
 import com.peakoff.course.domain.Course;
 import com.peakoff.course.domain.CourseSlot;
+import com.peakoff.course.domain.PeakSeasonNotice;
 import com.peakoff.course.dto.CourseDiagnosisRequest;
 import com.peakoff.course.dto.CourseDiagnosisResponse;
 import com.peakoff.global.error.NotFoundException;
 import com.peakoff.place.domain.Place;
 import com.peakoff.place.domain.PlaceCategories;
+import com.peakoff.recommendation.domain.ScaleGrade;
+import com.peakoff.recommendation.domain.ScaleGradeProvider;
 import com.peakoff.place.domain.SupportedRegion;
 import com.peakoff.place.service.PlaceService;
 
@@ -30,6 +33,7 @@ public class CourseDiagnosisService {
 
 	private final PlaceService placeService;
 	private final CongestionProvider congestionProvider;
+	private final ScaleGradeProvider scaleGradeProvider;
 	private final UsageRecorder recorder;
 
 	/**
@@ -48,7 +52,33 @@ public class CourseDiagnosisService {
 
 		// 관리자 통계의 진단 커버리지. 칸 수와 못 매긴 이유만 남고 점수는 남지 않는다.
 		recorder.diagnosed(region.slug(), course);
-		return CourseDiagnosisResponse.from(course, region.slug());
+		return CourseDiagnosisResponse.from(course, region.slug(), this::peakSeasonNoteOf);
+	}
+
+	/**
+	 * 그 칸에 "성수기에는 크게 붐비는 곳이에요" 한 줄을 붙일지.
+	 *
+	 * <p>판정 규칙은 {@link PeakSeasonNotice}에 있다. 여기서는 그 규칙이 볼 두 값을 모아 줄 뿐이다 —
+	 * 규모 등급(리소스 표)과 진폭(공사 예측). <b>점수·등급·배지는 건드리지 않는다.</b>
+	 *
+	 * <p>진단된 칸만 본다. 자료 없는 칸에는 이미 다른 안내가 서 있고, 그날의 배지를 알 수 없어
+	 * "붐빔인 날에는 붙이지 않는다"는 조건도 물어볼 수 없다.
+	 *
+	 * <p>⚠️ <b>대형 등급일 때만 진폭을 묻는다.</b> 순서를 뒤집으면 코스의 모든 칸이 예측 시계열을 훑는다 —
+	 * 캐시 안이라 호출은 늘지 않지만, 어차피 등급에서 걸릴 칸을 재는 일이라 헛일이다.
+	 * 규모를 모르는 장소(표 밖·이름 연결 실패)는 여기서 조용히 빠진다 — {@link PeakSeasonNotice} 주석 참고.
+	 */
+	private String peakSeasonNoteOf(CourseSlot slot) {
+		if (!slot.isDiagnosed()) {
+			return null;
+		}
+		ScaleGrade grade = scaleGradeProvider.gradeOf(slot.place().id());
+		if (grade != ScaleGrade.LARGE) {
+			return null;
+		}
+		return PeakSeasonNotice
+				.of(grade, congestionProvider.swingOf(slot.place().id()), slot.quietness())
+				.orElse(null);
 	}
 
 	/**

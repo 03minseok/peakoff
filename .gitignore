@@ -143,3 +143,6 @@ analysis/place-scale/b2-runs/*/snapshots/
 
 # 집중률 곡선 검토 원자료 (2026-09-15) — 집계는 RESULTS.md
 analysis/concentration-curve/snapshots/
+
+# 화면 확인용 스크린샷 (로컬)
+shots/
