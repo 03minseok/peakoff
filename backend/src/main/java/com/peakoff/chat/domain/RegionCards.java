@@ -27,7 +27,7 @@ public final class RegionCards {
 		for (int i = 0; i < picked.size(); i++) {
 			RegionProfile profile = picked.get(i);
 			boolean calm = profile.calmShare() != null && !profile.isMostlyCrowded();
-			String line = CardLineTemplate.line(interest, calm, i);
+			String line = CardLineTemplate.line(profile.region(), interest, calm, i);
 			cards.add(new RegionCard(profile.region(), line, profile.calmShare()));
 		}
 		return List.copyOf(cards);

@@ -35,8 +35,8 @@ class RegionCardsTest {
 
 		assertThat(cards).hasSize(3);
 		assertThat(cards).extracting(RegionCard::line)
-				.containsExactly("음식점이 많아요", "음식점이 많은 편이에요", "음식점이 많아요");
-		assertThat(RegionCards.of(Interest.WATER, crowded()).get(0).line()).isEqualTo("바닷가·물가 명소가 많아요");
+				.containsExactly("통영은 음식점이 많아요", "여수는 음식점이 많은 편이에요", "제주시는 음식점이 많아요");
+		assertThat(RegionCards.of(Interest.WATER, crowded()).get(0).line()).isEqualTo("통영은 바닷가·물가 명소가 많아요");
 	}
 
 	@Test
@@ -54,12 +54,12 @@ class RegionCardsTest {
 		List<RegionProfile> two = List.of(profile(SupportedRegion.TAEAN, 62, 0.4), profile(SupportedRegion.JEJU, 41, 0.4));
 		List<RegionCard> cards = RegionCards.of(Interest.WATER, two);
 
-		assertThat(lineOf(cards, SupportedRegion.TAEAN)).isEqualTo("바닷가·물가 명소가 많고, 한적한 편이에요");
-		assertThat(lineOf(cards, SupportedRegion.JEJU)).isEqualTo("바닷가·물가 명소가 많은 편이에요");
+		assertThat(lineOf(cards, SupportedRegion.TAEAN)).isEqualTo("태안은 바닷가·물가 명소가 많고, 이때 한적한 편이에요");
+		assertThat(lineOf(cards, SupportedRegion.JEJU)).isEqualTo("제주시는 바닷가·물가 명소가 많은 편이에요");
 
 		// 관심사가 없으면 한적 절만, 그것도 없으면 아무 줄도 없다
 		List<RegionCard> plain = RegionCards.of(Interest.NONE, two);
-		assertThat(lineOf(plain, SupportedRegion.TAEAN)).isEqualTo("한적한 편이에요");
+		assertThat(lineOf(plain, SupportedRegion.TAEAN)).isEqualTo("태안은 이때 한적한 편이에요");
 		assertThat(lineOf(plain, SupportedRegion.JEJU)).isNull();
 
 		// 문장은 자료 사정을 말하지 않는다
@@ -73,21 +73,22 @@ class RegionCardsTest {
 		List<RegionProfile> two = List.of(profile(SupportedRegion.TAEAN, 62, 0.4), profile(SupportedRegion.TONGYEONG, 60, 0.4));
 
 		assertThat(RegionCards.of(Interest.WATER, two)).extracting(RegionCard::line).containsExactly(
-				"바닷가·물가 명소가 많고, 한적한 편이에요",
-				"한적한 편이고, 바닷가·물가 명소도 많아요");
+				"태안은 바닷가·물가 명소가 많고, 이때 한적한 편이에요",
+				"통영은 이때 한적한 편이고, 바닷가·물가 명소도 많아요");
 		assertThat(RegionCards.of(Interest.NONE, two)).extracting(RegionCard::line).containsExactly(
-				"한적한 편이에요",
-				"붐비는 날이 적은 편이에요");
+				"태안은 이때 한적한 편이에요",
+				"통영은 이때 붐비는 날이 적은 편이에요");
 		// 같은 입력이면 같은 문장 — 자리로 정하지 무작위가 아니다
 		assertThat(RegionCards.of(Interest.WATER, two)).isEqualTo(RegionCards.of(Interest.WATER, two));
 	}
 
 	@Test
-	@DisplayName("조사가 받침을 따른다 — 음식점이 · 바닷가·물가 명소가")
-	void subjectParticleFollowsFinalConsonant() {
-		assertThat(CardLineTemplate.line(Interest.FOOD, false, 0)).isEqualTo("음식점이 많아요");
-		assertThat(CardLineTemplate.line(Interest.CULTURE, false, 0)).isEqualTo("문화 명소가 많아요");
-		assertThat(CardLineTemplate.line(Interest.HISTORY, true, 1)).isEqualTo("한적한 편이고, 역사 유적도 많아요");
+	@DisplayName("조사가 받침을 따른다 — 가평은·제주시는 · 음식점이·명소가")
+	void particlesFollowFinalConsonant() {
+		assertThat(CardLineTemplate.line(SupportedRegion.GAPYEONG, Interest.FOOD, false, 0)).isEqualTo("가평은 음식점이 많아요");
+		assertThat(CardLineTemplate.line(SupportedRegion.JEJU, Interest.CULTURE, false, 0)).isEqualTo("제주시는 문화 명소가 많아요");
+		assertThat(CardLineTemplate.line(SupportedRegion.GAPYEONG, Interest.HISTORY, true, 1)).isEqualTo("가평은 이때 한적한 편이고, 역사 유적도 많아요");
+		assertThat(CardLineTemplate.line(SupportedRegion.GAPYEONG, Interest.NONE, true, 0)).isEqualTo("가평은 이때 한적한 편이에요");
 	}
 
 	@Test
