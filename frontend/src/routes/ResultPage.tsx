@@ -929,7 +929,7 @@ export function ResultPage() {
             */
             label: commonBasis ? `한적도 (${commonDays?.flat().length ?? 0}곳)` : '한적도',
             value: `${afterTotal}`,
-            icon: <Sprout size={24} />,
+            icon: <Sprout size={19} />,
             iconTone: 'bg-quiet/25 text-quiet-soft',
             valueTone: 'text-white',
             /*
@@ -963,7 +963,7 @@ export function ResultPage() {
           {
             label: '교체한 곳',
             value: `${changes.length}곳`,
-            icon: <Pin size={24} />,
+            icon: <Pin size={19} />,
             iconTone: 'bg-brand/20 text-brand-soft',
             valueTone: 'text-brand-soft',
           },
@@ -986,7 +986,7 @@ export function ResultPage() {
     {
       label: '붐비는 곳',
       value: `${crowdedAfter}곳`,
-      icon: <People size={24} />,
+      icon: <People size={19} />,
       iconTone: 'bg-crowded/25 text-crowded-soft',
       valueTone: 'text-crowded-soft',
       // 변화가 0이면 적지 않는다 — 한적도 칸과 같은 규칙이다
@@ -1187,24 +1187,24 @@ export function ResultPage() {
                 <p>⚠️ 이동폭을 <b>괄호에서 알약으로</b> 바꿨다. 괄호는 곁다리로 읽히는데 이 값은
                 이 화면이 말하려는 것의 절반이다. 다만 크기는 값보다 작게 둔다 — 도착점이 먼저다.
               */}
-              <div className="rounded-ui w-full border border-white/10 bg-white/5 px-1 py-4">
+              <div className="rounded-ui w-full border border-white/10 bg-white/5 px-1 py-3">
                 <div className="flex items-stretch divide-x divide-white/10">
                   {heroStats.map((stat) => (
                     <div
                       key={stat.label}
-                      className="flex min-w-0 flex-1 flex-col items-center gap-1.5 px-1.5"
+                      className="flex min-w-0 flex-1 flex-col items-center gap-1 px-1.5"
                     >
                       <span
-                        className={`grid h-12 w-12 flex-none place-items-center rounded-full ${stat.iconTone}`}
+                        className={`grid h-9 w-9 flex-none place-items-center rounded-full ${stat.iconTone}`}
                       >
                         {stat.icon}
                       </span>
-                      <span className="text-center text-[11.5px] leading-[1.35] text-white/70">
+                      <span className="text-center text-[11.5px] leading-[1.2] text-white/70">
                         {stat.label}
                       </span>
                       <span className="flex items-baseline gap-1 whitespace-nowrap">
                         <span
-                          className={`font-mono text-[19px] font-semibold lg:text-[21px] ${stat.valueTone}`}
+                          className={`font-mono text-[18px] leading-tight font-semibold lg:text-[20px] ${stat.valueTone}`}
                         >
                           {stat.value}
                         </span>
