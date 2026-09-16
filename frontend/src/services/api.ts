@@ -841,7 +841,8 @@ export function askRegionChat(question: string, signal?: AbortSignal): Promise<C
 export function fetchChatLines(
   question: string,
   interest: string | null,
-  regions: { slug: string }[],
+  // calmShare를 되돌려 보내는 이유: 한적 절이 붙는 지역은 모델 문장 대신 템플릿 한 문장이 돌아와야 한다
+  regions: { slug: string; calmShare: number | null }[],
   signal?: AbortSignal,
 ): Promise<ChatLines> {
   return apiRequest<ChatLines>('/chat/regions/lines', {

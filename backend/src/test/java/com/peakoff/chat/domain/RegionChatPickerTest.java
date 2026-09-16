@@ -35,11 +35,6 @@ class RegionChatPickerTest {
 			}
 
 			@Override
-			public Set<SupportedRegion> smallerHalf() {
-				return Set.of();
-			}
-
-			@Override
 			public Optional<YearMonth> basisMonth() {
 				return Optional.of(YearMonth.of(2026, 8));
 			}

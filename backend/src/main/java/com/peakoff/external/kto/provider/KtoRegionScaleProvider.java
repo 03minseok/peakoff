@@ -59,27 +59,8 @@ public class KtoRegionScaleProvider implements RegionScaleProvider {
 	}
 
 	@Override
-	public Set<SupportedRegion> smallerHalf() {
-		Map<SupportedRegion, Double> visitors = visitors();
-		if (visitors.size() < 2) {
-			return Set.of();
-		}
-		double median = median(visitors.values().stream().mapToDouble(Double::doubleValue).sorted().toArray());
-		return visitors.entrySet().stream()
-				.filter(entry -> entry.getValue() < median)
-				.map(Map.Entry::getKey)
-				.collect(Collectors.toUnmodifiableSet());
-	}
-
-	@Override
 	public Optional<YearMonth> basisMonth() {
 		return Optional.ofNullable(table().month());
-	}
-
-	/** 짝수 개면 가운데 둘의 평균. 관심사 필터의 중앙값과 같은 규칙이다. */
-	static double median(double[] sorted) {
-		int middle = sorted.length / 2;
-		return sorted.length % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 	}
 
 	private Map<SupportedRegion, Double> visitors() {

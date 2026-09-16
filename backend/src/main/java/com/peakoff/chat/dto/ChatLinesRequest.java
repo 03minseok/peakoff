@@ -14,8 +14,8 @@ import jakarta.validation.constraints.Size;
  * 기억해 두면 세션이 생기고, "완성된 답을 캐시하지 않는다"는 규칙과도 부딪힌다.
  *
  * <p>⚠️ 여기 담긴 값으로 <b>카드의 숫자를 다시 그리지 않는다.</b> 화면이 보낸 것이라 믿을 수
- * 없고, 믿을 필요도 없다 — 돌아가는 것은 문장뿐이다. {@code quietShare}는 문장의 말투를
- * 고르는 데만 쓰인다("평소보다 한적한 곳이 많은 편" / "…많지는 않은 편").
+ * 없고, 믿을 필요도 없다 — 돌아가는 것은 문장뿐이다. {@code calmShare}는 문장에 한적 절을 붙일지
+ * 정하는 데만 쓰인다 — 한적 절이 붙는 지역은 모델 문장 대신 템플릿 한 문장이 돌아온다.
  */
 public record ChatLinesRequest(
 
@@ -34,6 +34,8 @@ public record ChatLinesRequest(
 	/** 앞 응답의 카드 하나. 화면이 그대로 옮겨 담는다 */
 	public record Region(
 			@NotBlank(message = "지역이 필요합니다.")
-			String slug) {
+			String slug,
+			/** 앞 응답 카드의 {@code calmShare}. 없으면 한적 절 없이 문장을 쓴다 */
+			Integer calmShare) {
 	}
 }

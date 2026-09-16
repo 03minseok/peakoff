@@ -224,7 +224,7 @@ export function RegionChat() {
       written = await fetchChatLines(
         question,
         answer.interestCode,
-        answer.cards.map((card) => ({ slug: card.region })),
+        answer.cards.map((card) => ({ slug: card.region, calmShare: card.calmShare })),
       )
     } catch {
       // 카드는 이미 서 있다. 문장이 안 왔을 뿐이라 사용자에게 알릴 것이 없다.
@@ -734,15 +734,12 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           className="bg-surface shadow-rest w-full overflow-hidden rounded-[16px] rounded-tl-[5px]"
         >
           {/*
-            ■ 숫자를 적지 않는다 (2026-09-15)
+            ■ 자료는 뒤에서 돌고, 카드는 결론만 말한다 (2026-09-16, 사용자 결정)
 
-            "한적 20%" 막대가 있었다. 카드의 목표가 지역끼리 차이를 보이는 것이 아니라 <b>사람이 덜 몰리는 지역을
-            추천하는 것</b>이 되면서 숫자가 할 일이 없어졌고, 좁은 기간에는 오히려 빈약해 보였다. 그리고 "붐비지 않음 75%"
-            같은 숫자는 사용자가 읽지 못한다 — 무엇의 75%인지, 좋은 값인지 알 수 없다.
-
-            <p>남은 것은 <b>확인한 사실 두 줄</b>이다. 관심사 줄은 그 분류의 몫이 중앙값 이상이라 통과한 사실,
-            방문 규모 줄은 공사 방문자 수(기준월 실적)가 중앙값 아래라는 사실. 둘 다 없으면 이름만 선다 —
-            지어낸 줄로 채우지 않는다.
+            "한적 20%" 막대(9/15에 걷음), "N월 방문 규모가 작은 편" 줄(9/16에 걷음)처럼 자료 사정을 적던 자리를
+            전부 비웠다. 남은 것은 <b>한 문장</b>("바닷가·물가 명소가 많고, 한적한 편이에요")과 이름 옆 막대다.
+            문장의 두 절은 각각 서버가 확인한 사실(관심사 몫 중앙값 이상 · 붐비지 않는 관측 과반)에서 온다.
+            말할 사실이 없으면 이름만 선다 — 지어낸 줄로 채우지 않는다.
           */}
           <div className="flex flex-col gap-1 p-3">
             {/*
@@ -761,10 +758,6 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
             </div>
             {card.line && (
               <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>
-            )}
-            {/* 방문 규모 줄은 강조 없이 본문색 — 관심사 줄과 같은 급의 사실이다(2026-09-16) */}
-            {card.scaleLine && (
-              <p className="text-fg m-0 text-[12.5px] leading-[1.5] break-keep">{card.scaleLine}</p>
             )}
           </div>
 

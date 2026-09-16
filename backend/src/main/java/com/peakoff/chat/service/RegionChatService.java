@@ -214,10 +214,10 @@ public class RegionChatService {
 		 * 이 경로는 새로 만든 것이 아니라 <b>이미 있던 길</b>이다 — 하루 상한이 닳으면 지금도
 		 * 이렇게 답한다. 모델 문장은 화면이 {@code /regions/lines}로 따로 받아 조용히 갈아끼운다.
 		 */
-		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of(), fewVisitors(), scaleMonth());
+		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of());
 		/*
-		 * 시제를 갈라 말한다(2026-09-16). 앞말은 물어본 기간의 <b>예측</b>, 카드의 규모 줄과 출처 줄은
-		 * 방문자 수의 <b>기준월 실적</b>이다. 뺀 지역은 실제로 뺐을 때만 이름을 실어 화면이 그 이유를 말한다.
+		 * 자료 사정(뺀 지역·방문자 수 기준월)은 응답에 남기되 화면은 읽지 않는다(2026-09-16, 사용자 결정).
+		 * 서버가 무엇을 했는지의 기록이고, 개발용 확인 경로가 같은 것을 보인다.
 		 */
 		List<String> excluded = selection.excludedLarge().stream().map(SupportedRegion::shortName).toList();
 		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), moreLines(interest),
@@ -252,15 +252,15 @@ public class RegionChatService {
 			return ChatLinesResponse.empty();
 		}
 		List<RegionCard> cards = RegionCards.of(
-				interest, profiles, writeLines(request.question(), interest, profiles), fewVisitors(), scaleMonth());
+				interest, profiles, writeLines(request.question(), interest, profiles));
 		return ChatLinesResponse.of(cards);
 	}
 
 	/**
 	 * 화면이 돌려보낸 지역을 문장 쓰기에 필요한 만큼만 되살린다.
 	 *
-	 * <p>{@code shares}는 비운다 — 관심사로 거르는 일은 이미 끝났고, 문장 프롬프트는
-	 * 지역 이름과 "한적한 곳이 많은 편인가"만 본다. 모르는 slug는 조용히 버린다.
+	 * <p>{@code shares}는 비운다 — 관심사로 거르는 일은 이미 끝났다. {@code calmShare}는 화면이 되돌려
+	 * 보낸 값 그대로다 — 한적 절을 붙일지만 정하고, 숫자를 다시 그리는 데는 쓰지 않는다. 모르는 slug는 조용히 버린다.
 	 */
 	private static List<RegionProfile> profilesOf(List<ChatLinesRequest.Region> regions) {
 		List<RegionProfile> profiles = new java.util.ArrayList<>();
@@ -268,7 +268,7 @@ public class RegionChatService {
 			try {
 				profiles.add(new RegionProfile(
 						SupportedRegion.fromSlug(region.slug()), Map.of(),
-						null, 0));
+						region.calmShare(), 0));
 			}
 			catch (RuntimeException e) {
 				// 화면이 보낸 값이라 못 믿는다. 하나가 이상해도 나머지 문장은 나가야 한다.
@@ -300,12 +300,7 @@ public class RegionChatService {
 		return !picked.isEmpty() && picked.stream().allMatch(RegionProfile::isMostlyCrowded);
 	}
 
-	/** 카드가 "N월 방문 규모가 작은 편"이라고 말해도 되는 지역. 체급 자료가 없으면 빈 집합. */
-	private Set<SupportedRegion> fewVisitors() {
-		return scaleProvider.map(RegionScaleProvider::smallerHalf).orElse(Set.of());
-	}
-
-	/** 방문 규모의 기준월. 자료가 없으면 {@code null} — 카드 줄은 달을 빼고, 출처 줄은 방문자 수를 적지 않는다. */
+	/** 방문 규모의 기준월. 자료가 없으면 {@code null}. */
 	private YearMonth scaleMonth() {
 		return scaleProvider.flatMap(RegionScaleProvider::basisMonth).orElse(null);
 	}

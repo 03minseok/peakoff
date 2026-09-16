@@ -1,6 +1,5 @@
 package com.peakoff.chat.domain;
 
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,40 +33,31 @@ public final class RegionCards {
 	}
 
 	/**
-	 * @param interest    질문의 관심사. 없으면 관심사 줄이 없다
-	 * @param picked      뽑힌 순서의 지역
-	 * @param llmLines    모델이 쓴 관심사 문장. 검증에 걸리면 템플릿이 선다
-	 * @param fewVisitors 방문 규모가 중앙값 아래인 지역 — 이 지역에만 방문 규모 줄이 붙는다
-	 * @param scaleMonth  그 방문 규모가 어느 달의 실적인지. 모르면 {@code null}
+	 * @param interest 질문의 관심사. 없으면 관심사 절이 없다
+	 * @param picked   뽑힌 순서의 지역. {@code calmShare}가 한적 절을 정한다
+	 * @param llmLines 모델이 쓴 관심사 문장. 검증에 걸리면 템플릿이 선다.
+	 *                 <b>한적 절이 붙는 지역에는 쓰지 않는다</b> — 모델은 혼잡 정보를 받지 않으므로 그 절을 쓸 수 없고,
+	 *                 모델 문장 뒤에 절을 이어 붙이면 문법이 깨진다. 그 지역은 템플릿 한 문장이다
 	 */
 	public static List<RegionCard> of(Interest interest, List<RegionProfile> picked,
-			Map<SupportedRegion, String> llmLines, Set<SupportedRegion> fewVisitors, YearMonth scaleMonth) {
-		String template = CardLineTemplate.interestLine(interest);
+			Map<SupportedRegion, String> llmLines) {
+		boolean hasInterest = interest != null && interest.filtersRegions();
 		List<RegionCard> cards = new ArrayList<>();
 		for (RegionProfile profile : picked) {
-			boolean fewVisited = fewVisitors != null && fewVisitors.contains(profile.region());
-			String line = null;
-			CardLineSource source = null;
-			String scaleLine = null;
-			if (template != null && fewVisited) {
-				/*
-				 * 두 사실을 한 문장으로(2026-09-16). 이 자리에서는 모델 문장을 쓰지 않는다 — 모델은 방문 규모를
-				 * 모르고(넘기지 않는다), 남이 쓴 문장 뒤에 절을 이어 붙이면 문법이 깨진다. 템플릿이 한 문장을 맡는다.
-				 * /lines 경로도 같은 규칙을 지나므로 갈아끼워도 같은 문장이 돌아온다.
-				 */
-				line = CardLineTemplate.combinedLine(interest, scaleMonth);
-				source = CardLineSource.TEMPLATE;
-			}
-			else if (template != null) {
+			boolean calm = profile.calmShare() != null && !profile.isMostlyCrowded();
+			String line;
+			CardLineSource source;
+			if (hasInterest && !calm) {
 				String written = llmLines == null ? null : llmLines.get(profile.region());
 				boolean usable = isUsable(written, profile.region());
-				line = usable ? written.strip() : template;
+				line = usable ? written.strip() : CardLineTemplate.line(interest, false);
 				source = usable ? CardLineSource.LLM : CardLineSource.TEMPLATE;
 			}
-			else if (fewVisited) {
-				scaleLine = CardLineTemplate.fewVisitorsLine(scaleMonth);
+			else {
+				line = CardLineTemplate.line(interest, calm);
+				source = line == null ? null : CardLineSource.TEMPLATE;
 			}
-			cards.add(new RegionCard(profile.region(), line, source, scaleLine, profile.calmShare()));
+			cards.add(new RegionCard(profile.region(), line, source, profile.calmShare()));
 		}
 		return List.copyOf(cards);
 	}

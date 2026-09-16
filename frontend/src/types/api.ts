@@ -935,8 +935,9 @@ export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
 /**
  * 챗봇 카드 한 장. 서버 RegionCardResponse와 짝을 이룬다.
  *
- * ⚠️ <b>숫자가 없다</b>(2026-09-15). 카드는 지역끼리 차이를 보이는 자리가 아니라 사람이 덜 몰리는 지역을
- * <b>추천</b>하는 자리다. 확인한 사실 두 줄만 온다 — 관심사 사실(`line`)과 방문 규모 사실(`scaleLine`, 공사 실측).
+ * ⚠️ <b>글자로 적는 숫자가 없다</b>(2026-09-15). 카드는 지역끼리 차이를 보이는 자리가 아니라 사람이 덜 몰리는 지역을
+ * <b>추천</b>하는 자리다. 한 문장(`line`)과 이름 옆 막대(`calmShare`)뿐이다 — 방문 규모·기준월 같은 자료 사정은
+ * 지역을 고르는 데만 쓰고 화면에 적지 않는다(2026-09-16, 사용자 결정).
  *
  * region이 슬러그로 오는 이유는 "이 지역에서 코스 발견하기"가 그대로 넘길 값이기 때문이다.
  * 이름으로 슬러그를 되찾게 두면 표기가 바뀌는 순간 그 길이 끊긴다.
@@ -944,10 +945,8 @@ export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
 export interface RegionCard {
   region: string
   regionName: string
-  /** 관심사 사실 — "바닷가·물가 명소가 많아요". 관심사가 없으면 null */
+  /** 카드 한 문장 — "바닷가·물가 명소가 많고, 한적한 편이에요". 말할 사실이 없으면 null */
   line: string | null
-  /** 방문 규모 사실 — "8월 방문 규모가 작은 편인 지역이에요". 관심사가 없을 때만 따로 온다 — 있으면 `line`에 한 문장으로 합쳐진다. 아니면 null */
-  scaleLine: string | null
   /**
    * 물어본 기간 예측 중 붐비지 않는 관측의 비율(0~100). 이름 옆 **막대로만** 그린다(2026-09-16) —
    * 숫자로는 적지 않는다. 자료가 없으면 null이고 막대도 없다.
@@ -1002,7 +1001,7 @@ export interface ChatAnswer {
   cards: RegionCard[]
 }
 
-/** `POST /api/chat/regions/lines`의 답. **관심사 문장만** 온다 — 방문 규모 줄은 첫 응답의 것이 남는다 */
+/** `POST /api/chat/regions/lines`의 답. 문장만 온다 — 막대(`calmShare`)는 첫 응답의 것이 남는다 */
 export interface ChatLines {
   lines: { region: string; line: string }[]
 }
