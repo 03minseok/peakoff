@@ -807,9 +807,12 @@ function Service() {
           ■ 넷을 2×2로 세운다 (2026-09-16). 한 줄에 넷이면 판넬이 좁아져 말풍선이 네댓 줄로 쪼개지고,
           셋 아래에 하나를 덧대면 넷째가 곁다리로 읽힌다. 윗줄은 코스가 있을 때(날짜 · 장소),
           아랫줄은 아직 없을 때(지역 · 코스 전체)라 줄 자체가 순서를 말한다.
+
+          <p>넓은 화면(lg~)에서는 카드 폭을 <b>세 가지 발견이던 때(한 줄에 셋)와 같게</b> 둔다 —
+          그리드 폭을 "카드 둘 + 간격 하나"로 묶는다. 전폭 2열이면 카드가 넓어져 판넬 안이 성겼다.
         */
         <div className="flex flex-col gap-3.5">
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:max-w-[calc((100%-1.75rem)*2/3+0.875rem)]">
             <Feature
               no="01"
               name="TIME OFF"
