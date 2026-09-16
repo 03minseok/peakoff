@@ -939,7 +939,7 @@ export function ResultPage() {
             */
             label: commonBasis ? `한적도 (${commonDays?.flat().length ?? 0}곳)` : '한적도',
             value: `${afterTotal}`,
-            icon: <Sprout size={19} className="lg:h-6 lg:w-6" />,
+            icon: <Sprout size={19} />,
             iconTone: 'bg-quiet/25 text-quiet-soft',
             valueTone: 'text-white',
             /*
@@ -973,7 +973,7 @@ export function ResultPage() {
           {
             label: '교체한 곳',
             value: `${changes.length}곳`,
-            icon: <Pin size={19} className="lg:h-6 lg:w-6" />,
+            icon: <Pin size={19} />,
             iconTone: 'bg-ink-raised text-brand-soft',
             valueTone: 'text-brand-soft',
           },
@@ -996,7 +996,7 @@ export function ResultPage() {
     {
       label: '붐비는 곳',
       value: `${crowdedAfter}곳`,
-      icon: <People size={19} className="lg:h-6 lg:w-6" />,
+      icon: <People size={19} />,
       iconTone: 'bg-crowded/25 text-crowded-soft',
       valueTone: 'text-crowded-soft',
       // 변화가 0이면 적지 않는다 — 한적도 칸과 같은 규칙이다
@@ -1205,7 +1205,7 @@ export function ResultPage() {
                       className="flex min-w-0 flex-1 flex-col items-center gap-1 px-1.5"
                     >
                       <span
-                        className={`grid h-9 w-9 flex-none place-items-center rounded-full lg:mb-2 lg:h-12 lg:w-12 ${stat.iconTone}`}
+                        className={`grid h-9 w-9 flex-none place-items-center rounded-full ${stat.iconTone}`}
                       >
                         {stat.icon}
                       </span>
