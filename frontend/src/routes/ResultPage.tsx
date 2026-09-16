@@ -603,10 +603,17 @@ export function ResultPage() {
         ? `붐비던 자리 1곳(한적도 ${crowdedSwapped[0].before.quietness})을 새로운 곳으로 바꿨어요.`
         : `붐비던 자리 ${crowdedSwapped.length}곳을 새로운 곳으로 바꿨어요.`
 
-  /** 공통 자리 기준으로 다시 견줬다는 사실. 숫자의 근거가 바뀌었으면 밝힌다. */
+  /**
+   * 총점에 <b>예상 혼잡 자료가 없는 자리가 섞여 있다</b>는 사실.
+   *
+   * <p>⚠️ 계산 방법("원안도 같은 N곳 기준으로 다시 매겼다")을 문장으로 설명하지 않는다 —
+   * 사용자가 알아야 할 것은 <b>이 코스에 예측이 없는 장소가 들어 있다</b>는 것이고,
+   * 몇 곳을 근거로 한 값인지는 타일 라벨의 모수가 이미 말한다. 방법까지 적으면 축하 자리에
+   * 산수 설명이 두 줄 서서, 정작 무엇을 했는지가 그 사이에 묻힌다.
+   */
   const commonBasisNote =
     commonGain !== null && commonDays !== null
-      ? `예측 자료가 없는 곳으로 바꾼 자리가 있어, 원안도 같은 ${commonDays.flat().length}곳 기준으로 다시 매겨 견줬어요.`
+      ? '예상 혼잡 자료가 없는 장소가 코스에 포함돼 있어요.'
       : null
 
   const crowdedBefore = beforeDiagnosis
@@ -950,6 +957,11 @@ export function ResultPage() {
             // 변화가 0이면 적지 않는다. "(0)"은 뜻을 더하지 않고 자리만 차지한다
             delta:
               gain === null || gain === 0 ? undefined : `(${gain > 0 ? '+' : ''}${gain})`,
+            /*
+              ⚠️ <b>색은 방향만 뜻한다.</b> 공통 자리로 다시 견준 값도 오른 것은 오른 것이라 한적 색을 준다
+              (2026-09-16 회색 안을 실제 화면에서 보고 되돌렸다 — 옆 타일의 "붐비는 곳 (-2)"만 초록으로 남아
+              주 지표가 보조 지표보다 약해 보였다). 근거가 다르다는 사실은 <b>라벨의 모수</b>가 말한다.
+            */
             deltaTone: gain !== null && gain > 0 ? 'text-quiet-soft' : 'text-white/70',
           },
         ]

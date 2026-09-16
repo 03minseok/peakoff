@@ -233,6 +233,23 @@ export function DiagnosisPage() {
   const total = showTotal ? (diagnosis?.totalQuietness ?? null) : null
   const improvement = total !== null && baselineTotal !== null ? total - baselineTotal : 0
 
+  /**
+   * 평균을 낸 <b>칸 수가 달라졌는가</b>. 달라졌으면 위 개선폭은 다른 분모의 두 값을 뺀 것이다.
+   *
+   * <p>예상 혼잡 자료가 없는 곳(발견 카드·근처 목록)으로 바꾸면 그 칸이 분모에서 빠진다.
+   * 사람이 바꾸는 자리는 대개 가장 붐비는 칸이라, 제일 낮은 점수가 평균에서 사라지며 총점이 저절로 오른다 —
+   * <b>코스가 한적해진 것이 아니라 못 매긴 칸이 하나 는 것</b>이다(실측: 99.6%가 오르고 중앙값 +4,
+   * {@code analysis/concentration-curve/}).
+   *
+   * <p>⚠️ <b>여기서는 숫자를 감추지 않는다.</b> 이 화면은 바꿔 보며 결과를 확인하는 자리라
+   * 값이 사라지면 방금 누른 것이 어떻게 됐는지 알 수 없다. 대신 <b>색을 물린다</b> —
+   * 한적 색은 잰 방법이 같을 때만 준다. 최종 화면은 반대로 색을 그대로 두고 모수를 라벨에 적는다.
+   */
+  const denominatorChanged =
+    baselineShowsTotal && diagnosis !== null
+      ? baseline.diagnosis.diagnosedCount !== diagnosis.diagnosedCount
+      : false
+
   /*
     총점을 못 보여줄 때 대신 펴는 한 줄. 셀 수 있는 것만 말한다.
     예: "한적 2곳 · 보통 1곳 · 자료 없음 3곳"
@@ -571,10 +588,24 @@ export function DiagnosisPage() {
               {improvement !== 0 && baselineTotal !== null && (
                 <p className="m-0 text-center text-[13px] sm:text-left">
                   원안 {baselineTotal} → 지금{' '}
-                  <strong className={improvement > 0 ? 'text-quiet-deep' : ''}>
+                  {/*
+                    ⚠️ 분모가 달라졌으면 <b>한적 색을 주지 않는다</b> — 오른 값의 일부(또는 전부)가
+                    예측 없는 칸이 빠져서 생긴 것이라, 초록으로 칠하면 잰 적 없는 개선을 축하하게 된다.
+                    숫자는 그대로 두고 색만 물린 뒤, 아래 줄이 무엇이 섞였는지 말한다.
+                  */}
+                  <strong
+                    className={
+                      improvement > 0 && !denominatorChanged ? 'text-quiet-deep' : 'text-hint'
+                    }
+                  >
                     {total}
                     {improvement > 0 ? ` (+${improvement})` : ` (${improvement})`}
                   </strong>
+                </p>
+              )}
+              {denominatorChanged && improvement !== 0 && baselineTotal !== null && (
+                <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] sm:text-left">
+                  예상 혼잡 자료가 없는 장소가 코스에 포함돼 있어요.
                 </p>
               )}
               {dateMoved && state.baseline && (
