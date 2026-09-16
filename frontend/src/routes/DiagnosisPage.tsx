@@ -1201,6 +1201,12 @@ export function DiagnosisPage() {
                           바꾼 자리가 점수 없는 곳이면 <b>어디서 골랐는지</b>가 사유보다 먼저다 (2026-09-15).
                           발견 카드로 바꾼 자리에 "예상 혼잡 정보가 없는 장소예요"만 서면, 방금 서비스가
                           권한 곳을 서비스가 모르는 곳이라 말하는 셈이다. 근처 목록(밥집)도 같은 줄로 갈라 둔다.
+
+                          ⚠️ <b>카드 제목을 인용하지 않는다</b> (2026-09-16). 예전에는 "이런 곳도 있어요에서
+                          발견한 곳"이었는데, 이 화면에 그 카드가 이미 닫혀 있어 사용자에게는 없는 것을 가리키는
+                          말이 된다. 게다가 그 제목은 추천도 구간 문구라 점수에 따라 바뀐다 —
+                          <b>다른 곳에서 바뀌는 글자를 여기에 베껴 두면 조용히 어긋난다.</b>
+                          남길 것은 어떤 길로 골랐는지(발견)와 그 결과(예측 자료 없음)뿐이다.
                         */}
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
@@ -1209,7 +1215,7 @@ export function DiagnosisPage() {
                           if (evidence?.kind === 'discovery') {
                             return (
                               <p className="bg-brand-tint text-brand-deep rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
-                                "이런 곳도 있어요"에서 발견한 곳 · 예상 혼잡 자료는 없어요
+                                새로 발견한 곳 · 예상 혼잡 자료는 없어요
                               </p>
                             )
                           }

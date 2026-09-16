@@ -550,6 +550,14 @@ for day in 1..nights+1:
 `routes/ResultPage.tsx` — `state.baseline`(원안 plan+days)과 현재 plan+days를 **각각 진단**해 맞댄다.
 - 원안은 **그때의 날짜로** 진단한다. 지금 날짜로 계산하면 날짜를 옮겨 얻은 개선이 원안에도 반영된다
 - 양쪽 다 `totalPresentable`일 때만 숫자를 견준다
+- ⚠️ **분모(진단된 칸 수)가 달라지면 총점끼리 맞대지 않는다** (2026-09-16). 예측 자료가 없는 곳
+  (발견 카드·근처 목록)으로 바꾸면 그 칸이 평균의 분모에서 빠져, 붐비던 칸이 사라지며 총점이 저절로 오른다.
+  실측으로 **99.6%가 오르고 중앙값 +4 · 43.1%가 +5 이상**이었다(무작위 6칸 코스 20,000개) — `+5`는 PLACE OFF가
+  "권할 만하다"고 부르는 값이라 가짜 개선이 그 크기로 뜨던 자리다. `totalPresentable`로는 안 걸린다(5/6 = 83%)
+- 대신 **공통 자리로 다시 견준다** — 원안을 "개선안에서 점수가 남은 자리"로만 한 번 더 진단(`useDiagnosis`)해
+  같은 분모로 맞댄다. 그래야 발견 카드를 받아도 **날짜 이동 효과가 살아남는다**(실측 +21).
+  순수 교체만 한 코스는 0이 나오고, 그때는 숫자 대신 한 일을 적는다 — `붐비던 자리 1곳(한적도 20)을 새로운 곳으로 바꿨어요`
+- **평균은 여전히 서버가 낸다.** 화면은 어느 자리를 맞댈지만 고르고 진단을 한 번 더 부른다(6.1 규칙 유지)
 - 좁은 화면에서는 `transform` 기반 스와이프 + 스위치로 번갈아 본다 (스크롤 상자를 쓰지 않는다)
 - 바꾼 것이 없으면 두 갈래로 말한다: 날짜만 옮겼으면 그렇게, 아무것도 안 했으면 "원안 그대로입니다"
 
@@ -1116,12 +1124,16 @@ Java 21 필요. Swagger UI: `http://localhost:8080/docs`
 ```bash
 cd backend  && ./gradlew build          # 컴파일 + 테스트
 cd backend  && ./gradlew test
-cd frontend && npx tsc --noEmit         # 타입 검사
+cd frontend && npx tsc -b               # 타입 검사 (⚠️ --noEmit은 헛돈다 — 아래 주의)
 cd frontend && npm run lint             # oxlint
 cd frontend && npm run build            # tsc -b && vite build
 cd frontend && npm run ui:flow          # E2E 흐름 (서버가 떠 있어야 함, CI 제외)
 cd frontend && npm run ui:shot          # 화면 스크린샷 (CI 제외)
 ```
+
+⚠️ **`npx tsc --noEmit`은 아무것도 보지 않는다** (2026-09-16 발견). `frontend/tsconfig.json`이
+`files: []` + `references`만 가진 솔루션 파일이라 검사할 대상이 없다 — 문법 오류가 있는 코드에서도
+`exit 0`이 난다. **`npx tsc -b`를 쓴다.** `npm run build`(`tsc -b && vite build`)가 결과적으로 걸러 주고 있었다.
 
 **CI** (`.github/workflows/ci.yml`) — PR과 main push에서 두 job이 나란히 돈다:
 백엔드 `./gradlew build` / 프론트 `tsc --noEmit` → `lint` → `build`.

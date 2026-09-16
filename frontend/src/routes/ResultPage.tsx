@@ -302,6 +302,64 @@ export function ResultPage() {
   const original = useDiagnosis(state.baseline?.plan ?? null, state.baseline?.days ?? null)
   const improved = useDiagnosis(plan, state.days)
 
+  /**
+   * 양쪽에서 <b>모두 점수가 매겨진 자리</b>만 남긴 원안. 분모가 달라졌을 때만 만든다.
+   *
+   * <p>예측 없는 곳으로 바꾸면 총점끼리는 못 맞대지만, <b>남은 칸들은 여전히 맞댈 수 있다.</b>
+   * 원안을 같은 자리들로만 다시 진단해 오면 분모가 같아져 날짜 이동·예측 있는 곳끼리의 교체 효과가
+   * 그대로 살아난다 — 발견 카드 하나를 받았다고 날짜를 옮겨 얻은 개선까지 사라질 이유는 없다.
+   *
+   * <p>⚠️ <b>평균은 여전히 서버가 낸다.</b> 화면은 "어느 자리를 맞댈지"만 고르고 진단을 한 번 더 부른다 —
+   * 프론트가 점수를 만들지 않는다는 규칙을 그대로 지킨다. 진단은 받아 둔 예측 위에서 도는 계산이라
+   * 공사 호출이 늘지 않는다.
+   *
+   * <p>개선안에서 점수가 매겨진 자리가 <b>원안에서도 전부 매겨졌을 때만</b> 성립한다.
+   * 그래야 개선안 총점이 곧 공통 자리의 평균이라 한 번만 더 부르면 된다.
+   * 아니면(예측 없던 자리를 예측 있는 곳으로 바꾼 드문 경우) 견주지 않는다.
+   */
+  const commonDays = useMemo(() => {
+    /*
+      ⚠️ <b>훅이라 아래 파생값(beforeDiagnosis·denominatorChanged)을 쓸 수 없다.</b> 그것들은
+      조기 return 뒤에 있는데, 훅은 렌더마다 같은 순서로 불려야 해서 그 위에 서야 한다.
+      그래서 두 진단을 여기서 직접 꺼낸다 — 같은 값을 같은 규칙으로 본다.
+    */
+    const beforeDiagnosis = currentDiagnosis(original)
+    const afterDiagnosis = currentDiagnosis(improved)
+    if (
+      beforeDiagnosis === null ||
+      afterDiagnosis === null ||
+      beforeDiagnosis.diagnosedCount === afterDiagnosis.diagnosedCount
+    ) {
+      return null
+    }
+    const key = (slot: { day: number; order: number }) => `${slot.day}:${slot.order}`
+    const beforeScored = new Set(
+      beforeDiagnosis.slots.filter((slot) => slot.quietness !== null).map(key),
+    )
+    const afterScored = afterDiagnosis.slots.filter((slot) => slot.quietness !== null)
+    if (afterScored.length < 2 || !afterScored.every((slot) => beforeScored.has(key(slot)))) {
+      return null
+    }
+    const keep = new Set(afterScored.map(key))
+    const days: string[][] = Array.from({ length: beforeDiagnosis.days }, () => [])
+    for (const slot of beforeDiagnosis.slots) {
+      if (keep.has(key(slot))) {
+        days[slot.day - 1]?.push(slot.place.id)
+      }
+    }
+    return days
+  }, [original, improved])
+
+  /*
+    분모가 같을 때는 부르지 않는다({@code commonDays}가 null이면 훅이 idle이다).
+    즉 <b>발견 카드를 받은 코스에서만</b> 진단이 한 번 더 나간다.
+  */
+  const baselineOnCommon = useDiagnosis(
+    commonDays ? (state.baseline?.plan ?? null) : null,
+    commonDays,
+  )
+
+
   /*
    * 로그인·가입을 마치고 돌아온 경우 시트를 연 채로 시작한다.
    * 그 화면들이 "돌아와 바로 저장할 수 있어요"라고 약속하고 보냈다.
@@ -481,7 +539,20 @@ export function ResultPage() {
 
     없는 값은 null로 두고, 문장과 타일이 각자 비켜간다.
   */
-  const gain = comparable ? afterTotal - beforeTotal : null
+  const commonBase = currentDiagnosis(baselineOnCommon)?.totalQuietness ?? null
+
+  /**
+   * 공통 자리 기준 개선폭. 분모를 맞춘 값이라 <b>총점 대신 이 값을 쓴다.</b>
+   *
+   * <p>순수하게 장소만 바꾼 코스에서는 0이다 — 남은 칸들은 날짜도 장소도 그대로라
+   * 평균이 움직일 이유가 없다. <b>그게 사실이고</b>, 예전에 뜨던 +5는 분모가 줄어 생긴 값이었다.
+   */
+  const commonGain =
+    !comparable && showAfter && afterTotal !== null && commonBase !== null
+      ? afterTotal - commonBase
+      : null
+
+  const gain = comparable ? afterTotal - beforeTotal : commonGain
 
   // 날짜 이동과 장소 교체는 서로 다른 회피 경로다. 무엇을 해서 나아졌는지
   // 구분해 보여줘야 "왜 좋아졌는지"가 화면에 남는다.
@@ -506,6 +577,37 @@ export function ResultPage() {
     `${regionNameOf(plan.region)} ${
       plan.nights === 0 ? '당일치기' : `${plan.nights}박 ${plan.nights + 1}일`
     }`.trim()
+
+  /**
+   * 예측 자료가 없는 곳(발견 카드·근처 목록)으로 바꾼 자리들.
+   *
+   * <p>이 자리들이 총점의 분모를 줄인다. 대신 <b>무엇을 했는지는 셀 수 있다</b> —
+   * 숫자가 0이거나 없는 자리에 "한 일"을 적어 두는 것은 없는 개선을 지어내는 것과 다르다.
+   */
+  const unforecastSwaps = changes.filter((change) => change.after.quietness === null)
+
+  /**
+   * 그중 <b>원래 붐비던</b> 자리. 사용자가 실제로 한 일이 여기 있다.
+   *
+   * <p>⚠️ 바꾼 곳이 더 한적하다고 말하지 않는다 — 그 곳의 예측이 없어서 모른다.
+   * 말할 수 있는 것은 <b>비운 자리가 붐빌 것으로 예측됐다</b>는 사실뿐이다.
+   */
+  const crowdedSwapped = unforecastSwaps.filter(
+    (change) => change.before.level === 'CROWDED' && change.before.quietness !== null,
+  )
+
+  const swappedOutNote =
+    crowdedSwapped.length === 0
+      ? null
+      : crowdedSwapped.length === 1
+        ? `붐비던 자리 1곳(한적도 ${crowdedSwapped[0].before.quietness})을 새로운 곳으로 바꿨어요.`
+        : `붐비던 자리 ${crowdedSwapped.length}곳을 새로운 곳으로 바꿨어요.`
+
+  /** 공통 자리 기준으로 다시 견줬다는 사실. 숫자의 근거가 바뀌었으면 밝힌다. */
+  const commonBasisNote =
+    commonGain !== null && commonDays !== null
+      ? `예측 자료가 없는 곳으로 바꾼 자리가 있어, 원안도 같은 ${commonDays.flat().length}곳 기준으로 다시 매겨 견줬어요.`
+      : null
 
   const crowdedBefore = beforeDiagnosis
     ? beforeDiagnosis.slots.filter((slot) => slot.level === 'CROWDED').length
@@ -550,7 +652,7 @@ export function ResultPage() {
     설명 문단과 짝지어 두는데(DiagnosisPage의 !showTotal 갈래) 이 화면만 맨점을 찍고 있었다.
   */
   const comparisonGap =
-    !comparable && beforeDiagnosis !== null && afterDiagnosis !== null
+    !comparable && gain === null && beforeDiagnosis !== null && afterDiagnosis !== null
       ? /*
           ⚠️ <b>분모가 달라진 것이 먼저다.</b> 양쪽 다 숫자를 보여줄 수 있는데도 안 견주는
           유일한 경우라, 사유를 말하지 않으면 개선폭 칸만 조용히 사라진다.
@@ -668,7 +770,7 @@ export function ResultPage() {
 
           <p>⚠️ <b>견줄 수 있는데 내려간 코스는 그대로 내려갔다고 말한다.</b> 아래 gain 갈래를 건드리지 않는다.
         */
-        gain === null
+        gain === null || (gain === 0 && unforecastSwaps.length > 0)
         ? changes.length > 0
           ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
           : `${summary.join(' · ')} · 총점은 견주지 않았어요`
@@ -690,11 +792,23 @@ export function ResultPage() {
     남는 것은 <b>화면의 다른 것으로는 알 수 없는 말</b>뿐이다 —
     왜 못 견줬는지, 다음에 무엇을 할 수 있는지, 그리고 이 서비스가 무엇을 했는지.
   */
+  /**
+   * 기본 갈래 본문에 앞세울 줄들.
+   *
+   * <p>숫자의 근거가 바뀌었으면 밝히고({@code commonBasisNote}), 숫자로 못 담은 한 일을 적는다
+   * ({@code swappedOutNote}). 둘 다 없으면 예전 그대로 축하 문장만 남는다.
+   */
+  const extraBodyLines = [commonBasisNote, swappedOutNote].filter(
+    (line): line is string => line !== null,
+  )
+
   const heroBodyDefault =
     comparisonGap !== null
       ? [
           comparisonGap,
           '그래서 두 총점은 견주지 않았어요.',
+          // 숫자를 못 재도 <b>한 일</b>은 말할 수 있다. 붐비던 자리를 비운 것은 센 사실이다.
+          swappedOutNote,
           // 바꾼 것도 없고 견주지도 못했으면 여기서 할 일이 없다. 나갈 길을 함께 준다.
           summary.length === 0 ? noChangeHint : null,
         ]
@@ -709,7 +823,7 @@ export function ResultPage() {
             "분산에 기여했어요"라고 하면 하지 않은 일을 했다고 말하는 것이다.
             이 서비스가 심사받는 지점(오버투어리즘 완화)이라 더더욱 정직해야 한다.
           */
-          celebrating && changes.length > 0
+          extraBodyLines.length > 0 || (celebrating && changes.length > 0)
           ? /*
               ⚠️ <b>이 한 줄만 문자열이 아니라 JSX다.</b> 좁은 화면에서 쉼표 뒤를 끊으려면
               화면 폭에 따라 있고 없고가 갈리는 줄바꿈이 필요한데, 문자열에 넣은 줄바꿈 문자는
@@ -732,9 +846,19 @@ export function ResultPage() {
             */
             (
               <>
-                붐비는 곳 대신 새로운 곳을 골라,{' '}
-                <br className="sm:hidden" />
-                관광 수요 분산에 한 걸음 보탰어요.
+                {extraBodyLines.length > 0 && (
+                  <>
+                    {extraBodyLines.join('\n')}
+                    {celebrating && changes.length > 0 ? '\n' : ''}
+                  </>
+                )}
+                {celebrating && changes.length > 0 && (
+                  <>
+                    붐비는 곳 대신 새로운 곳을 골라,{' '}
+                    <br className="sm:hidden" />
+                    관광 수요 분산에 한 걸음 보탰어요.
+                  </>
+                )}
               </>
             )
           : ''
