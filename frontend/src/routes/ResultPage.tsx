@@ -727,6 +727,16 @@ export function ResultPage() {
     총점이 내려갔거나 견주지 못한 갈래는 그대로 둔다. 그쪽에서 축하 문장을 쓰면
     제목이 결과와 무관하게 늘 하는 말이 된다.
   */
+  /*
+    "N곳"만 발견한 장소 이름 줄(✨ …)과 <b>같은 색</b>으로 칠한다 (2026-09-16, 사용자 결정).
+    바로 아래 줄이 그 N곳의 이름이라, 같은 색이 둘을 잇는다 — 숫자를 읽으면 눈이 이름으로 내려간다.
+  */
+  const discoveredHeadline = (
+    <>
+      새로운 여행지를 <span className="text-quiet-soft">{changes.length}곳</span> 발견했어요!
+    </>
+  )
+
   const heroHeadline = discoveredBySurvey
     ? '✨ 새로운 여행을 발견했어요'
     : alreadyQuiet
@@ -748,11 +758,11 @@ export function ResultPage() {
         */
         gain === null || (gain === 0 && unforecastSwaps.length > 0)
         ? changes.length > 0
-          ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
+          ? discoveredHeadline
           : `${summary.join(' · ')} · 총점은 견주지 않았어요`
         : gain > 0
           ? changes.length > 0
-            ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
+            ? discoveredHeadline
             : '더 한적한 날짜를 찾았어요!'
           : `${summary.join(' · ')} · 총점은 ${gain === 0 ? '같아요' : `${Math.abs(gain)} 내려갔어요`}`
 
@@ -964,7 +974,7 @@ export function ResultPage() {
             label: '교체한 곳',
             value: `${changes.length}곳`,
             icon: <Pin size={19} />,
-            iconTone: 'bg-brand/20 text-brand-soft',
+            iconTone: 'bg-ink-raised text-brand-soft',
             valueTone: 'text-brand-soft',
           },
         ]),
