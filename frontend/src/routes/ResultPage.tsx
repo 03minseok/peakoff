@@ -13,7 +13,7 @@ import {
   SECONDARY_BUTTON,
 } from '../components/styles'
 import { regionNameOf } from '../constants/regions'
-import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
+import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { saveCourse, updateCourse } from '../services/api'
 import { recallPlaces } from '../services/placeCache'
 import { useTrip } from '../state/tripContext'
@@ -317,38 +317,10 @@ export function ResultPage() {
    * 그래야 개선안 총점이 곧 공통 자리의 평균이라 한 번만 더 부르면 된다.
    * 아니면(예측 없던 자리를 예측 있는 곳으로 바꾼 드문 경우) 견주지 않는다.
    */
-  const commonDays = useMemo(() => {
-    /*
-      ⚠️ <b>훅이라 아래 파생값(beforeDiagnosis·denominatorChanged)을 쓸 수 없다.</b> 그것들은
-      조기 return 뒤에 있는데, 훅은 렌더마다 같은 순서로 불려야 해서 그 위에 서야 한다.
-      그래서 두 진단을 여기서 직접 꺼낸다 — 같은 값을 같은 규칙으로 본다.
-    */
-    const beforeDiagnosis = currentDiagnosis(original)
-    const afterDiagnosis = currentDiagnosis(improved)
-    if (
-      beforeDiagnosis === null ||
-      afterDiagnosis === null ||
-      beforeDiagnosis.diagnosedCount === afterDiagnosis.diagnosedCount
-    ) {
-      return null
-    }
-    const key = (slot: { day: number; order: number }) => `${slot.day}:${slot.order}`
-    const beforeScored = new Set(
-      beforeDiagnosis.slots.filter((slot) => slot.quietness !== null).map(key),
-    )
-    const afterScored = afterDiagnosis.slots.filter((slot) => slot.quietness !== null)
-    if (afterScored.length < 2 || !afterScored.every((slot) => beforeScored.has(key(slot)))) {
-      return null
-    }
-    const keep = new Set(afterScored.map(key))
-    const days: string[][] = Array.from({ length: beforeDiagnosis.days }, () => [])
-    for (const slot of beforeDiagnosis.slots) {
-      if (keep.has(key(slot))) {
-        days[slot.day - 1]?.push(slot.place.id)
-      }
-    }
-    return days
-  }, [original, improved])
+  const commonDays = useMemo(
+    () => commonScoredDays(currentDiagnosis(original), currentDiagnosis(improved)),
+    [original, improved],
+  )
 
   /*
     분모가 같을 때는 부르지 않는다({@code commonDays}가 null이면 훅이 idle이다).

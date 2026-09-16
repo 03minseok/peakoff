@@ -11,7 +11,7 @@ import { LEVEL_COLOR_VAR, LEVEL_SOLID } from '../components/levelStyles'
 import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
 import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
-import { currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
+import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { fetchDateAlternatives, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
 import { useTrip } from '../state/tripContext'
@@ -98,6 +98,20 @@ export function DiagnosisPage() {
   // 원안은 그때의 날짜(baseline.plan)로 진단한다. 지금 날짜로 계산하면
   // 날짜를 옮겨 얻은 개선이 원안에도 반영돼 차이가 사라진다.
   const baseline = useDiagnosis(state.baseline?.plan ?? null, state.baseline?.days ?? null)
+
+  /*
+    개선폭을 <b>둘로 쪼개기 위한</b> 재진단. 양쪽에서 모두 점수가 매겨진 자리만 남겨 원안을 다시 매기면,
+    "실제로 잰 개선"과 "예상 혼잡 자료가 없는 칸이 빠져서 올라 보이는 몫"이 갈린다.
+    분모가 같을 때는 commonScoredDays가 null이라 훅이 idle이다 — 그때는 호출이 나가지 않는다.
+  */
+  const commonDays = useMemo(
+    () => commonScoredDays(currentDiagnosis(baseline), currentDiagnosis(current)),
+    [baseline, current],
+  )
+  const baselineOnCommon = useDiagnosis(
+    commonDays ? (state.baseline?.plan ?? null) : null,
+    commonDays,
+  )
 
   /*
    * 날짜 대안에 넘길 방문 목록.
@@ -249,6 +263,27 @@ export function DiagnosisPage() {
     baselineShowsTotal && diagnosis !== null
       ? baseline.diagnosis.diagnosedCount !== diagnosis.diagnosedCount
       : false
+
+  /**
+   * 개선폭을 둘로 쪼갠 값. 쪼갤 수 없으면 null이다.
+   *
+   * <p>{@code scored}는 <b>원래 한적도가 있던 자리들만</b>으로 잰 개선 — 날짜를 옮겼거나 예측 있는 곳으로
+   * 바꿔 실제로 나아진 몫이다. {@code dropped}는 예상 혼잡 자료가 없는 칸이 분모에서 빠져 올라 보이는 몫이다.
+   * 둘을 더하면 위에 적힌 개선폭이 된다 — 화면이 그 등식을 그대로 보여준다.
+   *
+   * <p>색은 {@code scored}에만 준다. {@code dropped}는 잰 것이 아니라 <b>분모가 달라져 생긴 차이</b>라
+   * 회색으로 둔다.
+   */
+  const split = (() => {
+    const commonBase = currentDiagnosis(baselineOnCommon)?.totalQuietness ?? null
+    if (!denominatorChanged || commonBase === null || total === null || baselineTotal === null) {
+      return null
+    }
+    return { scored: total - commonBase, dropped: commonBase - baselineTotal }
+  })()
+
+  /** 부호를 붙인 표시. 0은 부호 없이 적는다 — "+0"은 오른 것처럼 읽힌다. */
+  const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`)
 
   /*
     총점을 못 보여줄 때 대신 펴는 한 줄. 셀 수 있는 것만 말한다.
@@ -589,18 +624,38 @@ export function DiagnosisPage() {
                 <p className="m-0 text-center text-[13px] sm:text-left">
                   원안 {baselineTotal} → 지금{' '}
                   {/*
-                    ⚠️ 분모가 달라졌으면 <b>한적 색을 주지 않는다</b> — 오른 값의 일부(또는 전부)가
-                    예측 없는 칸이 빠져서 생긴 것이라, 초록으로 칠하면 잰 적 없는 개선을 축하하게 된다.
-                    숫자는 그대로 두고 색만 물린 뒤, 아래 줄이 무엇이 섞였는지 말한다.
+                    ⚠️ <b>분모가 달라졌으면 개선폭을 둘로 쪼개 적는다</b> (2026-09-16).
+
+                    "(+4 +10)" — 앞은 <b>원래 한적도가 있던 자리들</b>로 잰 실제 개선이고,
+                    뒤는 예상 혼잡 자료가 없는 칸이 분모에서 빠져 올라 보이는 몫이다. 둘을 더하면
+                    괄호 앞의 총점 변화가 된다.
+
+                    <p>색은 앞엣것에만 준다. 뒤엣것은 잰 값이 아니라 분모가 달라져 생긴 차이라
+                    회색으로 둔다 — 초록으로 칠하면 잰 적 없는 개선을 축하하게 된다.
+
+                    <p>쪼갤 수 없을 때(재진단이 아직 안 왔거나 자리가 모자랄 때)는 한 덩어리로 적되
+                    색만 물린다. 숫자를 감추지는 않는다 — 이 화면은 바꿔 보며 결과를 확인하는 자리라
+                    값이 사라지면 방금 누른 것이 어떻게 됐는지 알 수 없다.
                   */}
-                  <strong
-                    className={
-                      improvement > 0 && !denominatorChanged ? 'text-quiet-deep' : 'text-hint'
-                    }
-                  >
-                    {total}
-                    {improvement > 0 ? ` (+${improvement})` : ` (${improvement})`}
-                  </strong>
+                  {split !== null ? (
+                    <>
+                      <strong className="text-fg">{total}</strong>{' '}
+                      <span className="text-hint">(</span>
+                      <strong className={split.scored > 0 ? 'text-quiet-deep' : 'text-hint'}>
+                        {signed(split.scored)}
+                      </strong>{' '}
+                      <span className="text-hint">{signed(split.dropped)})</span>
+                    </>
+                  ) : (
+                    <strong
+                      className={
+                        improvement > 0 && !denominatorChanged ? 'text-quiet-deep' : 'text-hint'
+                      }
+                    >
+                      {total}
+                      {improvement > 0 ? ` (+${improvement})` : ` (${improvement})`}
+                    </strong>
+                  )}
                 </p>
               )}
               {denominatorChanged && improvement !== 0 && baselineTotal !== null && (
