@@ -576,17 +576,13 @@ export function ResultPage() {
         : `붐비던 자리 ${crowdedSwapped.length}곳을 새로운 곳으로 바꿨어요.`
 
   /**
-   * 총점에 <b>예상 혼잡 자료가 없는 자리가 섞여 있다</b>는 사실.
+   * 총점을 <b>공통 자리로 다시 견줬는가</b>. 타일 라벨에 모수를 적을지 가른다.
    *
-   * <p>⚠️ 계산 방법("원안도 같은 N곳 기준으로 다시 매겼다")을 문장으로 설명하지 않는다 —
-   * 사용자가 알아야 할 것은 <b>이 코스에 예측이 없는 장소가 들어 있다</b>는 것이고,
-   * 몇 곳을 근거로 한 값인지는 타일 라벨의 모수가 이미 말한다. 방법까지 적으면 축하 자리에
-   * 산수 설명이 두 줄 서서, 정작 무엇을 했는지가 그 사이에 묻힌다.
+   * <p>⚠️ 예전에는 이 자리에 문장이 있었다("예상 혼잡 자료가 없는 장소가 코스에 포함돼 있어요").
+   * 걷어냈다 — 타일 라벨의 모수("한적도 (5곳)")가 같은 것을 이미 말하고, 진단 화면에서는 그 칸마다
+   * 사유가 적혀 있다. 축하 자리에 설명을 겹쳐 두면 정작 무엇을 했는지가 그 사이에 묻힌다.
    */
-  const commonBasisNote =
-    commonGain !== null && commonDays !== null
-      ? '예상 혼잡 자료가 없는 장소가 코스에 포함돼 있어요.'
-      : null
+  const commonBasis = commonGain !== null && commonDays !== null
 
   const crowdedBefore = beforeDiagnosis
     ? beforeDiagnosis.slots.filter((slot) => slot.level === 'CROWDED').length
@@ -774,12 +770,9 @@ export function ResultPage() {
   /**
    * 기본 갈래 본문에 앞세울 줄들.
    *
-   * <p>숫자의 근거가 바뀌었으면 밝히고({@code commonBasisNote}), 숫자로 못 담은 한 일을 적는다
-   * ({@code swappedOutNote}). 둘 다 없으면 예전 그대로 축하 문장만 남는다.
+   * <p>숫자로 못 담은 한 일을 적는다({@code swappedOutNote}). 없으면 예전 그대로 축하 문장만 남는다.
    */
-  const extraBodyLines = [commonBasisNote, swappedOutNote].filter(
-    (line): line is string => line !== null,
-  )
+  const extraBodyLines = [swappedOutNote].filter((line): line is string => line !== null)
 
   const heroBodyDefault =
     comparisonGap !== null
@@ -918,7 +911,7 @@ export function ResultPage() {
               나쁜 소식으로 읽힌다 — 한 칸에서 색이 두 가지를 뜻하면 어느 쪽인지 읽히지 않는다.
               색은 방향에만 쓴다.
             */
-            label: commonBasisNote !== null ? `한적도 (${commonDays?.flat().length ?? 0}곳)` : '한적도',
+            label: commonBasis ? `한적도 (${commonDays?.flat().length ?? 0}곳)` : '한적도',
             value: `${afterTotal}`,
             /*
               <b>도착점과 이동폭을 크기로 가른다.</b> 한 문자열로 붙여 "62 (+60)"이라고

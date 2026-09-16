@@ -658,11 +658,6 @@ export function DiagnosisPage() {
                   )}
                 </p>
               )}
-              {denominatorChanged && improvement !== 0 && baselineTotal !== null && (
-                <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] sm:text-left">
-                  예상 혼잡 자료가 없는 장소가 코스에 포함돼 있어요.
-                </p>
-              )}
               {dateMoved && state.baseline && (
                 <p className="m-0 text-center text-[13px] sm:text-left">
                   날짜 {formatKoreanDate(state.baseline.plan.startDate)} →{' '}
@@ -1284,27 +1279,21 @@ export function DiagnosisPage() {
                           이건 잘못된 상태가 아니라 우리가 아직 매기지 못한 자리일 뿐이다.
                         */}
                         {/*
-                          바꾼 자리가 점수 없는 곳이면 <b>어디서 골랐는지</b>가 사유보다 먼저다 (2026-09-15).
-                          발견 카드로 바꾼 자리에 "예상 혼잡 정보가 없는 장소예요"만 서면, 방금 서비스가
-                          권한 곳을 서비스가 모르는 곳이라 말하는 셈이다. 근처 목록(밥집)도 같은 줄로 갈라 둔다.
+                          바꾼 자리가 점수 없는 곳이면 <b>어디서 골랐는지</b>를 밝히던 자리다 (2026-09-15).
 
-                          ⚠️ <b>카드 제목을 인용하지 않는다</b> (2026-09-16). 예전에는 "이런 곳도 있어요에서
-                          발견한 곳"이었는데, 이 화면에 그 카드가 이미 닫혀 있어 사용자에게는 없는 것을 가리키는
-                          말이 된다. 게다가 그 제목은 추천도 구간 문구라 점수에 따라 바뀐다 —
-                          <b>다른 곳에서 바뀌는 글자를 여기에 베껴 두면 조용히 어긋난다.</b>
-                          남길 것은 어떤 길로 골랐는지(발견)와 그 결과(예측 자료 없음)뿐이다.
+                          ⚠️ <b>발견 카드로 바꾼 자리는 그 말을 걷었다</b> (2026-09-16). "이런 곳도 있어요에서
+                          발견한 곳" → "새로 발견한 곳"으로 줄이다가, 결국 사용자가 이 칸에서 알아야 할 것은
+                          <b>예상 혼잡을 매기지 못했다</b>는 사실 하나뿐이라는 결론이 났다. 어디서 골랐는지는
+                          방금 자기가 누른 것이라 이미 안다. 그래서 서버가 주는 사유 문구를 그대로 쓴다 —
+                          같은 사실을 화면마다 다른 말로 적지 않는다.
+
+                          <p>근처 목록(밥집)은 남겨 둔다. 그쪽은 <b>서버가 침묵하는</b> 분류(예측 대상이 아님)라
+                          아무 말도 서지 않는데, 방금 바꾼 자리가 조용히 비면 무슨 일이 일어난 것인지 알 수 없다.
                         */}
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
                           const evidence =
                             swapped && slot.quietness === null ? recallSwapEvidence(slot.place.id) : null
-                          if (evidence?.kind === 'discovery') {
-                            return (
-                              <p className="bg-brand-tint text-brand-deep rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
-                                새로 발견한 곳 · 예상 혼잡 자료는 없어요
-                              </p>
-                            )
-                          }
                           if (evidence?.kind === 'nearby') {
                             return (
                               <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
