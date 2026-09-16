@@ -246,6 +246,70 @@ export function Bag({ size = 20, className = '' }: Props) {
   )
 }
 
+/*
+ * ■ 아래 셋은 <b>채운 그림</b>이다 — 이 파일의 획 규격에서 벗어나는 유일한 묶음 (2026-09-16)
+ *
+ * 결과 화면 요약 상자에서 <b>색 원 안의 문패</b>로 선다. 옅은 색 바탕 위에 1.6 획을 그리니
+ * 선이 바탕에 녹아 흐리게 보였다 — 문패는 한눈에 무엇인지 알려야 하는 자리라 면으로 채운다.
+ * 줄기처럼 가는 부분만 획을 남긴다. 색은 여전히 {@code currentColor}다.
+ */
+const SOLID = { fill: 'currentColor', stroke: 'none' } as const
+
+/**
+ * 새싹 — <b>한적도</b>의 문패.
+ *
+ * <p>한적함을 "비어 있음"으로 그리면 손실로 읽힌다. 이 서비스가 말하려는 것은 <b>여유</b>이고,
+ * 자라는 것은 비어 있는 것과 뜻이 다르다 — 화면 문구("발견")와 같은 방향을 고른다.
+ */
+export function Sprout({ size = 20, className = '' }: Props) {
+  return (
+    <svg {...ICON} strokeWidth={2} width={size} height={size} className={className}>
+      <path d="M10 17.6v-6.8" />
+      <path {...SOLID} d="M9.3 11.4C9.3 7.9 6.5 5.1 3 5.1c0 3.5 2.8 6.3 6.3 6.3Z" />
+      <path {...SOLID} d="M10.7 11.4c0-4 3.3-7.3 7.3-7.3 0 4-3.3 7.3-7.3 7.3Z" />
+    </svg>
+  )
+}
+
+/**
+ * 지도 핀 — <b>교체한 곳</b>의 문패.
+ *
+ * <p>{@link MapIcon}(펼쳐 보는 지도)·{@link Route}(순서대로 이은 길)와 뜻이 다르다.
+ * 이것은 <b>자리 하나</b>다 — 바꾼 것이 코스 전체가 아니라 칸 하나씩이라는 사실을 그린다.
+ * 가운데 구멍은 짝수 규칙({@code evenodd})으로 뚫는다 — 바탕색을 칠해 흉내 내면 원 색이 바뀔 때 어긋난다.
+ */
+export function Pin({ size = 20, className = '' }: Props) {
+  return (
+    <svg {...ICON} width={size} height={size} className={className}>
+      <path
+        {...SOLID}
+        fillRule="evenodd"
+        d="M10 18s6-5.3 6-9.6a6 6 0 1 0-12 0C4 12.7 10 18 10 18Zm0-7.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z"
+      />
+    </svg>
+  )
+}
+
+/**
+ * 사람 둘 — <b>붐비는 곳</b>의 문패.
+ *
+ * <p>⚠️ 사람을 <b>세지 않는다.</b> 집중률은 인원이 아니라 그 장소의 최대 피크 대비 상대값이라
+ * (CLAUDE.md 9.4-2), 이 그림은 "몇 명"이 아니라 <b>어떤 종류의 칸인가</b>를 가리키는 문패다.
+ * {@link User}(계정) 하나와 갈리도록 둘을 겹쳐 그리고, 뒤 사람은 옅게 둔다.
+ */
+export function People({ size = 20, className = '' }: Props) {
+  return (
+    <svg {...ICON} width={size} height={size} className={className}>
+      <g opacity={0.7}>
+        <circle {...SOLID} cx="13.8" cy="6.6" r="2.4" />
+        <path {...SOLID} d="M13.9 10.9c2.4 0 4 1.9 4 4.6v.5h-3.7c0-2.1-.7-3.9-2-5 .5-.1 1.1-.1 1.7-.1Z" />
+      </g>
+      <circle {...SOLID} cx="7.4" cy="6.9" r="2.9" />
+      <path {...SOLID} d="M2.2 16.4c0-3.1 2.2-5.2 5.2-5.2s5.2 2.1 5.2 5.2v.6H2.2Z" />
+    </svg>
+  )
+}
+
 /** 계정 — 어깨와 머리. 프로필 그림({@code ProfileAvatar})과 같은 형태를 획으로만 그린다 */
 export function User({ size = 20, className = '' }: Props) {
   return (
