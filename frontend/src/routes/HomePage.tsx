@@ -1231,7 +1231,7 @@ export function HomePage() {
               <span className="text-hint text-xs">{formatKoreanDate(today())}</span>
             </div>
             {/*
-              기준 문장(RELATIVE_BASIS_NOTE)을 여기서는 걷어냈다(2026-09-15). 제목이 이미
+              기준 문장(PEAK_BASIS_NOTE)을 여기서는 걷어냈다(2026-09-15). 제목이 이미
               "이번 주 평소보다 한적한 곳"이라 바로 아래에서 같은 말을 한 번 더 했다.
               진단 화면·대안 시트는 제목에 "평소보다"가 없어 그 문장이 남는다.
             */}

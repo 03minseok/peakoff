@@ -28,7 +28,8 @@ public final class RegionCards {
 			RegionProfile profile = picked.get(i);
 			boolean calm = profile.calmShare() != null && !profile.isMostlyCrowded();
 			String line = CardLineTemplate.line(profile.region(), interest, calm, i);
-			cards.add(new RegionCard(profile.region(), line, profile.calmShare()));
+			cards.add(new RegionCard(profile.region(), line, profile.calmShare(),
+					profile.calmObservations(), profile.observations(), profile.forecastSize()));
 		}
 		return List.copyOf(cards);
 	}

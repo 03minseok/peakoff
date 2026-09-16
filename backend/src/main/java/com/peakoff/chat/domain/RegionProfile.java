@@ -30,12 +30,21 @@ import com.peakoff.place.domain.SupportedRegion;
  * @param shares       관심사 → 그 분류가 지역 카탈로그에서 차지하는 몫 (0~1)
  * @param calmShare    창 안의 예측 중 붐비지 않는(한적도 35 이상) 관측의 비율 (0~100). 자료가 없으면 {@code null}
  * @param forecastSize 창 안에 예측이 있는 관광지 수. 개발용 확인 경로가 모수를 보이는 데 쓴다
+ * @param calmObservations 붐비지 않는 관측 수(분자). 게이지 말풍선이 "100/160"으로 보인다(2026-09-16). 자료가 없으면 {@code null}
+ * @param observations     창 안 관측 수 전체(분모, 장소 × 날짜). 자료가 없으면 {@code null}
  */
 public record RegionProfile(
 		SupportedRegion region,
 		Map<Interest, Double> shares,
 		Integer calmShare,
-		int forecastSize) {
+		int forecastSize,
+		Integer calmObservations,
+		Integer observations) {
+
+	/** 관측 수 없이 만든다. 시험과 개발용 확인 경로가 쓴다 — 비율만 있으면 판단에는 충분하다. */
+	public RegionProfile(SupportedRegion region, Map<Interest, Double> shares, Integer calmShare, int forecastSize) {
+		this(region, shares, calmShare, forecastSize, null, null);
+	}
 
 	/**
 	 * "붐비는 관측이 과반인가"를 가르는 선. <b>과반</b>이라는 뜻 말고 다른 근거를 두지 않는다 —

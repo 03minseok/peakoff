@@ -126,7 +126,8 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 		Map<Interest, Double> shares = shareCache.get(region, this::sharesOf);
 		Window window = windowOf(congestionClient.forecastOf(region), from, days);
 
-		return new RegionProfile(supported, shares, window.calmShare(), window.places());
+		return new RegionProfile(supported, shares, window.calmShare(), window.places(),
+				window.calm(), window.observed());
 	}
 
 	/**
@@ -176,7 +177,7 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 	 */
 	private static Window windowOf(RegionForecast forecast, LocalDate from, int days) {
 		if (forecast.isEmpty() || days < 1) {
-			return new Window(null, 0);
+			return new Window(null, 0, null, null);
 		}
 		int observed = 0;
 		int quiet = 0;
@@ -200,12 +201,12 @@ public class KtoRegionProfileProvider implements RegionProfileProvider {
 		}
 		if (observed == 0) {
 			// 지역은 있는데 창에 걸치는 날짜가 없다. 자료 없음과 같이 다룬다.
-			return new Window(null, 0);
+			return new Window(null, 0, null, null);
 		}
-		return new Window((int) Math.round(100.0 * quiet / observed), places);
+		return new Window((int) Math.round(100.0 * quiet / observed), places, quiet, observed);
 	}
 
-	/** 창 요약. 비율과 모수를 함께 든다 — 비율만 내걸면 몇 곳을 본 값인지 알 수 없다. */
-	private record Window(Integer calmShare, int places) {
+	/** 창 요약. 비율과 모수를 함께 든다 — 비율만 내걸면 몇 곳을 본 값인지 알 수 없다. 분자·분모는 게이지 말풍선이 그대로 보인다. */
+	private record Window(Integer calmShare, int places, Integer calm, Integer observed) {
 	}
 }

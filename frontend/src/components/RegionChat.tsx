@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ApiRequestError, askRegionChat, fetchChatStatus } from '../services/api'
@@ -556,25 +557,157 @@ function SendIcon() {
 const CALM_BAR_SEGMENTS = 8
 
 /**
- * 붐비지 않음 비율 막대. 숫자 없이 칸만 채운다 — 뜻은 보조 기술로만 읊는다.
+ * 붐비지 않음 비율 막대. 칸만 채우고 글자로 숫자를 적지 않는다.
  *
  * <p>비율은 서버가 준 값이다(한적도 ≥ 35인 관측의 몫). 화면은 경계를 모르고 칸 수만 계산한다.
+ *
+ * <h3>손을 올리면 분자·분모가 보인다 (2026-09-16, 사용자 결정)</h3>
+ * 막대만 있으면 "왜 그 길이인가"를 알 수 없다. 이유를 적는 것이 아니라 <b>그 값 자체</b>를 보인다 —
+ * "해당 기간 한적도 보통 이상 100/160". 분모는 장소×날짜 관측 수다. 서버가 분자·분모를 안 보내면(옛 응답) 말풍선이 없다.
+ * 쪽지는 막대 <b>위</b>에 뜬다 — 아래에 두면 카드 하단의 "코스 발견하기 →" 줄을 가린다(2026-09-16).
+ *
+ * <h3>쪽지는 여행 카드의 느낌표({@code HintDot})와 같은 생김새다</h3>
+ * 잉크 바탕 · 흰 글자 · 둥근 모서리 · 그림자. 같은 서비스 안에서 "짚으면 뜨는 쪽지"가 두 가지 모양이면
+ * 다른 것으로 읽힌다. 짚기(마우스)와 눌러 붙이기(손가락·키보드)를 가르는 것, 바깥 누름·Esc로 닫는 것도 같다.
+ *
+ * <h3>⚠️ 쪽지를 카드 밖 {@code document.body}에 그린다</h3>
+ * 카드는 {@code overflow-hidden}이고 대화창은 세로로 스크롤한다. 그 안에 절대 위치로 두면 쪽지가 카드 가장자리에서
+ * 잘렸다(2026-09-16). 그래서 포털로 몸통에 붙이고 막대의 화면 좌표를 재어 {@code fixed}로 놓는다.
+ * 스크롤·창 크기 변경 때 다시 잰다 — 대화창이 밀리면 쪽지도 따라간다.
  */
-function CalmBar({ share }: { share: number }) {
+function CalmBar({ share, calm, observed }: { share: number; calm: number | null; observed: number | null }) {
+  const [hovered, setHovered] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const open = hovered || pinned
+  const rootRef = useRef<HTMLSpanElement | null>(null)
+  const id = useId()
+  /** 쪽지의 화면 좌표. 열릴 때와 스크롤·크기 변경 때마다 다시 잰다 */
+  const [pos, setPos] = useState<{ bottom: number; left?: number; right?: number; maxWidth: number } | null>(null)
+
   const filled = Math.round((Math.min(Math.max(share, 0), 100) / 100) * CALM_BAR_SEGMENTS)
-  return (
-    <span
-      role="img"
-      aria-label={`그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸`}
-      className="flex flex-none items-center gap-[2px]"
-    >
+  const detail =
+    calm !== null && observed !== null ? `해당 기간 한적도 보통 이상 ${calm}/${observed}` : null
+  const label = `그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸${
+    detail ? `. ${detail}` : ''
+  }`
+
+  useLayoutEffect(() => {
+    if (!open || !detail) {
+      return
+    }
+    const EDGE = 12
+    const IDEAL = 240
+    function measure() {
+      const rect = rootRef.current?.getBoundingClientRect()
+      if (!rect) {
+        return
+      }
+      const toRight = window.innerWidth - EDGE - rect.left
+      const toLeft = rect.right - EDGE
+      /*
+       * 막대는 카드 오른쪽 끝에 서므로 대개 왼쪽으로 편다. HintDot과 같은 규칙 —
+       * 넓은 쪽으로 펴고, 남은 자리까지만 폭을 준다. 화면 밖으로 나가면 페이지가 옆으로 밀린다.
+       */
+      // 막대 위로 띄운다. bottom으로 놓으면 쪽지 높이를 몰라도 아래 변이 막대 위 6px에 맞는다.
+      const bottom = window.innerHeight - rect.top + 6
+      const NUDGE = 8 // 조금 왼쪽으로 — 막대 오른쪽 끝에 딱 맞추면 카드 모서리에 붙어 답답하다
+      setPos(
+        toRight >= IDEAL || toRight >= toLeft
+          ? { bottom, left: Math.max(EDGE, rect.left - NUDGE), maxWidth: Math.min(IDEAL, toRight) }
+          : { bottom, right: window.innerWidth - rect.right + NUDGE, maxWidth: Math.min(IDEAL, toLeft) },
+      )
+    }
+    measure()
+    window.addEventListener('scroll', measure, true)
+    window.addEventListener('resize', measure)
+    return () => {
+      window.removeEventListener('scroll', measure, true)
+      window.removeEventListener('resize', measure)
+    }
+  }, [open, detail])
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    function handlePointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setPinned(false)
+        setHovered(false)
+      }
+    }
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setPinned(false)
+        setHovered(false)
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('keydown', handleKey)
+    }
+  }, [open])
+
+  const bar = (
+    <span className="flex flex-none items-center gap-[2px]" aria-hidden="true">
       {Array.from({ length: CALM_BAR_SEGMENTS }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className={`h-2 w-1.5 rounded-[1.5px] ${i < filled ? 'bg-brand' : 'bg-line'}`}
-        />
+        <span key={i} className={`h-2 w-1.5 rounded-[1.5px] ${i < filled ? 'bg-brand' : 'bg-line'}`} />
       ))}
+    </span>
+  )
+  if (!detail) {
+    return (
+      <span role="img" aria-label={label} className="flex flex-none items-center">
+        {bar}
+      </span>
+    )
+  }
+  return (
+    <span ref={rootRef} className="relative inline-flex flex-none items-center">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onClick={() => setPinned((current) => !current)}
+        /* 마우스만 짚기로 연다. 터치는 pointerenter가 눌림과 함께 와서 둘이 겹친다 — HintDot과 같다 */
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') {
+            setHovered(true)
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') {
+            setHovered(false)
+          }
+        }}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
+        className="focus-visible:ring-brand-deep/60 -m-1 flex cursor-pointer items-center rounded-[4px] border-0 bg-transparent p-1 focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {bar}
+      </button>
+      {open &&
+        pos &&
+        createPortal(
+          <span
+            id={id}
+            role="tooltip"
+            style={{
+              position: 'fixed',
+              bottom: `${pos.bottom}px`,
+              left: pos.left !== undefined ? `${pos.left}px` : undefined,
+              right: pos.right !== undefined ? `${pos.right}px` : undefined,
+              maxWidth: `${pos.maxWidth}px`,
+            }}
+            className="bg-fg shadow-raised pointer-events-none z-50 w-max rounded-[10px] px-2.5 py-1.5 text-[12px] leading-[1.45] font-medium text-white"
+          >
+            {detail}
+          </span>,
+          document.body,
+        )}
     </span>
   )
 }
@@ -698,7 +831,13 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
             */}
             <div className="flex items-center justify-between gap-3">
               <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
-              {card.calmShare !== null && <CalmBar share={card.calmShare} />}
+              {card.calmShare !== null && (
+                <CalmBar
+                  share={card.calmShare}
+                  calm={card.calmObservations ?? null}
+                  observed={card.observations ?? null}
+                />
+              )}
             </div>
             {card.line && (
               <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>
