@@ -947,8 +947,8 @@ function HowItWorks() {
           </Copy>
           <Lead>
             PEAKOFF는 단순히 &lsquo;한적한 곳&rsquo;을 추천하지 않아요. 데이터로 적합한 후보를
-            먼저 고른 뒤, 충분히 좋은 후보 안에서 추천을 나눠 모든 사용자에게 같은 곳만
-            추천되지 않도록 만들었어요. 그래서 다시 뽑으면 다른 곳이 나와요.
+            먼저 고르고, 그 안에서 여러 선택지를 나눠 추천해요. 모두에게 같은 곳만 보여주지
+            않아, 추천이 또 다른 집중이 되지 않도록 했어요.
           </Lead>
           <Lead>
             <strong className="text-fg font-semibold">
@@ -1015,7 +1015,7 @@ function ImpactMetrics() {
    * 이름이 "줄어든 붐빔"이면 값은 "2곳"으로 충분하고, 부호가 없어야 오히려 정확하다.
    */
   const items = [
-    { icon: <BarsIcon />, k: '한적함의 변화', v: '원래 계획과 견준 한적도', n: '+27' },
+    { icon: <BarsIcon />, k: '새 코스의 한적도', v: '각 장소의 평소 대비 여유로움', n: '68' },
     { icon: <Heart size={22} />, k: '새롭게 발견한 장소', v: '생각지 못했던 여행지', n: '4곳' },
     { icon: <ScatterIcon />, k: '줄어든 붐빔', v: '붐빔에서 벗어난 자리', n: '2곳' },
   ]
@@ -1061,7 +1061,7 @@ function Impact() {
         <div className="flex flex-col gap-3">
           <ImpactVisual />
           <ImpactMetrics />
-          <Example>숫자는 예시예요 · 실제 값은 여행 코스마다 달라요</Example>
+          <Example>한적도는 각 관광지의 가장 붐비는 시기를 기준으로 한 상대적인 예측값이에요</Example>
         </div>
       }
     />
