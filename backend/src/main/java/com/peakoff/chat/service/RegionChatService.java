@@ -4,9 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -17,7 +15,6 @@ import com.peakoff.analytics.service.UsageRecorder;
 import com.peakoff.chat.domain.CallLimiter;
 import com.peakoff.chat.domain.DateRange;
 import com.peakoff.chat.domain.ForecastWindow;
-import com.peakoff.chat.domain.CardLineWriter;
 import com.peakoff.chat.domain.DailyBudget;
 import com.peakoff.chat.domain.Interest;
 import com.peakoff.chat.domain.IntentReader;
@@ -28,8 +25,6 @@ import com.peakoff.chat.domain.RegionChatPicker;
 import com.peakoff.chat.domain.RegionProfile;
 import com.peakoff.chat.domain.RegionProfileProvider;
 import com.peakoff.chat.domain.RegionScaleProvider;
-import com.peakoff.chat.dto.ChatLinesRequest;
-import com.peakoff.chat.dto.ChatLinesResponse;
 import com.peakoff.chat.dto.ChatResponse;
 import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.global.error.TooManyRequestsException;
@@ -38,14 +33,17 @@ import com.peakoff.place.domain.SupportedRegion;
 /**
  * 질문 하나를 지역 카드 둘로 바꾼다.
  *
- * <h2>층이 셋이고 <b>가운데가 우리 것</b>이다</h2>
+ * <h2>층이 둘이고 <b>판단은 서버 것</b>이다</h2>
  * <pre>
- *   LLM ①  질문 → 관심사        (고르기)
- *   서버    관심사 → 지역        ← 판단은 전부 여기서 한다
- *   LLM ②  값 → 문장            (옮기기)
+ *   LLM     질문 → 관심사 · 기간조각   (고르기·읽기)
+ *   서버    그것으로 지역과 날짜를 정하고 카드 문장까지 쓴다   ← 판단도 문장도 여기
  * </pre>
- * 위아래가 다 죽어도 가운데는 돈다. LLM ①이 없으면 관심사 없이 한적한 곳을 고르고,
- * LLM ②가 없으면 서버 템플릿이 문장을 쓴다. <b>화면이 비는 경우는 없다.</b>
+ * LLM이 죽어도 서버는 돈다 — 관심사 없이 붐비지 않는 곳을 고른다. <b>화면이 비는 경우는 없다.</b>
+ *
+ * <p>⚠️ <b>카드 문장을 쓰던 LLM ②는 2026-09-16에 뺐다.</b> 실측(32문장)에서 검증 통과율은 94%였지만
+ * 통과한 문장이 템플릿에 지역 이름과 "편"을 붙인 것과 같았고, 다른 것은 오히려 근거 없는 수식이었다
+ * ("둘러보기 좋은 여행지예요"). 질문당 호출이 둘에서 하나가 되고 실패 지점 하나가 사라진다.
+ * 문장은 {@code CardLineTemplate}가 전담한다.
  *
  * <h2>문을 지나는 순서</h2>
  * <ol>
@@ -54,7 +52,7 @@ import com.peakoff.place.domain.SupportedRegion;
  *   <li><b>의도 읽기</b> — 실패하면 폴백, 무관한 질문이면 물러난다</li>
  *   <li><b>기간 정하기</b> — 질문이 가리키는 며칠을 서버가 계산한다. 창 밖이면 그렇다고 말한다</li>
  *   <li><b>지역 고르기</b> — 여기가 서버의 판단</li>
- *   <li><b>문장 쓰기</b> — 실패해도 카드는 이미 완성돼 있다</li>
+ *   <li><b>문장 쓰기</b> — 서버 템플릿. 사실 두 가지(관심사 · 한적 여부)에서 한 문장이 나온다</li>
  * </ol>
  *
  * <h2>⚠️ 완성된 답을 캐시하지 않는다</h2>
@@ -89,7 +87,6 @@ public class RegionChatService {
 	/** 체급. 실데이터 모드에서만 있다 — 없으면 카드에 방문 규모 줄이 붙지 않는다. */
 	private final Optional<RegionScaleProvider> scaleProvider;
 	private final IntentReader intentReader;
-	private final CardLineWriter cardLineWriter;
 	private final CallLimiter limiter;
 	private final DailyBudget budget;
 	private final Clock clock;
@@ -203,85 +200,14 @@ public class RegionChatService {
 			return ChatResponse.unavailable(basis);
 		}
 
-		/*
-		 * ■ 카드를 먼저 내려보낸다 (2026-09-09)
-		 *
-		 * 예전에는 여기서 카드 문장까지 모델에게 받아 한 번에 답했다. 그 한 번이 3.2~6.4초라
-		 * 챗봇 전체가 5.0~7.9초였다. 그런데 <b>카드에 필요한 것은 이미 다 있다</b> — 지역·숫자·막대는
-		 * 서버가 계산했고 문장도 템플릿이 쓸 수 있다. 모델의 문장은 그것을 더 낫게 바꿀 뿐이다.
-		 *
-		 * <p>그래서 여기서는 {@code Map.of()}를 넘겨 <b>템플릿으로 완결된 카드</b>를 곧바로 준다.
-		 * 이 경로는 새로 만든 것이 아니라 <b>이미 있던 길</b>이다 — 하루 상한이 닳으면 지금도
-		 * 이렇게 답한다. 모델 문장은 화면이 {@code /regions/lines}로 따로 받아 조용히 갈아끼운다.
-		 */
-		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of());
+		// 카드 문장은 서버 템플릿이 쓴다(2026-09-16부터 전담). 여기서 답이 완결된다.
+		List<RegionCard> cards = RegionCards.of(interest, picked);
 		/*
 		 * 자료 사정(뺀 지역·방문자 수 기준월)은 응답에 남기되 화면은 읽지 않는다(2026-09-16, 사용자 결정).
 		 * 서버가 무엇을 했는지의 기록이고, 개발용 확인 경로가 같은 것을 보인다.
 		 */
 		List<String> excluded = selection.excludedLarge().stream().map(SupportedRegion::shortName).toList();
-		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), moreLines(interest),
-				excluded, visitorBasis(), cards);
-	}
-
-	/**
-	 * 카드 문장만 따로 쓴다. 화면이 카드를 받은 뒤 이어서 부른다.
-	 *
-	 * <p><b>서버에 세션을 만들지 않는다.</b> 화면이 질문·관심사·지역을 그대로 돌려보내므로
-	 * 여기서 기억해 둘 것이 없다 — "완성된 답을 캐시하지 않는다"는 규칙과도 어긋나지 않는다.
-	 *
-	 * <p>⚠️ <b>화면이 보내온 값으로 숫자를 다시 그리지 않는다.</b> 돌려주는 것은 문장뿐이고,
-	 * 카드에 적히는 한적 비율·모수는 첫 응답의 것(서버가 계산한 값)이 그대로 남는다.
-	 * 보내온 {@code quietShare}는 문장의 말투를 고르는 데만 쓰인다
-	 * ({@code RegionProfile.hasManyQuietSpots}).
-	 *
-	 * <p>모델이 쓴 문장도 {@link RegionCards#of}의 검증을 그대로 통과해야 한다 —
-	 * 40자 · 숫자 금지 · 다른 지역 이름 금지 · 금칙어. 걸리면 템플릿이 그 자리를 지키고,
-	 * 그 템플릿은 화면이 이미 들고 있는 문장과 같아서 갈아끼워도 아무 일이 없다.
-	 */
-	public ChatLinesResponse lines(ChatLinesRequest request, String callerKey) {
-		CallLimiter.Verdict verdict = limiter.tryAcquire(callerKey);
-		if (!verdict.allowed()) {
-			throw new TooManyRequestsException(
-					"잠시 후 다시 시도해주세요.", verdict.retryAfterSeconds());
-		}
-
-		Interest interest = Interest.of(request.interest());
-		List<RegionProfile> profiles = profilesOf(request.regions());
-		if (profiles.isEmpty()) {
-			return ChatLinesResponse.empty();
-		}
-		List<RegionCard> cards = RegionCards.of(
-				interest, profiles, writeLines(request.question(), interest, profiles));
-		return ChatLinesResponse.of(cards);
-	}
-
-	/**
-	 * 화면이 돌려보낸 지역을 문장 쓰기에 필요한 만큼만 되살린다.
-	 *
-	 * <p>{@code shares}는 비운다 — 관심사로 거르는 일은 이미 끝났다. {@code calmShare}는 화면이 되돌려
-	 * 보낸 값 그대로다 — 한적 절을 붙일지만 정하고, 숫자를 다시 그리는 데는 쓰지 않는다. 모르는 slug는 조용히 버린다.
-	 */
-	private static List<RegionProfile> profilesOf(List<ChatLinesRequest.Region> regions) {
-		List<RegionProfile> profiles = new java.util.ArrayList<>();
-		for (ChatLinesRequest.Region region : regions) {
-			try {
-				profiles.add(new RegionProfile(
-						SupportedRegion.fromSlug(region.slug()), Map.of(),
-						region.calmShare(), 0));
-			}
-			catch (RuntimeException e) {
-				// 화면이 보낸 값이라 못 믿는다. 하나가 이상해도 나머지 문장은 나가야 한다.
-				log.debug("문장을 쓸 지역을 알아보지 못했습니다. slug={}", region.slug());
-			}
-		}
-		return List.copyOf(profiles);
-	}
-
-	/** 문장을 더 받아 갈 수 있는가. 모델이 꺼져 있거나 상한이 닳았으면 화면은 묻지 않는다. */
-	private boolean moreLines(Interest interest) {
-		// 관심사가 없으면 모델이 옮길 사실이 없다 — 카드의 관심사 줄 자체가 없다
-		return interest.filtersRegions() && cardLineWriter.isAvailable() && budget.hasRoom();
+		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), excluded, visitorBasis(), cards);
 	}
 
 	/**
@@ -322,7 +248,7 @@ public class RegionChatService {
 	}
 
 	/**
-	 * 의도 읽기. <b>하루 상한을 먼저 확인한다.</b>
+	 * 의도 읽기. <b>하루 상한을 먼저 확인한다.</b> 질문 하나에 LLM 호출은 이것 하나뿐이다(2026-09-16).
 	 *
 	 * <p>캐시에 있는 질문이면 호출이 나가지 않는데도 상한을 하나 쓰게 된다.
 	 * 그 손해를 감수하는 이유: 캐시 적중 여부를 미리 알려면 캐시를 두 번 뒤져야 하고,
@@ -337,20 +263,5 @@ public class RegionChatService {
 			return Optional.empty();
 		}
 		return intentReader.read(question);
-	}
-
-	/**
-	 * 카드 문장. <b>못 써도 그만이다</b> — 부르는 쪽이 템플릿으로 채운다.
-	 *
-	 * <p>여기서 상한이 걸려도 화면은 멀쩡하다. 의도 하나만 읽고 문장은 서버가 쓰는,
-	 * <b>반쯤 켜진 상태</b>가 자연스럽게 만들어진다.
-	 */
-	private Map<SupportedRegion, String> writeLines(
-			String question, Interest interest, List<RegionProfile> picked) {
-
-		if (interest == null || !interest.filtersRegions() || !cardLineWriter.isAvailable() || !budget.tryConsume()) {
-			return Map.of();
-		}
-		return cardLineWriter.write(question, interest, picked);
 	}
 }
