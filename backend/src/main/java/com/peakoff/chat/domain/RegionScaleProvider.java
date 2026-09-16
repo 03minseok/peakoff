@@ -1,5 +1,7 @@
 package com.peakoff.chat.domain;
 
+import java.time.YearMonth;
+import java.util.Optional;
 import java.util.Set;
 
 import com.peakoff.place.domain.SupportedRegion;
@@ -12,8 +14,9 @@ import com.peakoff.place.domain.SupportedRegion;
  * 통에 든다. 그래서 체급을 두 곳에 쓴다({@link RegionChatPicker} · {@link RegionCards}).
  * <ul>
  *   <li>{@link #largest} — 두 카드 모두에서 비울 지역</li>
- *   <li>{@link #smallerHalf} — 카드가 "최근 4주 방문이 적은 편"이라고 말해도 되는 지역</li>
+ *   <li>{@link #basisMonth} — 그 값이 어느 달의 실적인지. 응답의 기록용({@code visitorBasis}) — 화면은 읽지 않는다</li>
  * </ul>
+ * ⚠️ 카드 문장에는 방문 규모를 적지 않는다(2026-09-16, 사용자 결정). 한때 "N월 방문 규모가 작은 편" 줄이 있었다.
  *
  * <p>체급은 <b>공사 OpenAPI의 기초지자체 방문자 수</b>(이동통신 기반 추정, 과거 실적)에서 온다 —
  * PLACE OFF의 장소 규모(데이터랩 검색순위 파일)와는 자료도 단위도 다르다. 점수에 넣지 않는다.
@@ -26,11 +29,11 @@ public interface RegionScaleProvider {
 	Set<SupportedRegion> largest(int count);
 
 	/**
-	 * 최근 방문 규모가 체급을 아는 지역들의 <b>중앙값보다 작은</b> 지역. 자료가 없으면 빈 집합.
+	 * 체급을 낸 달력월. 자료가 없으면 빈 값.
 	 *
-	 * <p>중앙값은 관심사 필터가 이미 쓰는 기준이라 새 경계가 아니다. "적은 편"은 이 뜻 이상을 말하지 않는다.
+	 * <p>방문자 수는 한 달쯤 늦게 들어오는 과거 실적이라 "최근"이라 부르면 거짓이 된다(2026-09-16).
 	 */
-	Set<SupportedRegion> smallerHalf();
+	Optional<YearMonth> basisMonth();
 
 	/** 체급을 모르는 상태. 목업과 시험이 쓴다. */
 	RegionScaleProvider NONE = new RegionScaleProvider() {
@@ -40,8 +43,8 @@ public interface RegionScaleProvider {
 		}
 
 		@Override
-		public Set<SupportedRegion> smallerHalf() {
-			return Set.of();
+		public Optional<YearMonth> basisMonth() {
+			return Optional.empty();
 		}
 	};
 }

@@ -2,103 +2,34 @@ package com.peakoff.chat.domain;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
-
-import com.peakoff.place.domain.SupportedRegion;
 
 /**
- * 뽑힌 지역을 카드로 만든다. <b>"계산하지 않은 것을 근거로 말하지 않는다"를 지키는 마지막 자리</b>다 —
- * 모델이 무엇을 돌려주든 카드에 오를 수 있는 문장은 {@link #isUsable}을 통과한 것뿐이다.
+ * 뽑힌 지역을 카드로 만든다. 문장은 <b>서버 템플릿이 전담</b>한다({@link CardLineTemplate}).
+ *
+ * <p>2026-09-16까지는 모델이 쓴 문장을 검증(40자·숫자·금칙어·타지역명)해 템플릿 위에 덮었다.
+ * 실측에서 통과한 문장이 템플릿과 대동소이해 그 경로를 통째로 뺐다 — 검증 코드도 함께 사라졌다.
+ * "계산하지 않은 것을 근거로 말하지 않는다"는 이제 템플릿이 사실 두 가지에서만 문장을 만드는 것으로 지킨다.
+ *
+ * <p>한 답의 두 카드가 같은 문장이면 밋밋하다. 사실은 같되 <b>카드 순서로 어순을 바꾼다</b> —
+ * 무작위가 아니라 자리로 정하므로 같은 뽑기에 같은 문장이 나온다.
  */
 public final class RegionCards {
-
-	/** 350px 칸에서 두 줄을 넘기지 않는 길이. */
-	private static final int MAX_LINE_LENGTH = 40;
-
-	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
-
-	private static final Set<String> BANNED_WORDS = Set.of(
-			// 시점을 주장하는 말 — 우리가 아는 것은 창 안의 예측뿐이다
-			"지금", "현재", "실시간", "오늘", "요즘",
-			"이번 주", "이번주", "이번 달", "이번달",
-			// 모델에게 사람 수를 넘기지 않는다 — 방문 규모는 공사 실측으로 서버 템플릿만 말한다
-			"방문객", "관광객", "인파", "유명",
-			"다른 지역보다", "덜 붐", "더 한적", "더 한산", "사람이 적", "사람 적",
-			// 혼잡을 주장하는 말(2026-09-15) — 이 문장에는 혼잡 정보를 넘기지 않는다. 붐비는 기간은 챗봇의 앞말이 말한다
-			"한적", "한산", "붐", "여유");
 
 	private RegionCards() {
 	}
 
 	/**
-	 * @param interest    질문의 관심사. 없으면 관심사 줄이 없다
-	 * @param picked      뽑힌 순서의 지역
-	 * @param llmLines    모델이 쓴 관심사 문장. 검증에 걸리면 템플릿이 선다
-	 * @param fewVisitors 방문 규모가 중앙값 아래인 지역 — 이 지역에만 방문 규모 줄이 붙는다
+	 * @param interest 질문의 관심사. 없으면 관심사 절이 없다
+	 * @param picked   뽑힌 순서의 지역. {@code calmShare}가 한적 절을 정하고, 순서가 어순을 정한다
 	 */
-	public static List<RegionCard> of(Interest interest, List<RegionProfile> picked,
-			Map<SupportedRegion, String> llmLines, Set<SupportedRegion> fewVisitors) {
-		String template = CardLineTemplate.interestLine(interest);
+	public static List<RegionCard> of(Interest interest, List<RegionProfile> picked) {
 		List<RegionCard> cards = new ArrayList<>();
-		for (RegionProfile profile : picked) {
-			String line = null;
-			CardLineSource source = null;
-			if (template != null) {
-				String written = llmLines == null ? null : llmLines.get(profile.region());
-				boolean usable = isUsable(written, profile.region());
-				line = usable ? written.strip() : template;
-				source = usable ? CardLineSource.LLM : CardLineSource.TEMPLATE;
-			}
-			String scaleLine = fewVisitors != null && fewVisitors.contains(profile.region())
-					? CardLineTemplate.FEW_VISITORS
-					: null;
-			cards.add(new RegionCard(profile.region(), line, source, scaleLine));
+		for (int i = 0; i < picked.size(); i++) {
+			RegionProfile profile = picked.get(i);
+			boolean calm = profile.calmShare() != null && !profile.isMostlyCrowded();
+			String line = CardLineTemplate.line(profile.region(), interest, calm, i);
+			cards.add(new RegionCard(profile.region(), line, profile.calmShare()));
 		}
 		return List.copyOf(cards);
-	}
-
-	/** 모델 문장을 카드에 올려도 되는가. 길이 · 숫자 · 금칙어 · 다른 지역 이름을 본다. */
-	static boolean isUsable(String line, SupportedRegion own) {
-		if (line == null) {
-			return false;
-		}
-		String trimmed = line.strip();
-		if (trimmed.isEmpty() || trimmed.length() > MAX_LINE_LENGTH) {
-			return false;
-		}
-		if (HAS_DIGIT.matcher(trimmed).find()) {
-			return false;
-		}
-		for (String banned : BANNED_WORDS) {
-			if (trimmed.contains(banned)) {
-				return false;
-			}
-		}
-		for (SupportedRegion other : SupportedRegion.values()) {
-			if (other == own) {
-				continue;
-			}
-			if (mentions(trimmed, other)) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	private static boolean mentions(String line, SupportedRegion region) {
-		return line.contains(region.displayName())
-				|| line.contains(region.shortName())
-				|| line.contains(bareName(region));
-	}
-
-	/** "서귀포시" → "서귀포". 사람은 접미사를 떼고 쓴다. 두 글자 이름은 그대로 둔다. */
-	private static String bareName(SupportedRegion region) {
-		String name = region.shortName();
-		if (name.length() > 2 && (name.endsWith("시") || name.endsWith("군"))) {
-			return name.substring(0, name.length() - 1);
-		}
-		return name;
 	}
 }

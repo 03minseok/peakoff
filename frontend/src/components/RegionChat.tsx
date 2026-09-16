@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ApiRequestError, askRegionChat, fetchChatLines, fetchChatStatus } from '../services/api'
-import type { ChatAnswer, ChatLines } from '../types/api'
+import { ApiRequestError, askRegionChat, fetchChatStatus } from '../services/api'
+import type { ChatAnswer } from '../types/api'
 import { BrandMark } from './BrandMark'
 import { ChevronRight } from './icons'
 
@@ -208,48 +208,6 @@ export function RegionChat() {
     }
   }, [messages, asking])
 
-  /**
-   * 카드 문장을 뒤따라 받아 갈아끼운다. 실패하면 아무 일도 하지 않는다.
-   *
-   * <p>바꾸는 것은 <b>관심사 문장뿐</b>이다. 방문 규모 줄은 첫 응답의 값(서버가 공사 실측으로 정한 것)이
-   * 그대로 남는다 — 같은 값을 두 번 받아 덮으면 둘이 어긋날 자리가 생긴다.
-   *
-   * <p>서버가 보내는 문장은 이미 검증을 통과한 것이고, 걸렸으면 <b>템플릿이 담겨 온다</b>.
-   * 그 템플릿은 지금 화면에 서 있는 문장과 같아서 덮어도 아무 일이 없다. 그래서 여기서는
-   * 무엇이 왔는지 따지지 않는다.
-   */
-  const fillLines = async (id: number, question: string, answer: ChatAnswer) => {
-    let written: ChatLines
-    try {
-      written = await fetchChatLines(
-        question,
-        answer.interestCode,
-        answer.cards.map((card) => ({ slug: card.region })),
-      )
-    } catch {
-      // 카드는 이미 서 있다. 문장이 안 왔을 뿐이라 사용자에게 알릴 것이 없다.
-      return
-    }
-
-    const byRegion = new Map(written.lines.map((line) => [line.region, line.line]))
-    setMessages((prev) =>
-      prev.map((message) =>
-        message.id === id && message.kind === 'cards'
-          ? {
-              ...message,
-              answer: {
-                ...message.answer,
-                cards: message.answer.cards.map((card) => ({
-                  ...card,
-                  line: byRegion.get(card.region) ?? card.line,
-                })),
-              },
-            }
-          : message,
-      ),
-    )
-  }
-
   const ask = async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || asking) {
@@ -284,21 +242,7 @@ export function RegionChat() {
       const id = nextId
       setMessages((prev) => [...prev, { id, role: 'bot', at: stamp(), kind: 'cards', answer }])
       setCooldown(COOLDOWN_SECONDS)
-      /*
-        ■ 카드를 먼저 세우고 문장을 나중에 갈아끼운다 (2026-09-09)
-
-        서버가 모델을 두 번(의도 읽기 · 문장 쓰기) 차례로 부르느라 한 번 묻는 데 5.0~7.9초였다.
-        그런데 카드에 필요한 것은 첫 응답에 이미 다 있다 — 지역·숫자·막대는 서버가 계산했고
-        문장도 <b>서버 템플릿으로 완결</b>돼 있다. 모델의 문장은 그것을 더 낫게 바꿀 뿐이다.
-
-        <p>그래서 기다리지 않는다. 위에서 카드를 이미 세웠고, 여기서는 문장만 뒤따라 받아
-        조용히 덮는다. ⚠️ <b>await 하지 않는다</b> — 기다리면 갈라 놓은 뜻이 사라진다.
-
-        <p>실패·지연은 그냥 삼킨다. 지금 서 있는 템플릿 문장이 이미 답이라 잃는 것이 없다.
-      */
-      if (answer.status === 'OK' && answer.moreLines && answer.cards.length > 0) {
-        void fillLines(id, trimmed, answer)
-      }
+      // 카드는 첫 응답으로 완결된다. 문장을 뒤따라 갈아끼우던 요청(/regions/lines)은 2026-09-16에 없앴다.
     } catch (error) {
       /*
        * 429면 서버가 몇 초 뒤에 되는지 알려준다. 그 초만큼 잠근다 —
@@ -608,6 +552,33 @@ function SendIcon() {
   )
 }
 
+/** 막대 칸 수. 여덟이면 12.5% 단위라 두 지역의 차이가 한 칸으로 드러난다. */
+const CALM_BAR_SEGMENTS = 8
+
+/**
+ * 붐비지 않음 비율 막대. 숫자 없이 칸만 채운다 — 뜻은 보조 기술로만 읊는다.
+ *
+ * <p>비율은 서버가 준 값이다(한적도 ≥ 35인 관측의 몫). 화면은 경계를 모르고 칸 수만 계산한다.
+ */
+function CalmBar({ share }: { share: number }) {
+  const filled = Math.round((Math.min(Math.max(share, 0), 100) / 100) * CALM_BAR_SEGMENTS)
+  return (
+    <span
+      role="img"
+      aria-label={`그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸`}
+      className="flex flex-none items-center gap-[2px]"
+    >
+      {Array.from({ length: CALM_BAR_SEGMENTS }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className={`h-2 w-1.5 rounded-[1.5px] ${i < filled ? 'bg-brand' : 'bg-line'}`}
+        />
+      ))}
+    </span>
+  )
+}
+
 /**
  * 답 말풍선들.
  *
@@ -707,25 +678,30 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           className="bg-surface shadow-rest w-full overflow-hidden rounded-[16px] rounded-tl-[5px]"
         >
           {/*
-            ■ 숫자를 적지 않는다 (2026-09-15)
+            ■ 자료는 뒤에서 돌고, 카드는 결론만 말한다 (2026-09-16, 사용자 결정)
 
-            "한적 20%" 막대가 있었다. 카드의 목표가 지역끼리 차이를 보이는 것이 아니라 <b>사람이 덜 몰리는 지역을
-            추천하는 것</b>이 되면서 숫자가 할 일이 없어졌고, 좁은 기간에는 오히려 빈약해 보였다. 그리고 "붐비지 않음 75%"
-            같은 숫자는 사용자가 읽지 못한다 — 무엇의 75%인지, 좋은 값인지 알 수 없다.
-
-            <p>남은 것은 <b>확인한 사실 두 줄</b>이다. 관심사 줄은 그 분류의 몫이 중앙값 이상이라 통과한 사실,
-            방문 규모 줄은 공사 방문자 수(최근 4주)가 중앙값 아래라는 사실. 둘 다 없으면 이름만 선다 —
-            지어낸 줄로 채우지 않는다.
+            "한적 20%" 막대(9/15에 걷음), "N월 방문 규모가 작은 편" 줄(9/16에 걷음)처럼 자료 사정을 적던 자리를
+            전부 비웠다. 남은 것은 <b>한 문장</b>("바닷가·물가 명소가 많고, 한적한 편이에요")과 이름 옆 막대다.
+            문장의 두 절은 각각 서버가 확인한 사실(관심사 몫 중앙값 이상 · 붐비지 않는 관측 과반)에서 온다.
+            말할 사실이 없으면 이름만 선다 — 지어낸 줄로 채우지 않는다.
           */}
           <div className="flex flex-col gap-1 p-3">
-            <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
+            {/*
+              ■ 이름 옆에 막대 하나 (2026-09-16, 사용자 결정)
+
+              숫자는 여전히 적지 않는다 — "붐비지 않음 75%"는 무엇의 75%인지 읽히지 않는다. 대신 그 기간
+              붐비지 않을 것으로 예측된 관측의 몫을 <b>여덟 칸 막대</b>로만 보인다. 두 카드를 나란히 놓으면
+              길이 차이가 곧 신호다. 값이 없으면 막대도 없다.
+
+              ⚠️ 글자(▓░)로 그리지 않는다 — 글꼴에 따라 폭이 달라 두 카드의 막대 길이가 어긋난다.
+              색은 토큰(bg-brand · bg-line)이고 3단계 혼잡색은 쓰지 않는다 — 이 값은 장소의 등급이 아니라 지역의 비율이다.
+            */}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
+              {card.calmShare !== null && <CalmBar share={card.calmShare} />}
+            </div>
             {card.line && (
               <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>
-            )}
-            {card.scaleLine && (
-              <p className="text-quiet-deep m-0 text-[12.5px] leading-[1.5] font-semibold break-keep">
-                {card.scaleLine}
-              </p>
             )}
           </div>
 

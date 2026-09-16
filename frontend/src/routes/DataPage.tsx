@@ -1372,33 +1372,27 @@ function RegionOffSection() {
       </div>
 
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
-        <CardHead title="층이 셋이고, 가운데가 우리 것입니다" measured="설계 규칙" />
+        <CardHead title="층이 둘이고, 판단은 서버 것입니다" measured="설계 규칙" />
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
           <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
-            <span className="text-hint text-[11px] font-semibold">LLM ①</span>
+            <span className="text-hint text-[11px] font-semibold">LLM</span>
             <span className="text-muted text-[12.5px] leading-[1.7]">
               질문 → 관심사 · 기간 조각. <strong className="text-fg font-semibold">고르기와 읽기만</strong>{' '}
-              시킵니다.
+              시킵니다. 질문 하나에 호출도 하나입니다.
             </span>
           </li>
           <li className="bg-brand-tint rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
             <span className="text-brand-deep text-[11px] font-semibold">서버</span>
             <span className="text-fg text-[12.5px] leading-[1.7]">
-              그것으로 <strong className="font-semibold">지역과 날짜를 정합니다. 판단은 전부 여기</strong>서
-              일어납니다.
-            </span>
-          </li>
-          <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
-            <span className="text-hint text-[11px] font-semibold">LLM ②</span>
-            <span className="text-muted text-[12.5px] leading-[1.7]">
-              우리가 준 값 → 문장. <strong className="text-fg font-semibold">옮기기만</strong> 시킵니다.
+              그것으로 <strong className="font-semibold">지역과 날짜를 정하고, 카드 문장까지 씁니다. 판단도
+              문장도 여기</strong>서 나옵니다.
             </span>
           </li>
         </ol>
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-          <strong className="text-fg font-semibold">위아래가 다 죽어도 가운데는 돕니다.</strong> ①이 없으면
-          관심사 없이 붐비지 않는 곳을 고르고, ②가 없으면 서버 템플릿이 문장을 씁니다. 인증키가 없거나 하루
-          상한에 닿아도 오류가 아니라 설문으로 안내합니다 — 화면 한 칸이 빨갛게 죽는 것이 더 손해입니다.
+          <strong className="text-fg font-semibold">LLM이 죽어도 서버는 돕니다.</strong> 관심사 없이 붐비지
+          않는 곳을 고르고, 문장은 처음부터 서버 템플릿입니다. 인증키가 없거나 하루 상한에 닿아도 오류가
+          아니라 설문으로 안내합니다 — 화면 한 칸이 빨갛게 죽는 것이 더 손해입니다.
         </p>
       </div>
 
@@ -1528,37 +1522,20 @@ function RegionOffSection() {
       </div>
 
       <div className={`${CARD} flex flex-col gap-3 p-4.5`}>
-        <CardHead title="계산하지 않은 것을 말하지 않게 막습니다" measured="실제로 나온 답에서" />
+        <CardHead title="카드 문장은 모델이 쓰지 않습니다" measured="2026-09-16 실측 · 문장 32개" />
         <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
-          LLM이 쓴 문장은 검증을 통과해야 카드에 오릅니다 — <Num>40</Num>자 이하 ·{' '}
-          <strong className="text-fg font-semibold">숫자 금지</strong>(카드에는 숫자를 적지 않습니다)
-          · 다른 지역 이름 금지 · 금칙어. 걸리면 템플릿이 그 자리를 지킵니다.
+          한때는 모델이 쓴 문장을 <Num>40</Num>자 · 숫자 금지 · 다른 지역 이름 금지 · 금칙어로 검증해 통과하면
+          템플릿 위에 덮었습니다. 실키로 재 보니 검증 통과율은 <Num>94</Num>%였지만, 통과한 문장은 "통영은
+          바닷가와 물가 명소가 많은 편이에요"처럼{' '}
+          <strong className="text-fg font-semibold">템플릿에 지역 이름을 붙인 것</strong>이었고, 달랐던 것은
+          "둘러보기 좋은 여행지예요"처럼 <strong className="text-fg font-semibold">우리가 준 적 없는 말</strong>
+          이었습니다.
         </p>
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {[
-            {
-              words: '지금 · 현재 · 실시간 · 오늘 · 요즘',
-              why: '공사 자료는 예측이다 — "여수는 지금 아주 한적해요"',
-            },
-            {
-              words: '이번 주 · 이번 달',
-              why: '어느 기간을 봤는지는 서버가 말한다. 모델이 적으면 한 달치를 보고 이레의 이야기인 척한다',
-            },
-            {
-              words: '한적 · 한산 · 붐 · 여유',
-              why: '카드 문장에는 혼잡 정보를 넘기지 않는다 — 붐비는 기간은 챗봇의 앞말이 말한다',
-            },
-            {
-              words: '방문객 · 관광객 · 인파 · 유명',
-              why: '모델에게는 사람 수를 넘기지 않는다 — 방문 규모는 공사 실측으로 서버 템플릿만 말한다',
-            },
-          ].map((row) => (
-            <li key={row.words} className="bg-crowded-tint rounded-ui flex flex-col gap-0.5 px-3.5 py-2.5">
-              <span className="text-crowded-deep text-[12.5px] font-semibold">{row.words}</span>
-              <span className="text-crowded-deep text-[11.5px] leading-[1.6] opacity-90">{row.why}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
+          검증이 촘촘할수록 모델이 더할 것이 없다는 뜻이라, 호출과 검증을 함께 걷었습니다. 문장은 서버가
+          확인한 사실 두 가지 — 그 분류의 명소가 많은가, 그 기간 붐비지 않는 날이 과반인가 — 에서만 나옵니다.
+          질문당 호출이 둘에서 하나가 됐고, 실패할 자리 하나가 사라졌습니다.
+        </p>
       </div>
     </Section>
   )

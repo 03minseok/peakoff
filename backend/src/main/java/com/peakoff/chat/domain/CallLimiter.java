@@ -53,13 +53,11 @@ public final class CallLimiter {
 	 * <p>자기 질문 몇 개를 던져도 남을 만큼으로 잡는다 — <b>정상 사용자가 걸리면 제한이 아니라
 	 * 고장으로 읽힌다.</b> 반대로 연타는 초 단위로 쌓이므로 금방 넘긴다.
 	 *
-	 * <p>⚠️ <b>10에서 20으로 올렸다</b> (2026-09-09). 질문 하나가 요청 <b>둘</b>이 됐기 때문이다 —
-	 * 카드를 먼저 받고({@code /regions}) 문장을 따로 받는다({@code /regions/lines}).
-	 * <b>LLM 호출 수는 그대로다</b>: 예전에도 요청 하나가 모델을 최대 두 번 불렀다.
-	 * 세는 단위가 호출에서 요청으로 바뀌었을 뿐이라, 값을 두 배로 두어야 사용자가 쓸 수 있는
-	 * 질문 수가 예전과 같아진다.
+	 * <p>2026-09-09에 10에서 20으로 올렸다가 <b>2026-09-16에 10으로 되돌렸다.</b> 올린 이유가
+	 * "질문 하나가 요청 둘"({@code /regions} + {@code /regions/lines})이어서였는데, 카드 문장 요청을
+	 * 없애 질문 하나가 다시 요청 하나가 됐다. 5분에 질문 열 개면 정상 사용자는 걸리지 않는다.
 	 */
-	public static final int DEFAULT_LIMIT = 20;
+	public static final int DEFAULT_LIMIT = 10;
 
 	/** 세는 구간. 5분이면 "방금 몰아친 것"과 "천천히 쓰는 것"이 갈린다. */
 	public static final Duration DEFAULT_WINDOW = Duration.ofMinutes(5);

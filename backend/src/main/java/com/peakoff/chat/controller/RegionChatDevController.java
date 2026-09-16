@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -98,13 +97,11 @@ public class RegionChatDevController {
 		body.put("candidates", picker.filter(profiles, read).stream()
 				.map(profile -> profile.region().shortName())
 				.toList());
-		/*
-		 * 카드까지 만들어 보여준다. LLM은 부르지 않으므로 여기 보이는 문장은 전부
-		 * <b>서버 템플릿</b>이다 — 인증키가 없거나 상한에 닿았을 때 화면에 서는 그 문장이다.
-		 */
-		Set<SupportedRegion> fewVisitors = scaleProvider.map(RegionScaleProvider::smallerHalf).orElse(Set.of());
-		body.put("fewVisitors", fewVisitors.stream().map(SupportedRegion::shortName).sorted().toList());
-		List<RegionCard> cards = RegionCards.of(read, picker.pick(profiles, read), Map.of(), fewVisitors);
+		// 카드까지 만들어 보여준다. 문장은 서버 템플릿이 전담하므로(2026-09-16) 실제 답과 같은 문장이다.
+		RegionChatPicker.Selection selection = picker.select(profiles, read);
+		body.put("excludedLarge", selection.excludedLarge().stream().map(SupportedRegion::shortName).toList());
+		body.put("visitorBasis", scaleProvider.flatMap(RegionScaleProvider::basisMonth).map(Object::toString).orElse(null));
+		List<RegionCard> cards = RegionCards.of(read, selection.regions());
 		body.put("picked", cards.stream().map(RegionChatDevController::cardRow).toList());
 		return ApiResponse.ok(body);
 	}
@@ -114,8 +111,7 @@ public class RegionChatDevController {
 		row.put("region", card.region().slug());
 		row.put("name", card.region().shortName());
 		row.put("line", card.line());
-		row.put("lineSource", card.lineSource() == null ? null : card.lineSource().name());
-		row.put("scaleLine", card.scaleLine());
+		row.put("calmShare", card.calmShare());
 		return row;
 	}
 

@@ -935,8 +935,9 @@ export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
 /**
  * 챗봇 카드 한 장. 서버 RegionCardResponse와 짝을 이룬다.
  *
- * ⚠️ <b>숫자가 없다</b>(2026-09-15). 카드는 지역끼리 차이를 보이는 자리가 아니라 사람이 덜 몰리는 지역을
- * <b>추천</b>하는 자리다. 확인한 사실 두 줄만 온다 — 관심사 사실(`line`)과 방문 규모 사실(`scaleLine`, 공사 실측).
+ * ⚠️ <b>글자로 적는 숫자가 없다</b>(2026-09-15). 카드는 지역끼리 차이를 보이는 자리가 아니라 사람이 덜 몰리는 지역을
+ * <b>추천</b>하는 자리다. 한 문장(`line`)과 이름 옆 막대(`calmShare`)뿐이다 — 방문 규모·기준월 같은 자료 사정은
+ * 지역을 고르는 데만 쓰고 화면에 적지 않는다(2026-09-16, 사용자 결정).
  *
  * region이 슬러그로 오는 이유는 "이 지역에서 코스 발견하기"가 그대로 넘길 값이기 때문이다.
  * 이름으로 슬러그를 되찾게 두면 표기가 바뀌는 순간 그 길이 끊긴다.
@@ -944,10 +945,13 @@ export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
 export interface RegionCard {
   region: string
   regionName: string
-  /** 관심사 사실 — "바닷가·물가 명소가 많아요". 관심사가 없으면 null */
+  /** 카드 한 문장 — "바닷가·물가 명소가 많고, 한적한 편이에요". 서버 템플릿이 쓴다(2026-09-16부터 전담). 말할 사실이 없으면 null */
   line: string | null
-  /** 방문 규모 사실 — "최근 4주 방문이 적은 편인 지역이에요". 방문 규모가 중앙값 아래인 지역만, 아니면 null */
-  scaleLine: string | null
+  /**
+   * 물어본 기간 예측 중 붐비지 않는 관측의 비율(0~100). 이름 옆 **막대로만** 그린다(2026-09-16) —
+   * 숫자로는 적지 않는다. 자료가 없으면 null이고 막대도 없다.
+   */
+  calmShare: number | null
 }
 
 /** 챗봇의 답. cards는 status가 'OK'일 때만 차 있다. */
@@ -961,20 +965,8 @@ export interface ChatAnswer {
    */
   basis: string
   interest: string | null
-  /**
-   * 관심사의 **코드**. 문장을 받으러 갈 때 그대로 돌려보낸다.
-   *
-   * 위 `interest`는 사람에게 보이는 이름("바다")이라 되돌려 보내면 표기를 바꾸는 순간
-   * 조용히 깨진다. 이 값은 화면이 읽지 않는다.
-   */
+  /** 관심사의 **코드**. 서버가 기록용으로 실어 보낸다 — 화면은 읽지 않는다(문장 재요청 경로는 2026-09-16에 없앴다) */
   interestCode: string | null
-  /**
-   * 카드 문장을 **따로 받아 갈 것이 남았는가.**
-   *
-   * 이 응답의 문장은 서버 템플릿이다. `true`면 `fetchChatLines`로 더 나은 문장을 받아
-   * 조용히 갈아끼운다. `false`면 묻지 않는다 — 같은 템플릿이 돌아올 뿐이다.
-   */
-  moreLines: boolean
   /**
    * 뽑힌 카드가 <b>모두</b> 그 기간 붐비는 날이 과반인가(2026-09-15, 과반 규칙).
    *
@@ -982,12 +974,19 @@ export interface ChatAnswer {
    * 추천한 곳이 붐빌 때 그 사실을 말할 자리가 여기뿐이다.
    */
   crowdedPeriod: boolean
+  /**
+   * 방문 규모 때문에 **이번 답에서 실제로 비운** 지역 이름, 큰 순서(2026-09-16).
+   *
+   * ⚠️ 화면은 읽지 않는다(사용자 결정, 같은 날). 한때 앞말에 "…는 이번엔 뺐어요"를 이었다가 걷었다 —
+   * 서버가 무엇을 했는지 남기는 값이고, 개발용 확인 경로가 같은 것을 보인다.
+   */
+  excludedRegions: string[]
+  /**
+   * 방문 규모가 어느 달의 실적인지("2026-08"). 카드의 규모 줄이 이미 "8월 방문 규모"라고 달을 적으므로
+   * 화면은 따로 그리지 않는다(2026-09-16). 자료가 없으면 null.
+   */
+  visitorBasis: string | null
   cards: RegionCard[]
-}
-
-/** `POST /api/chat/regions/lines`의 답. **관심사 문장만** 온다 — 방문 규모 줄은 첫 응답의 것이 남는다 */
-export interface ChatLines {
-  lines: { region: string; line: string }[]
 }
 
 /**

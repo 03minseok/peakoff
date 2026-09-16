@@ -13,6 +13,10 @@ import com.peakoff.chat.domain.RegionCard;
  *                   이 화면은 <b>예측이 닿는 기간 전체</b>를 본다({@code ForecastWindow})
  * @param interest   읽어낸 관심사 이름. 화면이 "식도락" 같은 말을 되비추는 데 쓴다
  * @param crowdedPeriod 그 기간이 <b>열한 곳 어디나 붐비는가</b>. 화면이 한 줄로 알린다
+ * @param excludedRegions 방문 규모 때문에 <b>이번 답에서 실제로 비운</b> 지역 이름, 큰 순서. 화면이
+ *                   "방문 규모가 큰 A·B·C는 이번엔 뺐어요"라고 잇는다. 빼지 않았으면 빈 목록이고 문장도 없다
+ * @param visitorBasis 방문 규모가 어느 달의 실적인지("2026-08"). 카드 아래 출처 줄이 예측 기간과 나란히 적는다.
+ *                   방문자 수 자료가 없으면 {@code null}
  * @param cards      지역 카드. {@code OK}가 아니면 빈 목록이다
  */
 public record ChatResponse(
@@ -27,15 +31,8 @@ public record ChatResponse(
 		 */
 		String interestCode,
 		boolean crowdedPeriod,
-		/**
-		 * 카드 문장을 <b>따로 받아 갈 것이 남았는가.</b>
-		 *
-		 * <p>이 응답의 문장은 서버 템플릿이다. 모델이 켜져 있고 하루 상한이 남았으면
-		 * {@code POST /api/chat/regions/lines}로 더 나은 문장을 받아 조용히 갈아끼울 수 있다.
-		 * 꺼져 있거나 상한이 닳았으면 {@code false}이고, 화면은 <b>묻지 않는다</b> —
-		 * 어차피 같은 템플릿이 돌아올 요청을 한 번 더 보낼 이유가 없다.
-		 */
-		boolean moreLines,
+		List<String> excludedRegions,
+		String visitorBasis,
 		List<RegionCardResponse> cards) {
 
 	/** 창을 못 읽었을 때 쓸 말. 며칠인지 모를 뿐 <b>예측을 본다는 사실</b>은 그대로다. */
@@ -48,13 +45,14 @@ public record ChatResponse(
 	 *                      그때 통영은 55%다. 그 상태로 "어디나 붐빈다"고 하면 거짓말이 된다
 	 */
 	public static ChatResponse ok(String basis, Interest interest, boolean crowdedPeriod,
-			boolean moreLines, List<RegionCard> cards) {
+			List<String> excludedRegions, String visitorBasis, List<RegionCard> cards) {
 		return new ChatResponse(ChatStatus.OK, basis(basis), interest.label(), interest.name(),
-				crowdedPeriod, moreLines, cards.stream().map(RegionCardResponse::from).toList());
+				crowdedPeriod, List.copyOf(excludedRegions), visitorBasis,
+				cards.stream().map(RegionCardResponse::from).toList());
 	}
 
 	public static ChatResponse offTopic(String basis) {
-		return new ChatResponse(ChatStatus.OFF_TOPIC, basis(basis), null, null, false, false, List.of());
+		return new ChatResponse(ChatStatus.OFF_TOPIC, basis(basis), null, null, false, List.of(), null, List.of());
 	}
 
 	/**
@@ -65,11 +63,11 @@ public record ChatResponse(
 	 * 대신 {@code basis}가 어디까지 볼 수 있는지 말하므로, 화면은 그 기간을 알려 줄 수 있다.
 	 */
 	public static ChatResponse tooFar(String basis) {
-		return new ChatResponse(ChatStatus.TOO_FAR, basis(basis), null, null, false, false, List.of());
+		return new ChatResponse(ChatStatus.TOO_FAR, basis(basis), null, null, false, List.of(), null, List.of());
 	}
 
 	public static ChatResponse unavailable(String basis) {
-		return new ChatResponse(ChatStatus.UNAVAILABLE, basis(basis), null, null, false, false, List.of());
+		return new ChatResponse(ChatStatus.UNAVAILABLE, basis(basis), null, null, false, List.of(), null, List.of());
 	}
 
 	/**

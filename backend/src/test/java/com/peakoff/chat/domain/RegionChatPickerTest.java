@@ -1,8 +1,10 @@
 package com.peakoff.chat.domain;
 
 import java.util.ArrayList;
+import java.time.YearMonth;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.random.RandomGenerator;
@@ -33,8 +35,8 @@ class RegionChatPickerTest {
 			}
 
 			@Override
-			public Set<SupportedRegion> smallerHalf() {
-				return Set.of();
+			public Optional<YearMonth> basisMonth() {
+				return Optional.of(YearMonth.of(2026, 8));
 			}
 		};
 	}
@@ -138,6 +140,33 @@ class RegionChatPickerTest {
 			assertThat(cards).hasSize(2);
 			assertThat(cards).noneMatch(card -> large.contains(card.region()));
 		}
+	}
+
+	/** 화면이 "방문 규모가 큰 A·B·C는 이번엔 뺐어요"라고 말할 수 있도록, 실제로 비운 지역을 큰 순서로 함께 돌려준다(2026-09-16). */
+	@Test
+	@DisplayName("뺀 지역을 큰 순서로 함께 돌려주고, 통에 없던 큰 지역은 뺐다고 하지 않는다")
+	void reportsExcludedLargeRegionsInOrder() {
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
+				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
+		List<RegionProfile> profiles = List.of(
+				profile(SupportedRegion.GYEONGJU, 80, 0.3), profile(SupportedRegion.JEJU, 78, 0.3),
+				profile(SupportedRegion.SEOGWIPO, 77, 0.3), profile(SupportedRegion.TONGYEONG, 75, 0.3),
+				profile(SupportedRegion.NAMWON, 72, 0.3), profile(SupportedRegion.GAPYEONG, 70, 0.3),
+				profile(SupportedRegion.CHUNGJU, 40, 0.3), profile(SupportedRegion.SOKCHO, 38, 0.3),
+				profile(SupportedRegion.TAEAN, 36, 0.3), profile(SupportedRegion.CHUNCHEON, 30, 0.3),
+				profile(SupportedRegion.YEOSU, 28, 0.3));
+
+		RegionChatPicker.Selection selection = scaled.select(profiles, Interest.NONE);
+		assertThat(selection.regions()).hasSize(2);
+		assertThat(selection.excludedLarge())
+				.containsExactly(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU);
+
+		// 큰 지역이 통(위쪽 절반)에 없으면 뺀 것이 아니다 — 빈 목록이어야 화면이 거짓말을 안 한다
+		List<RegionProfile> smallOnly = List.of(
+				profile(SupportedRegion.TONGYEONG, 75, 0.3), profile(SupportedRegion.NAMWON, 72, 0.3),
+				profile(SupportedRegion.GAPYEONG, 70, 0.3), profile(SupportedRegion.CHUNGJU, 68, 0.3));
+		assertThat(scaled.select(smallOnly, Interest.NONE).excludedLarge()).isEmpty();
+		assertThat(picker.select(profiles, Interest.NONE).excludedLarge()).isEmpty();
 	}
 
 	/**
