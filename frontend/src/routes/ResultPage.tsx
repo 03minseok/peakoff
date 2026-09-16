@@ -445,12 +445,33 @@ export function ResultPage() {
   const showBefore = ready && beforeDiagnosis.totalPresentable
   const showAfter = ready && afterDiagnosis.totalPresentable
 
+  /**
+   * 평균을 낸 <b>칸 수가 달라졌는가</b>. 달라졌으면 두 총점은 다른 분모의 값이다.
+   *
+   * <p>예측 자료가 없는 곳(발견 카드·근처 목록)으로 바꾸면 그 칸이 <b>분모에서 빠진다.</b>
+   * 사람이 바꾸는 자리는 대개 가장 붐비는 칸이라, 제일 낮은 점수가 평균에서 사라지면서
+   * 총점이 저절로 오른다 — <b>코스가 한적해진 것이 아니라 못 매긴 칸이 하나 는 것</b>이다.
+   *
+   * <p>크기가 작지 않다. 무작위 6칸 코스 20,000개에서 가장 붐비는 칸 하나를 예측 없는 곳으로
+   * 바꿔 보니 <b>99.6%가 올랐고 중앙값이 +4, 43.1%가 +5 이상</b>이었다(2026-09-16 실측,
+   * {@code analysis/concentration-curve/}). +5는 PLACE OFF가 "권할 만하다"고 부르는 최소 개선폭이라,
+   * 아무것도 재지 않고 얻는 상승이 우리가 의미 있다고 부르는 값과 같은 크기로 뜬다.
+   *
+   * <p>⚠️ {@code totalPresentable}로는 걸러지지 않는다 — 6칸 중 5칸이면 83%라 늘 통과한다.
+   */
+  const denominatorChanged =
+    ready && beforeDiagnosis.diagnosedCount !== afterDiagnosis.diagnosedCount
+
   /*
-    <b>양쪽 다 보여줄 수 있을 때만 견준다.</b> 한쪽이라도 근거가 얇으면 그 차이가
+    <b>양쪽 다 보여줄 수 있고 분모가 같을 때만 견준다.</b> 한쪽이라도 근거가 얇으면 그 차이가
     코스가 나아진 것인지 진단된 칸 수가 달라진 것인지 가릴 수 없다 —
     이 화면은 발표에서 가리킬 자리라, 설명할 수 없는 숫자를 세워 둘 수 없다.
+
+    ⚠️ 날짜를 옮긴 코스(TIME OFF)와 예측 있는 곳끼리 바꾼 코스는 분모가 그대로라
+    <b>예전과 똑같이</b> 개선폭이 뜬다. 접는 것은 분모가 움직인 경우뿐이다.
   */
-  const comparable = showBefore && showAfter && beforeTotal !== null && afterTotal !== null
+  const comparable =
+    showBefore && showAfter && beforeTotal !== null && afterTotal !== null && !denominatorChanged
   /*
     ⚠️ <b>견주지 않기로 했으면 0도 쓰지 않는다.</b>
 
@@ -531,6 +552,13 @@ export function ResultPage() {
   const comparisonGap =
     !comparable && beforeDiagnosis !== null && afterDiagnosis !== null
       ? /*
+          ⚠️ <b>분모가 달라진 것이 먼저다.</b> 양쪽 다 숫자를 보여줄 수 있는데도 안 견주는
+          유일한 경우라, 사유를 말하지 않으면 개선폭 칸만 조용히 사라진다.
+          두 수를 함께 적는 이유는 {@link gapReason}과 같다 — 모수를 밝히면 사용자가 직접 검산할 수 있다.
+        */
+        showBefore && showAfter && denominatorChanged
+        ? `예측 자료로 매긴 칸이 원안 ${beforeDiagnosis.diagnosedCount}곳 · 개선안 ${afterDiagnosis.diagnosedCount}곳으로 달라요.`
+        : /*
           ⚠️ <b>바꾼 것이 없으면 두 코스는 같은 코스다.</b> 그때 원안과 개선안을
           따로 설명하면 <b>같은 문장이 두 번</b> 나가고, 읽는 사람은 서로 다른 두 사정이
           있다고 읽는다. 한 번만 말하고 이름도 나누지 않는다.
@@ -627,8 +655,23 @@ export function ResultPage() {
       ? '🌿 지금 여행, 그대로도 좋아요'
       : summary.length === 0
       ? '원안 그대로입니다'
-      : gain === null
-        ? `${summary.join(' · ')} · 총점은 견주지 않았어요`
+      : /*
+          ⚠️ <b>못 견준 코스에서도 제목은 사용자가 한 일을 말한다</b> (2026-09-16).
+
+          예측 없는 곳으로 바꾸면 분모가 달라져 총점을 맞대지 않는데, 그때 제목까지
+          "총점은 견주지 않았어요"가 되면 <b>방금 서비스가 권한 발견</b>이 못 한 일처럼 읽힌다.
+          숫자를 못 재는 것과 한 일이 없는 것은 다르다 — <b>제목은 한 일, 숫자는 잴 수 있을 때만</b>이다.
+
+          <p>"N곳 발견했어요"는 개선폭이 아니라 <b>센 것</b>이라 분모와 무관하게 참이다.
+          못 견줬다는 사실은 바로 아래 본문({@code comparisonGap})이 이유까지 함께 말한다.
+          축하 장치({@code celebrating})는 그대로 꺼져 있다 — 잰 적 없는 개선을 칩으로 세우지 않는다.
+
+          <p>⚠️ <b>견줄 수 있는데 내려간 코스는 그대로 내려갔다고 말한다.</b> 아래 gain 갈래를 건드리지 않는다.
+        */
+        gain === null
+        ? changes.length > 0
+          ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
+          : `${summary.join(' · ')} · 총점은 견주지 않았어요`
         : gain > 0
           ? changes.length > 0
             ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
