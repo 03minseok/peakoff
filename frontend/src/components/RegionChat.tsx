@@ -695,6 +695,22 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           : `${answer.basis} 기준으로 ${
               answer.interest ? `${answer.interest} 여행하기 좋은 곳` : '붐비는 날이 적은 편인 곳'
             }을 골라봤어요.`}
+        {/*
+          ■ 뺀 지역을 말한다 (2026-09-16)
+
+          방문 규모 상위 지역을 두 카드 모두에서 비우는 규칙이 있는데, 사용자는 왜 이 둘인지 알 길이 없었다.
+          <b>실제로 뺀 요청에서만</b> 이름을 적는다 — 서버가 통에 있었던 지역만 excludedRegions에 담으므로,
+          3→2→1로 줄인 답에서는 뺀 곳만 선다. 빈 목록이면 이 문장이 없다.
+
+          <p>같은 말풍선 안 둘째 줄이다. 따로 떼면 "골라봤어요" 뒤에 사족이 하나 더 붙은 것처럼 보인다.
+          ⚠️ "덜 붐빈다"고 하지 않는다. 방문 규모는 과거 실적이고, 여기서 말할 수 있는 것은 뺐다는 사실뿐이다.
+        */}
+        {answer.excludedRegions.length > 0 && (
+          <>
+            <br />
+            {`방문 규모가 큰 ${answer.excludedRegions.join('·')}는 이번엔 뺐어요.`}
+          </>
+        )}
       </Bubble>
 
       {answer.cards.map((card) => (
@@ -747,6 +763,21 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
           </Link>
         </article>
       ))}
+      {/*
+        ■ 출처 줄 — 두 시제를 나란히 (2026-09-16)
+
+        앞말은 물어본 <b>미래</b> 기간의 예측이고, 카드의 규모 줄은 한 달쯤 늦은 <b>과거</b> 실적이다.
+        어느 자료가 어느 시점의 것인지 한 줄에 갈라 적어야 "9월 20일~21일"과 "8월 방문 규모"가
+        서로 다른 이야기라는 것이 보인다. 방문자 수 자료가 없으면 그 조각만 빠진다.
+
+        ⚠️ 출처 표기는 텍스트로만(CLAUDE.md 절대 규칙 4). 기간 문구는 전부 서버가 준 값이다 —
+        화면이 "이번 주"라고 지어 쓰지 않는다.
+      */}
+      <p className="text-hint m-0 px-1 text-[11px] leading-[1.6] break-keep">
+        {`예측: ${answer.basis}`}
+        {answer.visitorBasis && ` · 방문자 수: ${answer.visitorBasis} 실적`}
+        {' · 출처: ⓒ한국관광공사'}
+      </p>
     </>
   )
 }
