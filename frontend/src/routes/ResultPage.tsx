@@ -1205,7 +1205,7 @@ export function ResultPage() {
                       className="flex min-w-0 flex-1 flex-col items-center gap-1 px-1.5"
                     >
                       <span
-                        className={`grid h-9 w-9 flex-none place-items-center rounded-full lg:h-12 lg:w-12 ${stat.iconTone}`}
+                        className={`grid h-9 w-9 flex-none place-items-center rounded-full lg:mb-2 lg:h-12 lg:w-12 ${stat.iconTone}`}
                       >
                         {stat.icon}
                       </span>
