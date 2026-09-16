@@ -1,0 +1,173 @@
+{
+ "rows": [
+  {
+   "variant": "BASE",
+   "unique_regions": 9,
+   "max_region": "통영",
+   "max_region_pct": 19.5,
+   "hhi": 0.1295,
+   "big3_pct": 13.3,
+   "card_calm_mean": 66.6,
+   "card_calm_min": 23,
+   "below_majority_pct": 8.0,
+   "interest_share_mean": 12.9,
+   "off_gate_pct": 0.0,
+   "fixed_pair_pct": 0.0,
+   "card1_pool_mean": 3.37,
+   "card2_pool_mean": 3.37,
+   "reachable_mean": 3.37,
+   "unique_combos": 156,
+   "region_pct": {
+    "제주시": 0.0,
+    "서귀포": 10.2,
+    "경주": 3.1,
+    "충주": 12.3,
+    "춘천": 15.1,
+    "가평": 5.6,
+    "속초": 11.7,
+    "태안": 11.3,
+    "통영": 19.5,
+    "남원": 11.2
+   }
+  },
+  {
+   "variant": "S1",
+   "unique_regions": 10,
+   "max_region": "통영",
+   "max_region_pct": 17.1,
+   "hhi": 0.115,
+   "big3_pct": 23.2,
+   "card_calm_mean": 66.1,
+   "card_calm_min": 23,
+   "below_majority_pct": 7.9,
+   "interest_share_mean": 12.82,
+   "off_gate_pct": 0.0,
+   "fixed_pair_pct": 0.0,
+   "card1_pool_mean": 3.37,
+   "card2_pool_mean": 3.11,
+   "reachable_mean": 4.11,
+   "unique_combos": 253,
+   "region_pct": {
+    "제주시": 5.9,
+    "서귀포": 13.1,
+    "경주": 4.1,
+    "충주": 11.2,
+    "춘천": 13.6,
+    "가평": 5.1,
+    "속초": 10.0,
+    "태안": 9.9,
+    "통영": 17.1,
+    "남원": 10.0
+   }
+  },
+  {
+   "variant": "NOSCALE-B",
+   "unique_regions": 10,
+   "max_region": "통영",
+   "max_region_pct": 15.8,
+   "hhi": 0.1121,
+   "big3_pct": 28.2,
+   "card_calm_mean": 65.9,
+   "card_calm_min": 23,
+   "below_majority_pct": 7.8,
+   "interest_share_mean": 12.79,
+   "off_gate_pct": 0.0,
+   "fixed_pair_pct": 0.0,
+   "card1_pool_mean": 4.11,
+   "card2_pool_mean": 4.11,
+   "reachable_mean": 4.11,
+   "unique_combos": 254,
+   "region_pct": {
+    "제주시": 8.8,
+    "서귀포": 14.7,
+    "경주": 4.7,
+    "충주": 10.6,
+    "춘천": 12.8,
+    "가평": 5.0,
+    "속초": 9.0,
+    "태안": 9.2,
+    "통영": 15.8,
+    "남원": 9.5
+   }
+  },
+  {
+   "variant": "NOSCALE-R2",
+   "unique_regions": 10,
+   "max_region": "서귀포",
+   "max_region_pct": 15.5,
+   "hhi": 0.1119,
+   "big3_pct": 36.1,
+   "card_calm_mean": 64.4,
+   "card_calm_min": 23,
+   "below_majority_pct": 7.8,
+   "interest_share_mean": 12.72,
+   "off_gate_pct": 0.0,
+   "fixed_pair_pct": 0.0,
+   "card1_pool_mean": 5.22,
+   "card2_pool_mean": 5.22,
+   "reachable_mean": 5.22,
+   "unique_combos": 341,
+   "region_pct": {
+    "제주시": 13.2,
+    "서귀포": 15.5,
+    "경주": 7.3,
+    "충주": 8.1,
+    "춘천": 12.7,
+    "가평": 3.6,
+    "속초": 11.0,
+    "태안": 7.6,
+    "통영": 12.9,
+    "남원": 8.0
+   }
+  }
+ ],
+ "windows": 29,
+ "draws_per_case": 444,
+ "seed": 20260916,
+ "criteria": "A gate밖 0% · B 50미만 ≤10.0% · C WATER 닿는 지역 >3 & WATER 최대 노출 감소 & 굳음 0% · D HHI <0.1297 & 최대 ≤19.5% · E 상위3 증가폭 평가",
+ "water": {
+  "BASE": {
+   "reach": 3,
+   "pairs": 3,
+   "dist": {
+    "서귀포": 18.2,
+    "속초": 16.1,
+    "태안": 32.0,
+    "통영": 33.7
+   }
+  },
+  "S1": {
+   "reach": 4,
+   "pairs": 6,
+   "dist": {
+    "제주시": 10.4,
+    "서귀포": 21.7,
+    "속초": 13.2,
+    "태안": 26.8,
+    "통영": 27.9
+   }
+  },
+  "NOSCALE-B": {
+   "reach": 4,
+   "pairs": 6,
+   "dist": {
+    "제주시": 15.5,
+    "서귀포": 23.4,
+    "속초": 12.1,
+    "태안": 24.0,
+    "통영": 25.0
+   }
+  },
+  "NOSCALE-R2": {
+   "reach": 4.69,
+   "pairs": 8.8,
+   "dist": {
+    "제주시": 21.5,
+    "서귀포": 21.3,
+    "속초": 14.7,
+    "태안": 21.0,
+    "통영": 21.5
+   }
+  }
+ }
+}

@@ -119,10 +119,13 @@ class RegionChatPickerTest {
 		assertThat(combinations).hasSizeGreaterThan(10);
 	}
 
-	/** 사람이 몰리는 지역으로 보내지 않는다 — 두 카드 모두에서 방문 규모 상위를 비운다(2026-09-15). */
+	/**
+	 * 사람이 몰리는 지역으로 몰아주지 않는다 — <b>한 장은 반드시</b> 방문 규모 상위를 비운 쪽에서 나온다(S1, 2026-09-16).
+	 * 두 카드 모두에서 빼던 때는 뽑을 곳이 3곳으로 굳어 같은 지역이 답의 3분의 2에 나왔다.
+	 */
 	@Test
-	@DisplayName("두 카드 모두 방문 규모 상위 지역을 비운다")
-	void bothCardsSkipLargestRegions() {
+	@DisplayName("한 장은 반드시 방문 규모 상위가 아닌 지역이다 — 카드 2는 큰 지역일 수 있다")
+	void oneCardAlwaysSkipsLargestRegions() {
 		Set<SupportedRegion> large = Set.of(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU);
 		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
 				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
@@ -135,11 +138,36 @@ class RegionChatPickerTest {
 				profile(SupportedRegion.TAEAN, 36, 0.3), profile(SupportedRegion.CHUNCHEON, 30, 0.3),
 				profile(SupportedRegion.YEOSU, 28, 0.3));
 
+		boolean sawLarge = false;
 		for (int i = 0; i < 500; i++) {
 			List<RegionProfile> cards = scaled.pick(profiles, Interest.NONE);
 			assertThat(cards).hasSize(2);
-			assertThat(cards).noneMatch(card -> large.contains(card.region()));
+			// 카드 1이 지키는 보장 — 두 장이 모두 큰 지역인 답은 없다
+			assertThat(cards).anyMatch(card -> !large.contains(card.region()));
+			sawLarge |= cards.stream().anyMatch(card -> large.contains(card.region()));
 		}
+		// 카드 2는 체급을 보지 않으므로 큰 지역도 오른다 — 전에는 500번 내내 한 번도 없었다
+		assertThat(sawLarge).isTrue();
+	}
+
+	/** 표시 순서를 섞지 않으면 큰 지역이 늘 둘째 자리에 서서 "둘째는 늘 더 큰 데"가 패턴으로 읽힌다(2026-09-16). */
+	@Test
+	@DisplayName("표시 순서를 섞는다 — 큰 지역이 첫 자리에도 선다")
+	void shufflesDisplayOrder() {
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
+				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
+		List<RegionProfile> profiles = List.of(
+				profile(SupportedRegion.JEJU, 80, 0.3), profile(SupportedRegion.TONGYEONG, 75, 0.3),
+				profile(SupportedRegion.NAMWON, 72, 0.3), profile(SupportedRegion.GAPYEONG, 70, 0.3));
+
+		int largeFirst = 0;
+		for (int i = 0; i < 500; i++) {
+			List<RegionProfile> cards = scaled.pick(profiles, Interest.NONE);
+			if (cards.get(0).region() == SupportedRegion.JEJU) {
+				largeFirst++;
+			}
+		}
+		assertThat(largeFirst).isPositive();
 	}
 
 	/** 화면이 "방문 규모가 큰 A·B·C는 이번엔 뺐어요"라고 말할 수 있도록, 실제로 비운 지역을 큰 순서로 함께 돌려준다(2026-09-16). */
@@ -170,11 +198,11 @@ class RegionChatPickerTest {
 	}
 
 	/**
-	 * 8081 실검증(2026-09-15)의 음식 질문 그대로 — 상위 3곳을 빼면 속초·통영만 남아 20번 모두 같은 답이었다.
-	 * 둘이면 조합이 하나뿐이므로 3위(경주)만 풀어 셋에서 뽑는다. 1·2위는 여전히 빠진다.
+	 * 8081 실검증(2026-09-15)의 음식 질문 그대로 — 상위 3곳을 빼면 속초·통영만 남아 카드 1이 늘 그 둘 중 하나였다.
+	 * 셋이 되도록 3위(경주)만 풀어 준다. 1·2위는 <b>카드 1에서</b> 여전히 빠진다(S1에서도 이 규칙은 그대로).
 	 */
 	@Test
-	@DisplayName("상위를 빼고 셋이 안 남으면 빼는 수를 줄인다 — 가장 큰 곳은 끝까지 빠진다")
+	@DisplayName("카드 1의 선택지가 셋이 안 되면 빼는 수를 줄인다 — 가장 큰 곳은 카드 1에서 끝까지 빠진다")
 	void relaxesExclusionWhenFewerThanThreeRemain() {
 		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
 				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
@@ -187,10 +215,13 @@ class RegionChatPickerTest {
 		for (int i = 0; i < 300; i++) {
 			List<RegionProfile> cards = scaled.pick(food, Interest.NONE);
 			assertThat(cards).hasSize(2);
-			assertThat(cards).noneMatch(card -> card.region() == SupportedRegion.JEJU || card.region() == SupportedRegion.SEOGWIPO);
+			// 1·2위는 카드 1에서 빠지므로 <b>두 장이 모두</b> 그 둘인 답은 없다
+			assertThat(cards).anyMatch(card ->
+					card.region() != SupportedRegion.JEJU && card.region() != SupportedRegion.SEOGWIPO);
 			combinations.add(cards.stream().map(card -> card.region().slug()).sorted().toList().toString());
 		}
-		assertThat(combinations).hasSize(3);
+		// 카드 2가 통 전체에서 나오므로 조합이 셋보다 많아진다(전에는 정확히 셋이었다)
+		assertThat(combinations).hasSizeGreaterThan(3);
 	}
 
 	@Test
@@ -209,6 +240,23 @@ class RegionChatPickerTest {
 			cards.forEach(card -> seen.add(card.region()));
 		}
 		assertThat(seen).containsExactlyInAnyOrder(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.TONGYEONG);
+	}
+
+	/** 카드 2는 체급을 보지 않되 <b>통 안에서만</b> 나온다 — 관심사·혼잡 자격은 두 장이 똑같이 지킨다(S1, 2026-09-16). */
+	@Test
+	@DisplayName("카드 2도 관심사·혼잡 자격을 지킨다 — 통 밖 지역은 오르지 않는다")
+	void secondCardStaysInsideThePool() {
+		RegionChatPicker scaled = new RegionChatPicker(new WeightedPicker(RandomGenerator.getDefault()),
+				largestFirst(SupportedRegion.JEJU, SupportedRegion.SEOGWIPO, SupportedRegion.GYEONGJU));
+		// 붐비지 않음 상위 절반(최소 4) = 제주시·통영·남원·가평. 춘천·충주는 통 밖이다
+		List<RegionProfile> profiles = List.of(
+				profile(SupportedRegion.JEJU, 80, 0.3), profile(SupportedRegion.TONGYEONG, 75, 0.3),
+				profile(SupportedRegion.NAMWON, 72, 0.3), profile(SupportedRegion.GAPYEONG, 70, 0.3),
+				profile(SupportedRegion.CHUNCHEON, 40, 0.3), profile(SupportedRegion.CHUNGJU, 38, 0.3));
+
+		for (int i = 0; i < 500; i++) {
+			assertThat(scaled.pick(profiles, Interest.NONE)).allMatch(card -> card.calmShare() >= 70);
+		}
 	}
 
 	@Test

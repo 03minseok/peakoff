@@ -75,6 +75,9 @@
   /* 잉크 = 띠의 네이비. 원색(#364f6b)은 시안 버튼 위에서 3.9:1이라 한 단계 내렸다.
      글자·어두운 면·그림자가 전부 이 네이비 기운을 공유한다 */
   --c-fg: #2a3e54;
+  /* 잉크 면 위에 한 단계 떠 있는 네이비 (2026-09-16, 사용자 지정). 결과 화면 히어로의
+     "교체한 곳" 문패 원이 쓴다 — 틸을 옅게 깔았더니 어두운 바탕에서 탁한 청록으로 떠서 바꿨다 */
+  --c-ink-raised: #334f72;
   --c-muted: #54687d;
   --c-hint: #5e7186;
 
@@ -186,6 +189,7 @@
   /* 어두운 면(최종 비교 화면의 히어로)에 쓰는 잉크색. 글자색과 같은 값이지만
      쓰임이 달라 이름을 따로 둔다 — 나중에 한쪽만 조정할 수 있다. */
   --color-ink: var(--c-fg);
+  --color-ink-raised: var(--c-ink-raised);
 
   --color-brand: var(--c-brand);
   --color-brand-deep: var(--c-brand-deep);
@@ -948,6 +952,27 @@
   }
 
   /*
+   * 소개 06절의 한적도 자. 개선안 점이 <b>원안 자리에서 출발해</b> 제자리로 가고, 그 사이 띠가 뒤따라 자란다.
+   * 점을 감싼 상자가 자의 전체 폭이라 {@code translate}의 %가 곧 자 위의 눈금이다 — {@code left}를
+   * 움직이면 매 프레임 레이아웃을 다시 잰다. 등장(640ms)이 거의 끝난 뒤에 출발한다.
+   */
+  .about-shift {
+    translate: var(--shift-from, 0) 0;
+    transition: translate 900ms var(--ease-out-quart) 460ms;
+  }
+  .reveal[data-inview] .about-shift {
+    translate: var(--shift-to, 0) 0;
+  }
+  .about-grow {
+    transform-origin: left center;
+    scale: 0 1;
+    transition: scale 900ms var(--ease-out-quart) 460ms;
+  }
+  .reveal[data-inview] .about-grow {
+    scale: 1 1;
+  }
+
+  /*
    * ■ 스크롤에 <b>직접</b> 묶이는 움직임 — 진보적 향상
    *
    * 위의 등장은 "들어온 순간 한 번"이고, 이것은 <b>스크롤 위치가 곧 진행도</b>다.
@@ -1187,6 +1212,14 @@
     transform: none;
     transition: none;
   }
+  .about-shift {
+    translate: var(--shift-to, 0) 0;
+    transition: none;
+  }
+  .about-grow {
+    scale: 1 1;
+    transition: none;
+  }
   .about-drift,
   .about-settle {
     animation: none;
@@ -1205,6 +1238,14 @@
   }
   .about-day {
     transform: none;
+  }
+  .about-shift {
+    translate: var(--shift-to, 0) 0;
+    transition: none;
+  }
+  .about-grow {
+    scale: 1 1;
+    transition: none;
   }
   .about-drift,
   .about-settle {

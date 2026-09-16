@@ -1495,21 +1495,28 @@ function RegionOffSection() {
             <span className="text-fg text-[12.5px] font-semibold">뽑기 · 그 통에서 둘을 균등 무작위</span>
             <span className="text-fg text-[12px] leading-[1.7]">
               가중이 아니라 <strong className="font-semibold">균등</strong>입니다. 자격으로 이미 자른 뒤
-              남은 점수 차는 우열이 아니라 같은 등급 안의 잔차입니다.
+              남은 점수 차는 우열이 아니라 같은 등급 안의 잔차입니다. 두 장을 뽑은 뒤{' '}
+              <strong className="font-semibold">보여주는 순서도 한 번 섞습니다</strong> — 안 섞으면 큰 지역이 늘 둘째 자리에 서서
+              규칙처럼 읽힙니다.
             </span>
           </li>
           <li className="bg-bg rounded-ui flex flex-col gap-0.5 px-3.5 py-3">
-            <span className="text-fg text-[12.5px] font-semibold">두 장 모두 · 방문 규모 상위 3곳은 비웁니다</span>
+            <span className="text-fg text-[12.5px] font-semibold">한 장은 · 방문 규모 상위 3곳을 비웁니다</span>
             <span className="text-muted text-[12px] leading-[1.7]">
               붐비지 않음 비율은 관광지마다 자기 평소 대비를 센 것이라, 원래 사람이 몰리는 지역도 자기 비수기면 통에
-              듭니다. 그래서 공사 관광빅데이터(기초지자체 방문자 수, 최근 <Num>28</Num>일 외지인·외국인)로 본{' '}
-              <strong className="text-fg font-semibold">방문 규모 상위 3곳을 두 장 모두에서 빼고</strong>, 남은 곳에서 균등하게
-              뽑습니다. 가장 작은 곳에 가중하지 않습니다 — 그러면 그 지역이 새로운 쏠림 대상이 됩니다. 상위 3곳(제주시·서귀포·경주)은
-              13개월 내내 같았습니다.
-              ⚠️ 다만 늘 세 곳을 빼면 관심사가 좁을 때 <strong className="text-fg font-semibold">뽑을 곳이 딱 둘만 남아 매번 같은
-              조합</strong>이 나갔습니다(실측 <Num>31.4%</Num>, 주말 <Num>52.8%</Num>). 그래서 남은 곳이 <Num>3</Num>곳 미만이면 빼는
-              수를 <Num>2</Num>곳 → <Num>1</Num>곳으로 줄입니다 — 가장 큰 곳은 끝까지 빠집니다. 그 결과 조합이 굳는 경우{' '}
-              <Num>0%</Num>, 상위 3곳 카드 비중 <Num>13.3%</Num>(제주시 <Num>0</Num>), 한 지역 최대 통영 <Num>19.5%</Num>입니다.
+              듭니다. 그래서 공사 관광빅데이터(기초지자체 방문자 수, 다 들어온 최근 한 달의 외지인·외국인)로 본{' '}
+              <strong className="text-fg font-semibold">방문 규모 상위 3곳을 첫 장에서 빼고</strong> 뽑습니다. 상위 3곳(제주시·서귀포·경주)은
+              13개월 내내 같았습니다. 가장 작은 곳에 가중하지 않습니다 — 그러면 그 지역이 새로운 쏠림 대상이 됩니다.
+              ⚠️ 한때 <strong className="text-fg font-semibold">두 장 모두에서</strong> 뺐는데, 그러면 관심사가 좁을 때{' '}
+              <strong className="text-fg font-semibold">뽑을 곳이 3곳으로 굳어</strong> 각 지역이 답의 3분의 2에 나왔습니다(바다 =
+              통영·속초·태안). 그래서 <strong className="text-fg font-semibold">다른 한 장은 체급을 보지 않습니다</strong> — 큰 지역을
+              일부러 넣는 것이 아니라 자격을 돌려줄 뿐이고, 뽑기는 그대로 균등입니다.{' '}
+              <strong className="text-fg font-semibold">2026-09-14 스냅샷으로 재현한 시뮬레이션</strong>에서는 나올 수 있는 조합이{' '}
+              <Num>156</Num> → <Num>253</Num>가지, 한 지역 최대 노출 <Num>19.5</Num> → <Num>17.1%</Num>가 되고, 시뮬레이션 응답의{' '}
+              <Num>94.7%</Num>에서 방문 규모 상위 3개 지역이 아닌 곳이 최소 한 곳 포함됐습니다. 이와 따로{' '}
+              <strong className="text-fg font-semibold">실데이터·실키로 띄운 로컬 서버</strong>에서 바다 질문 <Num>120</Num>번을
+              확인했을 때는, 첫 장에서 빠지는 서귀포시가 <Num>40</Num>번 올라 첫 자리·둘째 자리에 <Num>20</Num>번씩 섰고
+              자격 밖 지역은 <Num>0</Num>번이었습니다.
             </span>
           </li>
         </ol>

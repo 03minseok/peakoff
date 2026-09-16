@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { BrandMark } from '../components/BrandMark'
+import { People, Pin, Sprout } from '../components/icons'
 import { CongestionBadge } from '../components/CongestionBadge'
 import { CourseMap } from '../components/CourseMap'
 import { SaveCourseSheet } from '../components/SaveCourseSheet'
@@ -726,6 +727,16 @@ export function ResultPage() {
     총점이 내려갔거나 견주지 못한 갈래는 그대로 둔다. 그쪽에서 축하 문장을 쓰면
     제목이 결과와 무관하게 늘 하는 말이 된다.
   */
+  /*
+    "N곳"만 발견한 장소 이름 줄(✨ …)과 <b>같은 색</b>으로 칠한다 (2026-09-16, 사용자 결정).
+    바로 아래 줄이 그 N곳의 이름이라, 같은 색이 둘을 잇는다 — 숫자를 읽으면 눈이 이름으로 내려간다.
+  */
+  const discoveredHeadline = (
+    <>
+      새로운 여행지를 <span className="text-quiet-soft">{changes.length}곳</span> 발견했어요!
+    </>
+  )
+
   const heroHeadline = discoveredBySurvey
     ? '✨ 새로운 여행을 발견했어요'
     : alreadyQuiet
@@ -747,11 +758,11 @@ export function ResultPage() {
         */
         gain === null || (gain === 0 && unforecastSwaps.length > 0)
         ? changes.length > 0
-          ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
+          ? discoveredHeadline
           : `${summary.join(' · ')} · 총점은 견주지 않았어요`
         : gain > 0
           ? changes.length > 0
-            ? `새로운 여행지를 ${changes.length}곳 발견했어요!`
+            ? discoveredHeadline
             : '더 한적한 날짜를 찾았어요!'
           : `${summary.join(' · ')} · 총점은 ${gain === 0 ? '같아요' : `${Math.abs(gain)} 내려갔어요`}`
 
@@ -898,7 +909,22 @@ export function ResultPage() {
           .join('\n')
       : heroBodyDefault
 
-  const heroStats: { label: string; value: string; delta?: string; deltaTone?: string }[] = [
+  /**
+   * 요약 상자의 세 칸. 문패(아이콘)·값·이동폭을 한 줄에 담는다 (2026-09-16, 사용자 결정).
+   *
+   * <p>⚠️ <b>색은 그 칸이 무엇을 세는지</b>를 가리키는 문패 색이다 — 좋고 나쁨이 아니다.
+   * 방향은 이동폭 알약({@code deltaTone})이 말한다. 그래서 "붐비는 곳 0곳"도 붐빔 색으로 서고,
+   * 그 옆 {@code (-2)}만 한적 색이 된다.
+   */
+  const heroStats: {
+    label: string
+    value: string
+    icon: React.ReactNode
+    iconTone: string
+    valueTone: string
+    delta?: string
+    deltaTone?: string
+  }[] = [
     ...(showAfter && afterTotal !== null
       ? [
           {
@@ -913,6 +939,9 @@ export function ResultPage() {
             */
             label: commonBasis ? `한적도 (${commonDays?.flat().length ?? 0}곳)` : '한적도',
             value: `${afterTotal}`,
+            icon: <Sprout size={19} />,
+            iconTone: 'bg-quiet/25 text-quiet-soft',
+            valueTone: 'text-white',
             /*
               <b>도착점과 이동폭을 크기로 가른다.</b> 한 문자열로 붙여 "62 (+60)"이라고
               쓰니 좁은 칸에서 두 줄로 접혔다. 큰 글씨는 <b>지금 이 코스가 얼마나
@@ -920,14 +949,16 @@ export function ResultPage() {
               구분하므로 색은 방향에만 쓴다.
             */
             // 변화가 0이면 적지 않는다. "(0)"은 뜻을 더하지 않고 자리만 차지한다
-            delta:
-              gain === null || gain === 0 ? undefined : `(${gain > 0 ? '+' : ''}${gain})`,
+            delta: gain === null || gain === 0 ? undefined : `${gain > 0 ? '+' : ''}${gain}`,
             /*
               ⚠️ <b>색은 방향만 뜻한다.</b> 공통 자리로 다시 견준 값도 오른 것은 오른 것이라 한적 색을 준다
               (2026-09-16 회색 안을 실제 화면에서 보고 되돌렸다 — 옆 타일의 "붐비는 곳 (-2)"만 초록으로 남아
               주 지표가 보조 지표보다 약해 보였다). 근거가 다르다는 사실은 <b>라벨의 모수</b>가 말한다.
             */
-            deltaTone: gain !== null && gain > 0 ? 'text-quiet-soft' : 'text-white/70',
+            deltaTone:
+              gain !== null && gain > 0
+                ? 'bg-quiet/25 text-quiet-soft'
+                : 'bg-white/10 text-white/70',
           },
         ]
       : []),
@@ -936,7 +967,17 @@ export function ResultPage() {
       이 화면이 말하려는 것(지금 코스가 얼마나 한적한가)과 다른 이야기를 한 칸 차지한다.
       바꾼 것이 있는 코스에서는 예전 그대로 선다.
     */
-    ...(unchanged ? [] : [{ label: '교체한 장소', value: `${changes.length}곳` }]),
+    ...(unchanged
+      ? []
+      : [
+          {
+            label: '교체한 곳',
+            value: `${changes.length}곳`,
+            icon: <Pin size={19} />,
+            iconTone: 'bg-ink-raised text-brand-soft',
+            valueTone: 'text-brand-soft',
+          },
+        ]),
     /*
       ⚠️ <b>화살표를 버리고 한적 지수와 같은 모양으로 세운다</b> (2026-09-03).
 
@@ -955,12 +996,18 @@ export function ResultPage() {
     {
       label: '붐비는 곳',
       value: `${crowdedAfter}곳`,
-      // 변화가 0이면 적지 않는다 — 한적 지수 칸과 같은 규칙이다
+      icon: <People size={19} />,
+      iconTone: 'bg-crowded/25 text-crowded-soft',
+      valueTone: 'text-crowded-soft',
+      // 변화가 0이면 적지 않는다 — 한적도 칸과 같은 규칙이다
       delta:
         crowdedShift === null || crowdedShift === 0
           ? undefined
-          : `(${crowdedShift > 0 ? '+' : ''}${crowdedShift})`,
-      deltaTone: crowdedShift !== null && crowdedShift < 0 ? 'text-quiet-soft' : 'text-white/70',
+          : `${crowdedShift > 0 ? '+' : ''}${crowdedShift}`,
+      deltaTone:
+        crowdedShift !== null && crowdedShift < 0
+          ? 'bg-quiet/25 text-quiet-soft'
+          : 'bg-white/10 text-white/70',
     },
   ]
 
@@ -1132,25 +1179,56 @@ export function ResultPage() {
                 </p>
               )}
 
-              <div className="flex w-full gap-2.5">
-                {heroStats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-ui flex min-w-0 flex-1 flex-col items-center gap-0.5 bg-white/7 px-2.5 py-3"
-                  >
-                    <span className="text-[11.5px] text-white/70">{stat.label}</span>
-                    <span className="flex items-baseline gap-1 whitespace-nowrap">
-                      <span className="font-mono text-[17px] font-semibold lg:text-[19px]">
-                        {stat.value}
+              {/*
+                ■ <b>세 숫자를 한 상자에 담는다</b> (2026-09-16, 사용자 결정)
+
+                예전에는 칸마다 따로 선 상자 셋이었다. 나란히 놓이기만 해서는 <b>한 코스의 세 얼굴</b>이라는
+                것이 보이지 않고, 좁은 화면에서 상자 사이 여백이 카드 안의 다른 여백과 경쟁했다.
+                하나로 묶고 얇은 선으로만 가르면 셋이 <b>같은 값의 세 면</b>으로 읽힌다.
+
+                <p>문패(아이콘)를 얹은 이유: 라벨 글자가 11.5px이라 훑을 때 먼저 걸리는 것이 숫자다.
+                숫자만 눈에 들어오면 "80"이 무엇의 80인지 한 박자 늦게 온다 —
+                동그란 문패가 그 자리를 먼저 채운다.
+
+                <p>⚠️ <b>문패 색은 무엇을 세는지</b>를 말한다(한적·장소·붐빔). 좋고 나쁨은 이동폭 알약이
+                맡는다 — 오른 쪽만 한적 색이고 나머지는 회색이다. 색이 한 칸에서 두 가지를 뜻하면
+                어느 쪽인지 읽히지 않는다.
+
+                <p>⚠️ 이동폭을 <b>괄호에서 알약으로</b> 바꿨다. 괄호는 곁다리로 읽히는데 이 값은
+                이 화면이 말하려는 것의 절반이다. 다만 크기는 값보다 작게 둔다 — 도착점이 먼저다.
+              */}
+              <div className="rounded-ui w-full border border-white/10 bg-white/5 px-1 py-3">
+                <div className="flex items-stretch divide-x divide-white/10">
+                  {heroStats.map((stat) => (
+                    <div
+                      key={stat.label}
+                      className="flex min-w-0 flex-1 flex-col items-center gap-1 px-1.5"
+                    >
+                      <span
+                        className={`grid h-9 w-9 flex-none place-items-center rounded-full ${stat.iconTone}`}
+                      >
+                        {stat.icon}
                       </span>
-                      {stat.delta !== undefined && (
-                        <span className={`font-mono text-[12px] font-semibold ${stat.deltaTone}`}>
-                          {stat.delta}
+                      <span className="text-center text-[11.5px] leading-[1.2] text-white/70">
+                        {stat.label}
+                      </span>
+                      <span className="flex items-baseline gap-1 whitespace-nowrap">
+                        <span
+                          className={`font-mono text-[18px] leading-tight font-semibold lg:text-[20px] ${stat.valueTone}`}
+                        >
+                          {stat.value}
                         </span>
-                      )}
-                    </span>
-                  </div>
-                ))}
+                        {stat.delta !== undefined && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${stat.deltaTone}`}
+                          >
+                            {stat.delta}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/*
@@ -1166,12 +1244,20 @@ export function ResultPage() {
                 <p>날짜를 옮겼으면 두 날짜를 함께 적는다. 한쪽만 적으면 원안 점수가
                 <b>다른 날의 기준</b>으로 계산된 값이라는 사실이 사라진다.
               */}
-              <p className="m-0 text-[11.5px] leading-[1.5] text-white/70">
+              <p className="m-0 text-[11.5px] leading-[1.5] break-keep text-white/70">
                 {movedDate
                   ? `원안 ${formatKoreanDate(movedDate.from)} · 개선안 ${formatKoreanDate(movedDate.to)} 기준`
                   : `${formatKoreanDate(plan.startDate)} 기준`}
-                {' 예측 · 출처: ⓒ한국관광공사'}
+                {' 예측 · '}
+                {/* 출처는 한 덩어리로 넘어간다 — "ⓒ"와 기관명이 줄을 사이에 두고 갈라지면 표기가 깨진다 */}
+                <span className="whitespace-nowrap">출처: ⓒ한국관광공사</span>
               </p>
+              {/*
+                출처 줄과 기준 문장을 <b>얇은 선으로 가른다</b>. 둘 다 11.5px 회색이라 붙여 두면
+                한 문단으로 읽히는데, 앞은 <b>언제·누구의 자료인가</b>이고 뒤는 <b>무엇 대비인가</b>라
+                서로 다른 이야기다.
+              */}
+              <span className="h-px w-10 bg-white/15" aria-hidden="true" />
               {/* 배지가 무엇을 기준으로 한 말인지 — 문장은 constants/copy 한 곳에만 있다 */}
               <p className="m-0 text-[11.5px] leading-[1.5] text-pretty text-white/70">
                 {PEAK_BASIS_NOTE}

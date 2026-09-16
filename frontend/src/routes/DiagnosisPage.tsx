@@ -517,9 +517,34 @@ export function DiagnosisPage() {
             비율이 숫자를 읽기 전에 먼저 보인다.
           */}
           <section
-            className={`${CARD_RAISED} flex flex-col items-center gap-4.5 p-5 sm:flex-row sm:items-center sm:gap-7 sm:p-6.5`}
+            className={`${CARD_RAISED} flex flex-col items-center gap-4.5 p-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-4 sm:p-6.5`}
             aria-live="polite"
           >
+            {/*
+              ■ <b>기준 두 줄이 게이지 위에 선다</b> (2026-09-16, 사용자 결정)
+
+              "언제 기준인가"와 "무엇 대비인가"는 <b>숫자를 읽기 전에</b> 알아야 하는 것이다.
+              예전에는 게이지 옆(넓은 화면)·아래(좁은 화면)에 있어서 74라는 숫자를 먼저 읽고
+              그 뜻을 나중에 만났다. 위로 올리면 두 줄이 <b>카드 전체의 머리말</b>이 되어
+              아래 모든 숫자(게이지·모수·개선폭)에 함께 걸린다.
+
+              <p>⚠️ <b>감싸는 칸을 새로 만들지 않고</b> {@code flex-wrap} + {@code w-full}로 세웠다.
+              가로줄에서 폭을 다 쓰는 자식은 자기 줄을 차지한다 — 게이지와 오른쪽 칸의 마크업을
+              그대로 두려는 것이다. 줄 간격이 따로 필요해 gap을 x/y로 갈랐다.
+
+              <p>총점 등급 배지와 "· 출처: ⓒ한국관광공사"는 걷었다 (2026-09-15, 사용자 결정).
+              등급은 아래 문장("전체적으로 여유로운 코스예요")이 말하고, 출처는 바닥글(Layout)에 있다.
+            */}
+            <div className="flex w-full flex-col items-center gap-1 sm:items-start">
+              <span className="text-hint text-[13px]">
+                {formatKoreanDate(plan.startDate)} 기준 예측
+              </span>
+              {/* 한적도가 무엇을 기준으로 한 값인지 — 문장은 constants/copy 한 곳에만 있다 */}
+              <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] text-pretty sm:text-left">
+                {PEAK_BASIS_NOTE}
+              </p>
+            </div>
+
             {/*
               총점이 없으면 <b>게이지를 비운다.</b> 0%로 그리면 눈금이 바닥에 붙어
               "최악의 코스"로 읽히는데, 실제로는 매길 수 없었을 뿐이다.
@@ -561,18 +586,6 @@ export function DiagnosisPage() {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2.5 sm:items-start">
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                {/*
-                  총점 등급 배지와 "· 출처: ⓒ한국관광공사"를 걷었다 (2026-09-15, 사용자 결정).
-                  등급은 바로 아래 문장("전체적으로 여유로운 코스예요")이 말하고, 출처는 모든 화면의 바닥글(Layout)에 있다.
-                */}
-                <span className="text-hint text-[13px]">{formatKoreanDate(plan.startDate)} 기준 예측</span>
-              </div>
-              {/* 한적도가 무엇을 기준으로 한 값인지 — 문장은 constants/copy 한 곳에만 있다 */}
-              <p className="text-hint m-0 text-center text-[12.5px] leading-[1.5] text-pretty sm:text-left">
-                {PEAK_BASIS_NOTE}
-              </p>
-
               {/*
                 총점이 없을 때 "전체적으로 여유로운 코스예요"라고 말하면 <b>거짓말이 된다.</b>
                 붐비는 곳이 0곳인 것과 셀 수 있는 곳이 0곳인 것은 다르다.

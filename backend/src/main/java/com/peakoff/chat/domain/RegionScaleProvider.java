@@ -13,7 +13,7 @@ import com.peakoff.place.domain.SupportedRegion;
  * 붐비지 않음 비율은 관광지마다 자기 평소 대비를 센 상대값이라 원래 사람이 몰리는 지역도 자기 비수기면
  * 통에 든다. 그래서 체급을 두 곳에 쓴다({@link RegionChatPicker} · {@link RegionCards}).
  * <ul>
- *   <li>{@link #largest} — 두 카드 모두에서 비울 지역</li>
+ *   <li>{@link #largest} — <b>카드 1에서</b> 비울 지역(2026-09-16 S1 이전에는 두 카드 모두). 카드 2는 체급을 보지 않는다</li>
  *   <li>{@link #basisMonth} — 그 값이 어느 달의 실적인지. 응답의 기록용({@code visitorBasis}) — 화면은 읽지 않는다</li>
  * </ul>
  * ⚠️ 카드 문장에는 방문 규모를 적지 않는다(2026-09-16, 사용자 결정). 한때 "N월 방문 규모가 작은 편" 줄이 있었다.
