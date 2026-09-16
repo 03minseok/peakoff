@@ -42,6 +42,20 @@ public final class CardLineTemplate {
 		return "%d월 방문 규모가 작은 편인 지역이에요".formatted(month.getMonthValue());
 	}
 
+	/**
+	 * 관심사 사실과 방문 규모 사실을 <b>한 문장</b>으로 — "바닷가·물가 명소가 많고, 7월 방문 규모도 작은 편이에요".
+	 *
+	 * <p>두 줄로 따로 세우면 별개의 말처럼 읽히고 카드가 길어진다(2026-09-16, 사용자 결정). 두 사실은 같은
+	 * 지역을 고른 이유이니 한 호흡으로 잇는다. 관심사가 없으면 규모 줄({@link #fewVisitorsLine})만 선다.
+	 *
+	 * @param month 방문자 수의 기준월. 모르면 {@code null} — 달을 뺀 문장
+	 */
+	public static String combinedLine(Interest interest, YearMonth month) {
+		String noun = interest.noun();
+		String scale = month == null ? "방문 규모도 작은 편이에요" : "%d월 방문 규모도 작은 편이에요".formatted(month.getMonthValue());
+		return "%s%s 많고, %s".formatted(noun, subjectParticle(noun), scale);
+	}
+
 	/** 관심사 사실 한 줄. 관심사가 없으면 {@code null} — 말할 사실이 없는 줄을 지어 채우지 않는다. */
 	public static String interestLine(Interest interest) {
 		if (interest == null || !interest.filtersRegions()) {

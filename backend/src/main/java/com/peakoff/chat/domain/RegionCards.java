@@ -45,17 +45,28 @@ public final class RegionCards {
 		String template = CardLineTemplate.interestLine(interest);
 		List<RegionCard> cards = new ArrayList<>();
 		for (RegionProfile profile : picked) {
+			boolean fewVisited = fewVisitors != null && fewVisitors.contains(profile.region());
 			String line = null;
 			CardLineSource source = null;
-			if (template != null) {
+			String scaleLine = null;
+			if (template != null && fewVisited) {
+				/*
+				 * 두 사실을 한 문장으로(2026-09-16). 이 자리에서는 모델 문장을 쓰지 않는다 — 모델은 방문 규모를
+				 * 모르고(넘기지 않는다), 남이 쓴 문장 뒤에 절을 이어 붙이면 문법이 깨진다. 템플릿이 한 문장을 맡는다.
+				 * /lines 경로도 같은 규칙을 지나므로 갈아끼워도 같은 문장이 돌아온다.
+				 */
+				line = CardLineTemplate.combinedLine(interest, scaleMonth);
+				source = CardLineSource.TEMPLATE;
+			}
+			else if (template != null) {
 				String written = llmLines == null ? null : llmLines.get(profile.region());
 				boolean usable = isUsable(written, profile.region());
 				line = usable ? written.strip() : template;
 				source = usable ? CardLineSource.LLM : CardLineSource.TEMPLATE;
 			}
-			String scaleLine = fewVisitors != null && fewVisitors.contains(profile.region())
-					? CardLineTemplate.fewVisitorsLine(scaleMonth)
-					: null;
+			else if (fewVisited) {
+				scaleLine = CardLineTemplate.fewVisitorsLine(scaleMonth);
+			}
 			cards.add(new RegionCard(profile.region(), line, source, scaleLine, profile.calmShare()));
 		}
 		return List.copyOf(cards);
