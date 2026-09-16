@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
+import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent } from 'react'
 import { Link } from 'react-router'
 import { BrandMark } from '../components/BrandMark'
 import { CongestionBadge } from '../components/CongestionBadge'
-import { ArrowRight, Heart, User } from '../components/icons'
+import { ArrowRight, ChevronLeft, ChevronRight, Heart, User } from '../components/icons'
 import { PlacePhotoFallback } from '../components/PlacePhotoFallback'
 import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../components/styles'
 import { useInView } from '../hooks/useInView'
@@ -783,6 +784,324 @@ function Feature({
   )
 }
 
+/**
+ * 04절의 카드 띠. <b>넓은 화면(lg~)에서만</b> 한 줄로 서고 옆으로 넘긴다. 그 아래는 격자(모바일 1열 · 태블릿 2×2).
+ *
+ * <h3>⚠️ 스크롤 상자가 아니라 {@code transform}이다</h3>
+ * {@code overflow-x-auto}로 만들면 끝까지 민 제스처가 페이지로 이어져 아이폰에서 화면이 통째로 밀렸다
+ * (CLAUDE.md 6.5). 결과 화면의 원안·개선안 띠와 같은 방식으로, 띠 전체를 {@code translate}로 옮기고
+ * 창({@code overflow-hidden})이 자른다. 페이지에 넘겨줄 가로 스크롤 자체가 없다.
+ *
+ * <h3>멈춤 자리</h3>
+ * 카드마다 왼쪽 끝이 멈춤 자리이되 띠의 끝을 넘지 않게 자른다 — 마지막 카드가 오른쪽 끝에 붙는 자리가
+ * 마지막 멈춤이다. 앞 자리와 너무 가까우면(카드 폭의 1/3 미만) 합친다. 화살표를 눌렀는데 거의 안
+ * 움직이면 고장으로 읽힌다.
+ *
+ * <h3>넘기는 손</h3>
+ * 화살표 · 점 · 끌기(마우스·터치) · 트랙패드 가로 밀기 · 키보드 ←/→. 끌기는 8px 넘게 <b>가로로</b> 움직였을 때만
+ * 잡는다 — 세로 스크롤과 카드 안 링크 누르기를 빼앗지 않기 위해서다. 끈 직후의 클릭은 버린다.
+ * 창 밖 카드의 링크로 Tab이 들어오면 그 카드가 다 보이는 자리로 옮긴다.
+ *
+ * <h3>움직임</h3>
+ * 띠는 700ms ease-out-quart로 미끄러지고, 창에 다 들어오지 않은 카드는 살짝 작아지고 옅어진다 —
+ * 지금 읽을 카드와 걸쳐 있는 카드가 깊이로 갈린다. 움직임을 줄인 사용자에게는 흐르지 않고 바로 선다.
+ */
+function ServiceCarousel({
+  label,
+  note,
+  children,
+}: {
+  label: string
+  note: React.ReactNode
+  children: React.ReactNode
+}) {
+  const items = Children.toArray(children)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const [wide, setWide] = useState(false)
+  const [metrics, setMetrics] = useState({ stops: [0], offsets: [] as number[], width: 0, view: 0 })
+  const [index, setIndex] = useState(0)
+  const [dragX, setDragX] = useState(0)
+  const drag = useRef<{ x: number; y: number; active: boolean } | null>(null)
+  const justDragged = useRef(false)
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)')
+    const update = () => setWide(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const track = trackRef.current
+    if (!wide || !viewport || !track) {
+      return
+    }
+    function measure() {
+      if (!viewport || !track) {
+        return
+      }
+      const cards = Array.from(track.children) as HTMLElement[]
+      const view = viewport.clientWidth
+      const offsets = cards.map((card) => card.offsetLeft)
+      const width = cards[0]?.offsetWidth ?? 0
+      // scrollWidth를 쓰지 않는다 — 옅어진 카드의 scale(0.96)까지 재어 끝이 9px 모자랐다(측정)
+      const end = (offsets[offsets.length - 1] ?? 0) + width
+      const max = Math.max(0, end - view)
+      const stops: number[] = []
+      for (const cardOffset of offsets) {
+        const stop = Math.min(cardOffset, max)
+        const prev = stops[stops.length - 1]
+        if (prev === undefined || stop - prev >= width / 3) {
+          stops.push(stop)
+        } else if (stop === max) {
+          stops[stops.length - 1] = max
+        }
+      }
+      setMetrics({ stops, offsets, width, view })
+      setIndex((current) => Math.min(current, stops.length - 1))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [wide])
+
+  const last = metrics.stops.length - 1
+  const goTo = useCallback((next: number) => setIndex(Math.max(0, Math.min(last, next))), [last])
+  const offset = wide ? (metrics.stops[index] ?? 0) : 0
+
+  /*
+   * 트랙패드 가로 밀기. React의 onWheel은 passive라 기본 동작(브라우저의 뒤로 가기 제스처)을 막지 못해 직접 단다.
+   * 세로가 더 크면 손대지 않는다 — 페이지 스크롤이다.
+   */
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!wide || !viewport) {
+      return
+    }
+    let sum = 0
+    let lockedUntil = 0
+    function onWheel(event: WheelEvent) {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
+        return
+      }
+      event.preventDefault()
+      const now = performance.now()
+      if (now < lockedUntil) {
+        return
+      }
+      sum += event.deltaX
+      if (Math.abs(sum) > 40) {
+        const step = sum > 0 ? 1 : -1
+        setIndex((current) => Math.max(0, Math.min(last, current + step)))
+        sum = 0
+        // 관성으로 이어지는 밀기가 한 번 더 넘기지 않게 잠시 잠근다
+        lockedUntil = now + 650
+      }
+    }
+    viewport.addEventListener('wheel', onWheel, { passive: false })
+    return () => viewport.removeEventListener('wheel', onWheel)
+  }, [wide, last])
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (!wide || (event.pointerType === 'mouse' && event.button !== 0)) {
+      return
+    }
+    drag.current = { x: event.clientX, y: event.clientY, active: false }
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current
+    if (!state) {
+      return
+    }
+    const dx = event.clientX - state.x
+    const dy = event.clientY - state.y
+    if (!state.active) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        state.active = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } else if (Math.abs(dy) > 8) {
+        drag.current = null
+      }
+      return
+    }
+    // 끝을 넘어 끌면 고무줄처럼 덜 따라온다
+    const beyond = (index === 0 && dx > 0) || (index === last && dx < 0)
+    setDragX(beyond ? dx * 0.3 : dx)
+  }
+
+  function onPointerEnd() {
+    const state = drag.current
+    drag.current = null
+    if (!state?.active) {
+      return
+    }
+    justDragged.current = true
+    if (dragX < -60) {
+      goTo(index + 1)
+    } else if (dragX > 60) {
+      goTo(index - 1)
+    }
+    setDragX(0)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!wide) {
+      return
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      goTo(index + 1)
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      goTo(index - 1)
+    }
+  }
+
+  function isInView(card: number, at: number) {
+    const left = (metrics.offsets[card] ?? 0) - at
+    return left >= -2 && left + metrics.width <= metrics.view + 2
+  }
+
+  /** 창 밖 카드로 초점이 들어오면, 그 카드가 다 보이는 첫 멈춤 자리로 */
+  function onFocus(event: FocusEvent<HTMLDivElement>) {
+    if (!wide) {
+      return
+    }
+    const cards = Array.from(trackRef.current?.children ?? [])
+    const card = cards.findIndex((el) => el.contains(event.target as Node))
+    if (card < 0 || isInView(card, offset)) {
+      return
+    }
+    const fit = metrics.stops.findIndex((stop) => isInView(card, stop))
+    if (fit >= 0) {
+      setIndex(fit)
+    }
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-3.5 lg:gap-5"
+      role={wide ? 'region' : undefined}
+      aria-roledescription={wide ? 'carousel' : undefined}
+      aria-label={wide ? label : undefined}
+    >
+      {/*
+        창. 위아래를 넓혀 카드 그림자가 잘리지 않게 한다(-my로 자리는 그대로).
+        ⚠️ 옮기는 값을 인라인 transform으로 주지 않는다 — 인라인이 클래스를 이겨 좁은 화면의 격자까지 밀린다.
+        변수만 넘기고 쓸지 말지는 lg: 클래스가 정한다(결과 화면과 같은 처리).
+      */}
+      <div
+        ref={viewportRef}
+        className="lg:-my-3 lg:overflow-hidden lg:py-3"
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+      >
+        <div
+          ref={trackRef}
+          className={`relative grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:flex lg:touch-pan-y lg:translate-x-[var(--track-x)] ${
+            dragX === 0
+              ? 'lg:transition-transform lg:duration-700 lg:ease-[var(--ease-out-quart)]'
+              : 'select-none'
+          } lg:motion-reduce:transition-none`}
+          style={{ '--track-x': `${-offset + dragX}px` } as CSSProperties}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          onDragStart={(event) => {
+            if (wide) {
+              event.preventDefault()
+            }
+          }}
+          onClickCapture={(event) => {
+            if (justDragged.current) {
+              event.preventDefault()
+              event.stopPropagation()
+              justDragged.current = false
+            }
+          }}
+        >
+          {items.map((item, i) => {
+            const peek = wide && metrics.width > 0 && !isInView(i, offset)
+            return (
+              <div
+                key={i}
+                data-peek={peek ? '' : undefined}
+                aria-roledescription={wide ? 'slide' : undefined}
+                aria-label={wide ? `${i + 1} / ${items.length}` : undefined}
+                className="flex *:flex-1 lg:w-[calc((100%-1.75rem)/2.4)] lg:flex-none lg:transition-[opacity,scale] lg:duration-700 lg:ease-[var(--ease-out-quart)] lg:data-[peek]:scale-[0.96] lg:data-[peek]:opacity-50 lg:motion-reduce:transition-none"
+              >
+                {item}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        {note}
+        {wide && last > 0 && (
+          <div className="flex flex-none items-center gap-5">
+            {/*
+              점은 눈에 보이는 막대(6px)와 누르는 자리(버튼)를 가른다. touch-hitbox로 키우면 이웃 점의
+              히트 영역이 겹쳐 옆 점이 클릭을 가로챘다(측정). 버튼이 제 폭만큼 여백을 갖고 막대는 안에 선다.
+            */}
+            <div className="flex items-center">
+              {metrics.stops.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`${i + 1}번째 자리로`}
+                  aria-current={i === index ? 'true' : undefined}
+                  onClick={() => goTo(i)}
+                  className="group grid h-8 cursor-pointer place-items-center px-1"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-[width,background-color] duration-500 ease-[var(--ease-out-quart)] motion-reduce:transition-none ${
+                      i === index ? 'bg-fg w-6' : 'bg-line group-hover:bg-hint w-1.5'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <CarouselArrow direction="prev" disabled={index === 0} onClick={() => goTo(index - 1)} />
+              <CarouselArrow direction="next" disabled={index === last} onClick={() => goTo(index + 1)} />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function CarouselArrow({
+  direction,
+  disabled,
+  onClick,
+}: {
+  direction: 'prev' | 'next'
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={direction === 'prev' ? '이전 카드' : '다음 카드'}
+      disabled={disabled}
+      onClick={onClick}
+      className="press bg-surface text-fg shadow-rest hover:shadow-raised grid h-11 w-11 cursor-pointer place-items-center rounded-full transition-[box-shadow,opacity] duration-300 disabled:cursor-default disabled:opacity-35 disabled:shadow-none"
+    >
+      {direction === 'prev' ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+    </button>
+  )
+}
+
 function Service() {
   return (
     <Band
@@ -804,15 +1123,16 @@ function Service() {
       }
       visual={
         /*
-          ■ 넷을 2×2로 세운다 (2026-09-16). 한 줄에 넷이면 판넬이 좁아져 말풍선이 네댓 줄로 쪼개지고,
-          셋 아래에 하나를 덧대면 넷째가 곁다리로 읽힌다. 윗줄은 코스가 있을 때(날짜 · 장소),
-          아랫줄은 아직 없을 때(지역 · 코스 전체)라 줄 자체가 순서를 말한다.
+          ■ 넓은 화면은 한 줄로 넘겨 보는 띠, 그 아래는 격자 (2026-09-16)
 
-          <p>넓은 화면(lg~)에서는 카드 폭을 <b>세 가지 발견이던 때(한 줄에 셋)와 같게</b> 둔다 —
-          그리드 폭을 "카드 둘 + 간격 하나"로 묶는다. 전폭 2열이면 카드가 넓어져 판넬 안이 성겼다.
+          모바일은 하나씩 쌓이고 태블릿은 2×2다(윗줄 코스가 있을 때 · 아랫줄 아직 없을 때).
+          lg부터는 넷을 한 줄에 세우고 화살표로 넘긴다 — 다음 카드가 오른쪽 끝에 걸쳐 보여
+          "더 있다"가 말 없이 읽힌다. 규칙은 {@link ServiceCarousel}.
         */
-        <div className="flex flex-col gap-3.5">
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:max-w-[calc((100%-1.75rem)*2/3+0.875rem)]">
+        <ServiceCarousel
+          label="네 가지 발견"
+          note={<Example>화면의 장소·지역·숫자·답변은 예시예요</Example>}
+        >
             <Feature
               no="01"
               name="TIME OFF"
@@ -862,9 +1182,7 @@ function Service() {
               지역과 날짜, 여행 기간을 정하고 일정의 여유와 붐비는 곳을 얼마나 피할지만 고르면
               여행 코스 초안을 짜 드려요. 장소마다 평소 대비 여유와 이동 동선을 함께 살펴요.
             </Feature>
-          </div>
-          <Example>화면의 장소·지역·숫자·답변은 예시예요</Example>
-        </div>
+        </ServiceCarousel>
       }
     />
   )
