@@ -556,25 +556,68 @@ function SendIcon() {
 const CALM_BAR_SEGMENTS = 8
 
 /**
- * 붐비지 않음 비율 막대. 숫자 없이 칸만 채운다 — 뜻은 보조 기술로만 읊는다.
+ * 붐비지 않음 비율 막대. 칸만 채우고 글자로 숫자를 적지 않는다.
  *
  * <p>비율은 서버가 준 값이다(한적도 ≥ 35인 관측의 몫). 화면은 경계를 모르고 칸 수만 계산한다.
+ *
+ * <h3>손을 올리면 분자·분모가 보인다 (2026-09-16, 사용자 결정)</h3>
+ * 막대만 있으면 "왜 그 길이인가"를 알 수 없다. 이유를 적는 것이 아니라 <b>그 값 자체</b>를 보인다 —
+ * "한적도 보통 이상 100/160 · 장소 80곳". 분모가 장소×날짜라 장소 수를 함께 적어야 며칠치인지 읽힌다.
+ * 마우스는 hover, 손가락은 탭으로 여닫는다. 서버가 분자·분모를 안 보내면(옛 응답) 말풍선이 없다.
  */
-function CalmBar({ share }: { share: number }) {
+function CalmBar({
+  share,
+  calm,
+  observed,
+  places,
+}: {
+  share: number
+  calm: number | null
+  observed: number | null
+  places: number
+}) {
+  const [open, setOpen] = useState(false)
   const filled = Math.round((Math.min(Math.max(share, 0), 100) / 100) * CALM_BAR_SEGMENTS)
-  return (
-    <span
-      role="img"
-      aria-label={`그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸`}
-      className="flex flex-none items-center gap-[2px]"
-    >
+  const detail =
+    calm !== null && observed !== null ? `한적도 보통 이상 ${calm}/${observed} · 장소 ${places}곳` : null
+  const label = `그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸${
+    detail ? `. ${detail}` : ''
+  }`
+  const bar = (
+    <span className="flex flex-none items-center gap-[2px]" aria-hidden="true">
       {Array.from({ length: CALM_BAR_SEGMENTS }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className={`h-2 w-1.5 rounded-[1.5px] ${i < filled ? 'bg-brand' : 'bg-line'}`}
-        />
+        <span key={i} className={`h-2 w-1.5 rounded-[1.5px] ${i < filled ? 'bg-brand' : 'bg-line'}`} />
       ))}
+    </span>
+  )
+  if (!detail) {
+    return (
+      <span role="img" aria-label={label} className="flex flex-none items-center">
+        {bar}
+      </span>
+    )
+  }
+  return (
+    <span className="group relative flex flex-none items-center">
+      {/* 누르는 것은 열고 닫는 토글이고, hover·focus는 저절로 연다. 둘을 같은 말풍선이 받는다 */}
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        onBlur={() => setOpen(false)}
+        className="focus-visible:ring-brand-deep/60 m-0 flex cursor-pointer items-center rounded-[3px] border-0 bg-transparent p-0.5 focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {bar}
+      </button>
+      <span
+        role="tooltip"
+        className={`bg-fg text-bg pointer-events-none absolute top-full right-0 z-10 mt-1.5 rounded-[6px] px-2 py-1 text-[11px] leading-[1.5] font-medium whitespace-nowrap shadow-raised transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none ${
+          open ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        {detail}
+      </span>
     </span>
   )
 }
@@ -698,7 +741,14 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
             */}
             <div className="flex items-center justify-between gap-3">
               <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
-              {card.calmShare !== null && <CalmBar share={card.calmShare} />}
+              {card.calmShare !== null && (
+                <CalmBar
+                  share={card.calmShare}
+                  calm={card.calmObservations ?? null}
+                  observed={card.observations ?? null}
+                  places={card.forecastPlaces ?? 0}
+                />
+              )}
             </div>
             {card.line && (
               <p className="text-muted m-0 text-[12.5px] leading-[1.5] break-keep">{card.line}</p>

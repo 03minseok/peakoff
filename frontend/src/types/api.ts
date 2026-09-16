@@ -952,6 +952,12 @@ export interface RegionCard {
    * 숫자로는 적지 않는다. 자료가 없으면 null이고 막대도 없다.
    */
   calmShare: number | null
+  /** 막대의 분자 — 붐비지 않는(한적도 35 이상) 관측 수. 게이지에 손을 올리면 "100/160"으로 보인다. 자료가 없으면 null */
+  calmObservations: number | null
+  /** 막대의 분모 — 장소 × 날짜 관측 수. 자료가 없으면 null */
+  observations: number | null
+  /** 창 안에 예측이 있는 장소 수 — 분모가 며칠치인지 읽히게 함께 보인다 */
+  forecastPlaces: number
 }
 
 /** 챗봇의 답. cards는 status가 'OK'일 때만 차 있다. */
