@@ -9,7 +9,6 @@ import type {
   AuthMember,
   AuthResult,
   ChatAnswer,
-  ChatLines,
   ChangeNicknameRequest,
   ChangePasswordRequest,
   CourseDiagnosis,
@@ -825,29 +824,6 @@ export function askRegionChat(question: string, signal?: AbortSignal): Promise<C
   return apiRequest<ChatAnswer>('/chat/regions', {
     method: 'POST',
     body: { question },
-    signal,
-  })
-}
-
-/**
- * POST /api/chat/regions/lines — 카드에 얹을 **더 나은 문장**만 따로 받는다.
- *
- * 카드는 이미 템플릿 문장으로 완결돼 있으므로 이 요청은 **늦거나 실패해도 된다.**
- * 부르는 쪽은 실패를 조용히 삼키고 카드를 그대로 둔다.
- *
- * 서버가 앞 답을 기억하지 않으므로 문장을 쓰는 데 필요한 것을 화면이 되돌려 보낸다.
- * ⚠️ 되돌려 보낸 값으로 카드의 숫자가 다시 그려지지는 않는다 — 돌아오는 것은 문장뿐이다.
- */
-export function fetchChatLines(
-  question: string,
-  interest: string | null,
-  // calmShare를 되돌려 보내는 이유: 한적 절이 붙는 지역은 모델 문장 대신 템플릿 한 문장이 돌아와야 한다
-  regions: { slug: string; calmShare: number | null }[],
-  signal?: AbortSignal,
-): Promise<ChatLines> {
-  return apiRequest<ChatLines>('/chat/regions/lines', {
-    method: 'POST',
-    body: { question, interest, regions },
     signal,
   })
 }
