@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.peakoff.congestion.domain.CongestionProvider;
+import com.peakoff.congestion.domain.SeasonSwing;
 import com.peakoff.congestion.domain.QuietCandidate;
 import com.peakoff.congestion.domain.QuietSpot;
 import com.peakoff.congestion.domain.QuietSpotProvider;
@@ -184,6 +185,18 @@ public class KtoCongestionProvider implements CongestionProvider, QuietSpotProvi
 							.map(LocalDate::toString).orElse("없음")));
 		}
 		return toQuietness(rate.getAsDouble());
+	}
+
+	/**
+	 * 그 장소의 창 전체 집중률에서 진폭을 잰다.
+	 *
+	 * <p>{@link #locate}가 이미 찾아 둔 지역 예측을 그대로 꺼내 쓴다 — <b>공사 호출이 늘지 않는다.</b>
+	 * 예측을 잇지 못한 장소(음식점·이름 매칭 실패)는 빈 값이고, 그러면 화면에 아무 줄도 서지 않는다.
+	 */
+	@Override
+	public Optional<SeasonSwing> swingOf(String placeId) {
+		return locate(placeId)
+				.flatMap(located -> SeasonSwing.of(located.forecast().seriesOf(located.apiName())));
 	}
 
 	@Override

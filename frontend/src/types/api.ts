@@ -293,6 +293,17 @@ export interface DiagnosedSlot {
    * 나중에 공사가 음식점을 예측하기 시작해도 화면을 고치지 않는다.
    */
   gapMessage: string | null
+  /**
+   * "성수기에는 크게 붐비는 곳이에요" — 서버가 만든 보조 문구. 해당 없으면 null.
+   *
+   * 집중률이 장소마다 자기 최성수기를 100으로 둔 상대값이라, 규모가 큰 곳은 평소 날짜에도
+   * 사람이 있을 수 있는데 화면에는 "한적"으로만 보인다. 그 자리에 <b>우리가 실제로 잰 것</b>
+   * (이 장소의 예측 진폭) 한 줄만 덧붙인다.
+   *
+   * ⚠️ <b>점수·등급·배지와 무관하다.</b> 이 값이 있어도 한적도 79는 여전히 한적이고 배지 색도 그대로다.
+   * 조건 판정은 전부 서버에 있다(PeakSeasonNotice) — 화면은 문구가 왔는지만 본다.
+   */
+  peakSeasonNote: string | null
 }
 
 export interface CourseDiagnosis {

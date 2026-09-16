@@ -2,6 +2,7 @@ package com.peakoff.course.dto;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Function;
 
 import com.peakoff.congestion.domain.CongestionLevel;
 import com.peakoff.congestion.domain.DiagnosisGap;
@@ -102,6 +103,9 @@ public record CourseDiagnosisResponse(
 	 *                   0으로 채우면 화면에서 "매우 붐빔"으로 읽혀, 없다는 사실이 거짓말이 된다
 	 * @param gap        진단하지 못한 이유. 진단됐으면 {@code null}
 	 * @param gapMessage 그 이유를 사람이 읽는 문장. 화면이 그대로 띄운다
+	 * @param peakSeasonNote 그 장소가 <b>성수기에 크게 붐비는 곳</b>임을 알리는 보조 문구. 해당 없으면 {@code null}.
+	 *                   판정은 {@link com.peakoff.course.domain.PeakSeasonNotice}가 한다 —
+	 *                   <b>점수·등급·배지는 이 값과 무관하다.</b> 한적도 79는 여전히 한적이고, 이 줄만 하나 더 선다
 	 */
 	public record DiagnosedSlot(
 			int day,
@@ -112,23 +116,35 @@ public record CourseDiagnosisResponse(
 			CongestionLevel level,
 			String levelLabel,
 			DiagnosisGap gap,
-			String gapMessage) {
+			String gapMessage,
+			String peakSeasonNote) {
 
-		static DiagnosedSlot from(CourseSlot slot, LocalDate visitDate) {
+		static DiagnosedSlot from(CourseSlot slot, LocalDate visitDate, String peakSeasonNote) {
 			PlaceResponse place = PlaceResponse.from(slot.place());
 
 			if (!slot.isDiagnosed()) {
+				/*
+				 * 진단하지 못한 칸에는 보조 문구를 달지 않는다. 그 자리에는 이미
+				 * "예상 혼잡 정보가 없는 장소예요"가 서 있어, 두 줄이 겹치면 어느 쪽이 이 칸의
+				 * 상태인지 흐려진다. 서비스도 진단된 칸에만 문구를 만들지만 여기서 한 번 더 막는다.
+				 */
 				return new DiagnosedSlot(slot.day(), slot.order(), visitDate, place,
-						null, null, null, slot.gap(), slot.gap().message());
+						null, null, null, slot.gap(), slot.gap().message(), null);
 			}
 
 			CongestionLevel level = CongestionLevel.fromQuietness(slot.quietness());
 			return new DiagnosedSlot(slot.day(), slot.order(), visitDate, place,
-					slot.quietness(), level, level.label(), null, null);
+					slot.quietness(), level, level.label(), null, null, peakSeasonNote);
 		}
 	}
 
-	public static CourseDiagnosisResponse from(Course course, String regionSlug) {
+	/**
+	 * @param peakSeasonNotes 슬롯 하나를 받아 보조 문구를 돌려준다. 해당 없으면 {@code null}.
+	 *                        <b>판정에 필요한 규모 등급이 도메인 밖(리소스 표)에 있어</b> 서비스가 만들어 넘긴다 —
+	 *                        DTO가 그 자료를 직접 들여다보면 응답 조립이 파일 자료에 묶인다
+	 */
+	public static CourseDiagnosisResponse from(Course course, String regionSlug,
+			Function<CourseSlot, String> peakSeasonNotes) {
 		/*
 		 * 총점이 없으면 등급도 없다. 없는 점수에 등급을 붙이면 "붐빔"이 되어,
 		 * 밥집만 담았다는 이유로 최악의 코스라고 말하게 된다.
@@ -136,7 +152,8 @@ public record CourseDiagnosisResponse(
 		Integer total = course.totalQuietness();
 		CongestionLevel totalLevel = total == null ? null : CongestionLevel.fromQuietness(total);
 		List<DiagnosedSlot> slots = course.slots().stream()
-				.map(slot -> DiagnosedSlot.from(slot, course.startDate().plusDays(slot.day() - 1L)))
+				.map(slot -> DiagnosedSlot.from(slot, course.startDate().plusDays(slot.day() - 1L),
+						peakSeasonNotes.apply(slot)))
 				.toList();
 
 		return new CourseDiagnosisResponse(
