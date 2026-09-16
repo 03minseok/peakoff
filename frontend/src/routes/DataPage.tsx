@@ -1511,8 +1511,8 @@ function RegionOffSection() {
               <strong className="text-fg font-semibold">뽑을 곳이 3곳으로 굳어</strong> 각 지역이 답의 3분의 2에 나왔습니다(바다 =
               통영·속초·태안). 그래서 <strong className="text-fg font-semibold">다른 한 장은 체급을 보지 않습니다</strong> — 큰 지역을
               일부러 넣는 것이 아니라 자격을 돌려줄 뿐이고, 뽑기는 그대로 균등입니다. 실측으로 나올 수 있는 조합이{' '}
-              <Num>156</Num> → <Num>253</Num>가지, 한 지역 최대 노출 <Num>19.5</Num> → <Num>17.1%</Num>가 되고, 답의{' '}
-              <Num>94.7%</Num>는 적어도 한 장이 작은 지역입니다.
+              <Num>156</Num> → <Num>253</Num>가지, 한 지역 최대 노출 <Num>19.5</Num> → <Num>17.1%</Num>가 되고,{' '}
+              실측 응답의 <Num>94.7%</Num>에서 방문 규모 상위 3개 지역이 아닌 곳이 최소 한 곳 포함됩니다.
             </span>
           </li>
         </ol>
