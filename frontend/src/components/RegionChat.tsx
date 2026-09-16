@@ -563,8 +563,8 @@ const CALM_BAR_SEGMENTS = 8
  *
  * <h3>손을 올리면 분자·분모가 보인다 (2026-09-16, 사용자 결정)</h3>
  * 막대만 있으면 "왜 그 길이인가"를 알 수 없다. 이유를 적는 것이 아니라 <b>그 값 자체</b>를 보인다 —
- * "한적도 보통 이상 100/160 · 장소 80곳". 분모가 장소×날짜라 장소 수를 함께 적어야 며칠치인지 읽힌다.
- * 서버가 분자·분모를 안 보내면(옛 응답) 말풍선이 없다.
+ * "해당 기간 한적도 보통 이상 100/160". 분모는 장소×날짜 관측 수다. 서버가 분자·분모를 안 보내면(옛 응답) 말풍선이 없다.
+ * 쪽지는 막대 <b>위</b>에 뜬다 — 아래에 두면 카드 하단의 "코스 발견하기 →" 줄을 가린다(2026-09-16).
  *
  * <h3>쪽지는 여행 카드의 느낌표({@code HintDot})와 같은 생김새다</h3>
  * 잉크 바탕 · 흰 글자 · 둥근 모서리 · 그림자. 같은 서비스 안에서 "짚으면 뜨는 쪽지"가 두 가지 모양이면
@@ -575,28 +575,18 @@ const CALM_BAR_SEGMENTS = 8
  * 잘렸다(2026-09-16). 그래서 포털로 몸통에 붙이고 막대의 화면 좌표를 재어 {@code fixed}로 놓는다.
  * 스크롤·창 크기 변경 때 다시 잰다 — 대화창이 밀리면 쪽지도 따라간다.
  */
-function CalmBar({
-  share,
-  calm,
-  observed,
-  places,
-}: {
-  share: number
-  calm: number | null
-  observed: number | null
-  places: number
-}) {
+function CalmBar({ share, calm, observed }: { share: number; calm: number | null; observed: number | null }) {
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const open = hovered || pinned
   const rootRef = useRef<HTMLSpanElement | null>(null)
   const id = useId()
   /** 쪽지의 화면 좌표. 열릴 때와 스크롤·크기 변경 때마다 다시 잰다 */
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number; maxWidth: number } | null>(null)
+  const [pos, setPos] = useState<{ bottom: number; left?: number; right?: number; maxWidth: number } | null>(null)
 
   const filled = Math.round((Math.min(Math.max(share, 0), 100) / 100) * CALM_BAR_SEGMENTS)
   const detail =
-    calm !== null && observed !== null ? `한적도 보통 이상 ${calm}/${observed} · 장소 ${places}곳` : null
+    calm !== null && observed !== null ? `해당 기간 한적도 보통 이상 ${calm}/${observed}` : null
   const label = `그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸${
     detail ? `. ${detail}` : ''
   }`
@@ -618,11 +608,13 @@ function CalmBar({
        * 막대는 카드 오른쪽 끝에 서므로 대개 왼쪽으로 편다. HintDot과 같은 규칙 —
        * 넓은 쪽으로 펴고, 남은 자리까지만 폭을 준다. 화면 밖으로 나가면 페이지가 옆으로 밀린다.
        */
-      const top = rect.bottom + 6
+      // 막대 위로 띄운다. bottom으로 놓으면 쪽지 높이를 몰라도 아래 변이 막대 위 6px에 맞는다.
+      const bottom = window.innerHeight - rect.top + 6
+      const NUDGE = 8 // 조금 왼쪽으로 — 막대 오른쪽 끝에 딱 맞추면 카드 모서리에 붙어 답답하다
       setPos(
         toRight >= IDEAL || toRight >= toLeft
-          ? { top, left: rect.left, maxWidth: Math.min(IDEAL, toRight) }
-          : { top, right: window.innerWidth - rect.right, maxWidth: Math.min(IDEAL, toLeft) },
+          ? { bottom, left: Math.max(EDGE, rect.left - NUDGE), maxWidth: Math.min(IDEAL, toRight) }
+          : { bottom, right: window.innerWidth - rect.right + NUDGE, maxWidth: Math.min(IDEAL, toLeft) },
       )
     }
     measure()
@@ -705,7 +697,7 @@ function CalmBar({
             role="tooltip"
             style={{
               position: 'fixed',
-              top: `${pos.top}px`,
+              bottom: `${pos.bottom}px`,
               left: pos.left !== undefined ? `${pos.left}px` : undefined,
               right: pos.right !== undefined ? `${pos.right}px` : undefined,
               maxWidth: `${pos.maxWidth}px`,
@@ -844,7 +836,6 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
                   share={card.calmShare}
                   calm={card.calmObservations ?? null}
                   observed={card.observations ?? null}
-                  places={card.forecastPlaces ?? 0}
                 />
               )}
             </div>
