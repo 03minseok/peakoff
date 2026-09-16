@@ -104,7 +104,11 @@ public class RegionChatDevController {
 		 */
 		Set<SupportedRegion> fewVisitors = scaleProvider.map(RegionScaleProvider::smallerHalf).orElse(Set.of());
 		body.put("fewVisitors", fewVisitors.stream().map(SupportedRegion::shortName).sorted().toList());
-		List<RegionCard> cards = RegionCards.of(read, picker.pick(profiles, read), Map.of(), fewVisitors);
+		RegionChatPicker.Selection selection = picker.select(profiles, read);
+		body.put("excludedLarge", selection.excludedLarge().stream().map(SupportedRegion::shortName).toList());
+		body.put("visitorBasis", scaleProvider.flatMap(RegionScaleProvider::basisMonth).map(Object::toString).orElse(null));
+		List<RegionCard> cards = RegionCards.of(read, selection.regions(), Map.of(), fewVisitors,
+				scaleProvider.flatMap(RegionScaleProvider::basisMonth).orElse(null));
 		body.put("picked", cards.stream().map(RegionChatDevController::cardRow).toList());
 		return ApiResponse.ok(body);
 	}

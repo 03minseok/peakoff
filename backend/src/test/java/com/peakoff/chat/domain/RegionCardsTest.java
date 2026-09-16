@@ -1,5 +1,6 @@
 package com.peakoff.chat.domain;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,21 +31,21 @@ class RegionCardsTest {
 	@Test
 	@DisplayName("관심사가 있으면 LLM이 없어도 관심사 줄이 선다")
 	void templateInterestLineWithoutLlm() {
-		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), Map.of(), Set.of());
+		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), Map.of(), Set.of(), null);
 
 		assertThat(cards).hasSize(3);
 		assertThat(cards).allSatisfy(card -> {
 			assertThat(card.line()).isEqualTo("음식점이 많아요");
 			assertThat(card.lineSource()).isEqualTo(CardLineSource.TEMPLATE);
 		});
-		assertThat(RegionCards.of(Interest.WATER, picked(), Map.of(), Set.of()))
+		assertThat(RegionCards.of(Interest.WATER, picked(), Map.of(), Set.of(), null))
 				.extracting(RegionCard::line).containsOnly("바닷가·물가 명소가 많아요");
 	}
 
 	@Test
 	@DisplayName("관심사가 없으면 관심사 줄을 지어 채우지 않는다")
 	void noInterestNoLine() {
-		List<RegionCard> cards = RegionCards.of(Interest.NONE, picked(), Map.of(), Set.of());
+		List<RegionCard> cards = RegionCards.of(Interest.NONE, picked(), Map.of(), Set.of(), null);
 
 		assertThat(cards).allSatisfy(card -> {
 			assertThat(card.line()).isNull();
@@ -56,11 +57,20 @@ class RegionCardsTest {
 	@Test
 	@DisplayName("방문 규모 줄은 방문 규모가 중앙값 아래인 지역에만 붙는다")
 	void scaleLineOnlyForSmallerHalf() {
-		List<RegionCard> cards = RegionCards.of(Interest.NONE, picked(), Map.of(), Set.of(SupportedRegion.TONGYEONG));
+		List<RegionCard> cards = RegionCards.of(Interest.NONE, picked(), Map.of(), Set.of(SupportedRegion.TONGYEONG),
+				YearMonth.of(2026, 8));
 
-		assertThat(scaleOf(cards, SupportedRegion.TONGYEONG)).isEqualTo(CardLineTemplate.FEW_VISITORS);
+		assertThat(scaleOf(cards, SupportedRegion.TONGYEONG)).isEqualTo("8월 방문 규모가 작은 편인 지역이에요");
 		assertThat(scaleOf(cards, SupportedRegion.JEJU)).isNull();
-		assertThat(CardLineTemplate.FEW_VISITORS).isEqualTo("최근 4주 방문이 적은 편인 지역이에요");
+	}
+
+	/** 방문자 수는 한 달쯤 늦은 실적이라 "최근"이라 부르지 않는다. 달을 모르면 달을 뺀다(2026-09-16). */
+	@Test
+	@DisplayName("방문 규모 줄은 기준월을 적고, 모르면 달 없이 말한다 — '최근'은 쓰지 않는다")
+	void scaleLineNamesTheMonth() {
+		assertThat(CardLineTemplate.fewVisitorsLine(YearMonth.of(2026, 8))).isEqualTo("8월 방문 규모가 작은 편인 지역이에요");
+		assertThat(CardLineTemplate.fewVisitorsLine(null)).isEqualTo("방문 규모가 작은 편인 지역이에요");
+		assertThat(CardLineTemplate.fewVisitorsLine(null)).doesNotContain("최근");
 	}
 
 	@Test
@@ -68,7 +78,7 @@ class RegionCardsTest {
 	void usableLlmLinesWin() {
 		Map<SupportedRegion, String> written = Map.of(SupportedRegion.TONGYEONG, "맛집이 몰려 있는 편이에요");
 
-		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), written, Set.of());
+		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), written, Set.of(), null);
 
 		assertThat(lineOf(cards, SupportedRegion.TONGYEONG)).isEqualTo("맛집이 몰려 있는 편이에요");
 		assertThat(sourceOf(cards, SupportedRegion.TONGYEONG)).isEqualTo(CardLineSource.LLM);
@@ -147,7 +157,7 @@ class RegionCardsTest {
 				SupportedRegion.TONGYEONG, "제주시처럼 한산해요",
 				SupportedRegion.YEOSU, "맛집이 몰려 있어요");
 
-		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), written, Set.of());
+		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), written, Set.of(), null);
 
 		assertThat(sourceOf(cards, SupportedRegion.TONGYEONG)).isEqualTo(CardLineSource.TEMPLATE);
 		assertThat(sourceOf(cards, SupportedRegion.YEOSU)).isEqualTo(CardLineSource.LLM);
@@ -156,7 +166,7 @@ class RegionCardsTest {
 	@Test
 	@DisplayName("카드 순서는 뽑힌 순서 그대로다")
 	void keepsIncomingOrder() {
-		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), Map.of(), Set.of());
+		List<RegionCard> cards = RegionCards.of(Interest.FOOD, picked(), Map.of(), Set.of(), null);
 
 		assertThat(cards).extracting(card -> card.region().shortName()).containsExactly("통영", "여수", "제주시");
 	}

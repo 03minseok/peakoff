@@ -1,5 +1,7 @@
 package com.peakoff.chat.domain;
 
+import java.time.YearMonth;
+import java.util.Optional;
 import java.util.Set;
 
 import com.peakoff.place.domain.SupportedRegion;
@@ -12,7 +14,8 @@ import com.peakoff.place.domain.SupportedRegion;
  * 통에 든다. 그래서 체급을 두 곳에 쓴다({@link RegionChatPicker} · {@link RegionCards}).
  * <ul>
  *   <li>{@link #largest} — 두 카드 모두에서 비울 지역</li>
- *   <li>{@link #smallerHalf} — 카드가 "최근 4주 방문이 적은 편"이라고 말해도 되는 지역</li>
+ *   <li>{@link #smallerHalf} — 카드가 "N월 방문 규모가 작은 편"이라고 말해도 되는 지역</li>
+ *   <li>{@link #basisMonth} — 그 N월. 카드와 출처 줄이 <b>어느 달의 실적인지</b> 말하는 데 쓴다</li>
  * </ul>
  *
  * <p>체급은 <b>공사 OpenAPI의 기초지자체 방문자 수</b>(이동통신 기반 추정, 과거 실적)에서 온다 —
@@ -32,6 +35,14 @@ public interface RegionScaleProvider {
 	 */
 	Set<SupportedRegion> smallerHalf();
 
+	/**
+	 * 체급을 낸 달력월. 자료가 없으면 빈 값.
+	 *
+	 * <p>방문자 수는 한 달쯤 늦게 들어오는 과거 실적이라 "최근"이라 부르면 거짓이 된다(2026-09-16).
+	 * 카드는 이 달을 그대로 적는다 — "8월 방문 규모가 작은 편인 지역이에요".
+	 */
+	Optional<YearMonth> basisMonth();
+
 	/** 체급을 모르는 상태. 목업과 시험이 쓴다. */
 	RegionScaleProvider NONE = new RegionScaleProvider() {
 		@Override
@@ -42,6 +53,11 @@ public interface RegionScaleProvider {
 		@Override
 		public Set<SupportedRegion> smallerHalf() {
 			return Set.of();
+		}
+
+		@Override
+		public Optional<YearMonth> basisMonth() {
+			return Optional.empty();
 		}
 	};
 }

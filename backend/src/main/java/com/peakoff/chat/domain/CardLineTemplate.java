@@ -1,5 +1,7 @@
 package com.peakoff.chat.domain;
 
+import java.time.YearMonth;
+
 /**
  * 카드 문장의 서버 템플릿. LLM이 없거나 그 문장이 검증에 걸리면 이것이 자리를 지킨다.
  *
@@ -9,20 +11,35 @@ package com.peakoff.chat.domain;
  * 30일 기준 열 곳이 전부 63~79%라 정보도 없다. 그래서 줄이 둘이고 둘 다 <b>확인한 사실</b>이다.
  * <ol>
  *   <li>관심사 사실 — "바닷가·물가 명소가 많아요" (그 분류의 몫이 중앙값 이상이라 통과한 지역이다)</li>
- *   <li>방문 규모 사실 — {@link #FEW_VISITORS} (공사 방문자 수가 중앙값 아래인 지역만)</li>
+ *   <li>방문 규모 사실 — {@link #fewVisitorsLine} (공사 방문자 수가 중앙값 아래인 지역만)</li>
  * </ol>
  * 예전의 "평소보다 한적한 곳이 많은(많지는 않은) 편이에요"와 그 40% 경계는 걷어냈다. 스냅샷 하나로 고른
  * 경계라 근거가 약했고, 붐비는 기간은 카드가 아니라 챗봇의 앞말이 알린다({@code RegionProfile#CALM_MAJORITY}).
  */
 public final class CardLineTemplate {
 
-	/**
-	 * 방문 규모 줄. <b>공사 실측(기초지자체 방문자 수, 최근 28일)</b>이라 말할 수 있다.
-	 * "적은 편"은 체급을 아는 지역들의 중앙값보다 작다는 뜻 이상을 말하지 않는다 — "사람이 적다"가 아니다.
-	 */
-	public static final String FEW_VISITORS = "최근 4주 방문이 적은 편인 지역이에요";
+	/** 기준월을 모를 때의 방문 규모 줄. 어느 달인지 말할 수 없으면 "최근"이라 지어 말하지 않고 달을 뺀다. */
+	static final String FEW_VISITORS_UNDATED = "방문 규모가 작은 편인 지역이에요";
 
 	private CardLineTemplate() {
+	}
+
+	/**
+	 * 방문 규모 줄. <b>공사 실측(기초지자체 방문자 수, 그 달력월 합)</b>이라 말할 수 있다.
+	 * "작은 편"은 체급을 아는 지역들의 중앙값보다 작다는 뜻 이상을 말하지 않는다 — "사람이 적다"가 아니다.
+	 *
+	 * <h3>⚠️ "최근 4주"라 부르지 않는다 (2026-09-16)</h3>
+	 * 방문자 수는 한 달쯤 늦게 들어오는 과거 실적이다. 챗봇의 앞말은 <b>물어본 미래 기간</b>을 말하는데
+	 * 바로 아래 카드가 "최근"이라고 과거를 말하면 시제가 섞이고, 그 "최근"조차 사실은 5~8주 전이었다.
+	 * 그래서 자료의 기준월을 그대로 적는다 — "8월 방문 규모가 작은 편인 지역이에요".
+	 *
+	 * @param month 방문자 수를 낸 달력월. 모르면 {@code null} — 그때는 달을 뺀 문장이다
+	 */
+	public static String fewVisitorsLine(YearMonth month) {
+		if (month == null) {
+			return FEW_VISITORS_UNDATED;
+		}
+		return "%d월 방문 규모가 작은 편인 지역이에요".formatted(month.getMonthValue());
 	}
 
 	/** 관심사 사실 한 줄. 관심사가 없으면 {@code null} — 말할 사실이 없는 줄을 지어 채우지 않는다. */

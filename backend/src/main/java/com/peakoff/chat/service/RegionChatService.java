@@ -2,6 +2,7 @@ package com.peakoff.chat.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -191,7 +192,8 @@ public class RegionChatService {
 
 		Interest interest = intent.get().interest();
 		List<RegionProfile> profiles = profileProvider.get().profiles(counted.from(), counted.days());
-		List<RegionProfile> picked = picker.pick(profiles, interest);
+		RegionChatPicker.Selection selection = picker.select(profiles, interest);
+		List<RegionProfile> picked = selection.regions();
 		if (picked.isEmpty()) {
 			/*
 			 * 예측 자료가 하나도 없는 상황. 공사가 흔들릴 때 일어난다.
@@ -212,8 +214,14 @@ public class RegionChatService {
 		 * 이 경로는 새로 만든 것이 아니라 <b>이미 있던 길</b>이다 — 하루 상한이 닳으면 지금도
 		 * 이렇게 답한다. 모델 문장은 화면이 {@code /regions/lines}로 따로 받아 조용히 갈아끼운다.
 		 */
-		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of(), fewVisitors());
-		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), moreLines(interest), cards);
+		List<RegionCard> cards = RegionCards.of(interest, picked, Map.of(), fewVisitors(), scaleMonth());
+		/*
+		 * 시제를 갈라 말한다(2026-09-16). 앞말은 물어본 기간의 <b>예측</b>, 카드의 규모 줄과 출처 줄은
+		 * 방문자 수의 <b>기준월 실적</b>이다. 뺀 지역은 실제로 뺐을 때만 이름을 실어 화면이 그 이유를 말한다.
+		 */
+		List<String> excluded = selection.excludedLarge().stream().map(SupportedRegion::shortName).toList();
+		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), moreLines(interest),
+				excluded, visitorBasis(), cards);
 	}
 
 	/**
@@ -244,7 +252,7 @@ public class RegionChatService {
 			return ChatLinesResponse.empty();
 		}
 		List<RegionCard> cards = RegionCards.of(
-				interest, profiles, writeLines(request.question(), interest, profiles), fewVisitors());
+				interest, profiles, writeLines(request.question(), interest, profiles), fewVisitors(), scaleMonth());
 		return ChatLinesResponse.of(cards);
 	}
 
@@ -292,9 +300,20 @@ public class RegionChatService {
 		return !picked.isEmpty() && picked.stream().allMatch(RegionProfile::isMostlyCrowded);
 	}
 
-	/** 카드가 "최근 4주 방문이 적은 편"이라고 말해도 되는 지역. 체급 자료가 없으면 빈 집합. */
+	/** 카드가 "N월 방문 규모가 작은 편"이라고 말해도 되는 지역. 체급 자료가 없으면 빈 집합. */
 	private Set<SupportedRegion> fewVisitors() {
 		return scaleProvider.map(RegionScaleProvider::smallerHalf).orElse(Set.of());
+	}
+
+	/** 방문 규모의 기준월. 자료가 없으면 {@code null} — 카드 줄은 달을 빼고, 출처 줄은 방문자 수를 적지 않는다. */
+	private YearMonth scaleMonth() {
+		return scaleProvider.flatMap(RegionScaleProvider::basisMonth).orElse(null);
+	}
+
+	/** 출처 줄에 적는 "2026-08". 기준월이 없으면 {@code null}. */
+	private String visitorBasis() {
+		YearMonth month = scaleMonth();
+		return month == null ? null : month.toString();
 	}
 
 	/**

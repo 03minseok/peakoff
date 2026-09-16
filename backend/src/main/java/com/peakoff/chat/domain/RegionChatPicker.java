@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,9 +84,27 @@ public class RegionChatPicker {
 	 * @return 뽑힌 순서의 둘. 후보가 모자라면 그만큼만 — <b>채우려고 자격 없는 지역을 넣지 않는다</b>
 	 */
 	public List<RegionProfile> pick(List<RegionProfile> profiles, Interest interest) {
+		return select(profiles, interest).regions();
+	}
+
+	/**
+	 * 뽑힌 지역과 <b>그 과정에서 실제로 비운 지역</b>.
+	 *
+	 * <p>제외를 응답에 함께 실어야 화면이 "방문 규모가 큰 A·B·C는 이번엔 뺐어요"라고 말할 수 있다(2026-09-16).
+	 * 뺀 곳을 말하지 않으면 사용자는 왜 이 둘인지 알 길이 없고, 큰 지역을 빼는 규칙이 있다는 것도 모른다.
+	 *
+	 * @param regions       뽑힌 순서의 지역. 후보가 모자라면 그만큼만
+	 * @param excludedLarge 통에 있었는데 방문 규모 때문에 비운 지역, <b>큰 순서</b>. 빼지 않았으면 빈 목록 —
+	 *                      통에 없던 큰 지역은 여기 넣지 않는다. 뺀 적 없는 것을 뺐다고 말하지 않기 위해서다
+	 */
+	public record Selection(List<RegionProfile> regions, List<SupportedRegion> excludedLarge) {
+		public static final Selection EMPTY = new Selection(List.of(), List.of());
+	}
+
+	public Selection select(List<RegionProfile> profiles, Interest interest) {
 		List<RegionProfile> candidates = filter(profiles, interest);
 		if (candidates.isEmpty()) {
-			return List.of();
+			return Selection.EMPTY;
 		}
 		return draw(candidates);
 	}
@@ -121,7 +140,7 @@ public class RegionChatPicker {
 				: (shares[middle - 1] + shares[middle]) / 2;
 	}
 
-	private List<RegionProfile> draw(List<RegionProfile> candidates) {
+	private Selection draw(List<RegionProfile> candidates) {
 		List<RegionProfile> ranked = candidates.stream()
 				.sorted(Comparator.comparingInt(RegionProfile::calmShare).reversed())
 				.toList();
@@ -130,9 +149,11 @@ public class RegionChatPicker {
 		int half = (ranked.size() + 1) / 2;
 		List<RegionProfile> pool = ranked.subList(0, Math.min(Math.max(half, MIN_POOL), ranked.size()));
 
+		int excluded = exclusionCount(pool);
+		List<RegionProfile> choices = without(pool, scale.largest(excluded));
 		List<RegionProfile> drawn = new ArrayList<>();
-		drawEvenly(new ArrayList<>(choices(pool)), drawn, CARD_COUNT);
-		return List.copyOf(drawn);
+		drawEvenly(new ArrayList<>(choices), drawn, CARD_COUNT);
+		return new Selection(List.copyOf(drawn), excludedInOrder(pool, excluded));
 	}
 
 	/**
@@ -144,17 +165,36 @@ public class RegionChatPicker {
 	 * "같은 곳으로 모두를 보내지 않는다"와 정면으로 어긋난다. 셋이면 조합이 셋이다.
 	 * 줄일 때는 <b>가장 큰 곳부터 끝까지 뺀 채로 둔다</b> — 2곳 제외는 3위만 풀어 준다.
 	 */
-	private List<RegionProfile> choices(List<RegionProfile> pool) {
+	private int exclusionCount(List<RegionProfile> pool) {
 		for (int excluded = LARGE_REGION_COUNT; excluded > 0; excluded--) {
-			Set<SupportedRegion> large = scale.largest(excluded);
-			List<RegionProfile> kept = pool.stream()
-					.filter(profile -> !large.contains(profile.region()))
-					.toList();
-			if (kept.size() >= MIN_CHOICES) {
-				return kept;
+			if (without(pool, scale.largest(excluded)).size() >= MIN_CHOICES) {
+				return excluded;
 			}
 		}
-		return pool;
+		return 0;
+	}
+
+	private static List<RegionProfile> without(List<RegionProfile> pool, Set<SupportedRegion> large) {
+		return pool.stream()
+				.filter(profile -> !large.contains(profile.region()))
+				.toList();
+	}
+
+	/**
+	 * 실제로 비운 지역을 <b>큰 순서</b>로. {@code largest(n)}은 집합이라 순서가 없으므로
+	 * 1위 · 1~2위 · 1~3위를 차례로 물어 새로 드는 곳을 잇는다. 통에 없던 지역은 뺀 것이 아니라 넣지 않는다.
+	 */
+	private List<SupportedRegion> excludedInOrder(List<RegionProfile> pool, int excluded) {
+		Set<SupportedRegion> inPool = pool.stream().map(RegionProfile::region).collect(Collectors.toSet());
+		List<SupportedRegion> ordered = new ArrayList<>();
+		for (int rank = 1; rank <= excluded; rank++) {
+			for (SupportedRegion region : scale.largest(rank)) {
+				if (inPool.contains(region) && !ordered.contains(region)) {
+					ordered.add(region);
+				}
+			}
+		}
+		return List.copyOf(ordered);
 	}
 
 	/** 뽑은 것을 통에서 빼 가며 채운다. 빼지 않으면 같은 지역이 카드 두 장으로 선다. */

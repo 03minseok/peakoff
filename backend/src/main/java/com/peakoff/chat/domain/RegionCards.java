@@ -1,5 +1,6 @@
 package com.peakoff.chat.domain;
 
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,9 +38,10 @@ public final class RegionCards {
 	 * @param picked      뽑힌 순서의 지역
 	 * @param llmLines    모델이 쓴 관심사 문장. 검증에 걸리면 템플릿이 선다
 	 * @param fewVisitors 방문 규모가 중앙값 아래인 지역 — 이 지역에만 방문 규모 줄이 붙는다
+	 * @param scaleMonth  그 방문 규모가 어느 달의 실적인지. 모르면 {@code null}
 	 */
 	public static List<RegionCard> of(Interest interest, List<RegionProfile> picked,
-			Map<SupportedRegion, String> llmLines, Set<SupportedRegion> fewVisitors) {
+			Map<SupportedRegion, String> llmLines, Set<SupportedRegion> fewVisitors, YearMonth scaleMonth) {
 		String template = CardLineTemplate.interestLine(interest);
 		List<RegionCard> cards = new ArrayList<>();
 		for (RegionProfile profile : picked) {
@@ -52,7 +54,7 @@ public final class RegionCards {
 				source = usable ? CardLineSource.LLM : CardLineSource.TEMPLATE;
 			}
 			String scaleLine = fewVisitors != null && fewVisitors.contains(profile.region())
-					? CardLineTemplate.FEW_VISITORS
+					? CardLineTemplate.fewVisitorsLine(scaleMonth)
 					: null;
 			cards.add(new RegionCard(profile.region(), line, source, scaleLine));
 		}
