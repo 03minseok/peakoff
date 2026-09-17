@@ -86,6 +86,21 @@ export function DiagnosisPage() {
     변경 직후에 비우면 재진단이 오기 전 한 박자 동안 옛 카드가 다시 선명해진다.
   */
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set())
+  /*
+    제안 티켓을 펼친 카드들(cardKeyOf). &lt;details&gt;를 쓰지 않는 이유: 티켓이 카드 <b>전체 폭</b>(사진 아래부터 버튼 아래까지)을 써야 해서
+    여닫는 줄(이름 열 안)과 펼쳐지는 티켓(카드 한 줄 아래)이 DOM에서 떨어져 있다. key가 카드 단위라 옮기거나 교체해 카드가 바뀌면 저절로 닫힌다.
+  */
+  const [openTickets, setOpenTickets] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleTicket = (key: string) =>
+    setOpenTickets((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) {
+        next.delete(key)
+      } else {
+        next.add(key)
+      }
+      return next
+    })
   const leaveTimer = useRef<number | null>(null)
   useEffect(() => () => {
     if (leaveTimer.current !== null) {
@@ -893,8 +908,6 @@ export function DiagnosisPage() {
             </span>
             <div className="-mt-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-fg text-[15px] font-semibold">더 여유로운 날 발견하기</h2>
-              {/* 아래 장소 카드의 "여행 기간은 그대로" 제안과 갈라 읽히게 — 이쪽은 여행 날짜 자체를 옮긴다 */}
-              <p className="text-hint m-0 -mt-1 text-[12px]">여행 날짜를 통째로 옮겨요</p>
 
               {/*
                 좁은 화면에서만 접었다 펼친다.
@@ -1199,8 +1212,15 @@ export function DiagnosisPage() {
             부제를 날짜 쪽과 <b>같은 문형</b>으로 둔다. "OO는 그대로, 더 여유로운 XX를"이
             홈 진입 카드에서 시작해 여기 두 경로까지 이어지는 한 줄기다.
           */}
-          {/* 이름표 줄에 "코스 끝으로"를 얹는다. 줄을 따로 두면 카드가 그만큼 아래로 밀린다 */}
-          <div className="flex items-end justify-between gap-3 px-0.5">
+          {/*
+            이름표 줄에 "코스 끝으로"를 얹는다. 줄을 따로 두면 카드가 그만큼 아래로 밀린다.
+            "코스 처음으로"의 도착점(course-top)도 이 줄이 맡는다 — 빈 div로 따로 두면 부모 gap이 두 번 들어가
+            이름표와 Day 1 사이가 36px로 벌어졌다. 모바일은 이름표가 목록의 머리라 한 번 더 붙인다(12px).
+          */}
+          <div
+            id="course-top"
+            className="-mb-1.5 flex scroll-mt-20 items-end justify-between gap-3 px-0.5 sm:mb-0"
+          >
             <div className="flex min-w-0 flex-col gap-0.75">
               <span className="text-brand-deep text-[12px] font-semibold tracking-[0.04em]">
                 PLACE OFF
@@ -1220,7 +1240,6 @@ export function DiagnosisPage() {
             것이 크롬 안드로이드 도구막대 뒤로 숨는 문제를 겪고 하단 이동 막대를 걷어냈다
             (CLAUDE.md 모바일 규칙). 같은 함정을 다시 팔 이유가 없다.
           */}
-          <div id="course-top" className="scroll-mt-20" />
           {Array.from({ length: diagnosis.days }, (_, index) => index + 1).map((day) => {
             const daySlots = diagnosis.slots.filter((slot) => slot.day === day)
             if (daySlots.length === 0) {
@@ -1324,7 +1343,7 @@ export function DiagnosisPage() {
                       */}
                       <div
                         style={{ '--card-motion': `${CARD_MOTION_MS}ms` } as React.CSSProperties}
-                        className={`${CARD} ${leaving.has(cardKeyOf(slot.day, slot.order, slot.place.id)) ? 'pk-card-out' : 'pk-card-in'} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:overflow-visible sm:items-stretch sm:gap-4 sm:px-4.5 sm:py-2.5`}
+                        className={`${CARD} ${leaving.has(cardKeyOf(slot.day, slot.order, slot.place.id)) ? 'pk-card-out' : 'pk-card-in'} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:flex-wrap sm:overflow-visible sm:items-stretch sm:gap-x-4 sm:gap-y-3 sm:px-4.5 sm:py-2.5`}
                       >
                       {/*
                         사진과 그 위에 얹히는 두 표시.
@@ -1489,13 +1508,8 @@ export function DiagnosisPage() {
                           if (movedFrom === null && count === 0) {
                             return null
                           }
-                          const now = slot.quietness ?? 0
-                          /* 음수는 하이픈이 아니라 마이너스 기호 — 서버 문장과 같은 모양 */
-                          const change = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0')
-                          const gain = (value: number) => <span className="text-brand-deep font-semibold">{change(value)}</span>
-                          const number = (value: number | string) => <span className="text-fg">{value}</span>
-                          const action =
-                            'press border-line bg-surface text-brand-deep hover:bg-brand-tint rounded-chip w-19 flex-none cursor-pointer border py-1.5 text-center text-[12.5px] font-semibold whitespace-nowrap'
+                          const key = cardKeyOf(slot.day, slot.order, slot.place.id)
+                          const open = openTickets.has(key)
                           return (
                             <div className="flex flex-wrap items-center gap-x-3">
                               {movedFrom !== null && (
@@ -1504,81 +1518,26 @@ export function DiagnosisPage() {
                                   <button
                                     type="button"
                                     className="press text-brand-deep cursor-pointer rounded-full bg-transparent p-0 text-[12px] font-semibold underline underline-offset-2"
-                                    onClick={() =>
-                                      leaveThen([cardKeyOf(slot.day, slot.order, slot.place.id)], () =>
-                                        moveToDay(slot.day, slot.order - 1, movedFrom),
-                                      )
-                                    }
+                                    onClick={() => leaveThen([key], () => moveToDay(slot.day, slot.order - 1, movedFrom))}
                                   >
                                     되돌리기
                                   </button>
                                 </p>
                               )}
-                              {s && count > 0 && (
-                                <details key={slot.place.id} className="group open:basis-full">
-                                  <summary className="text-hint hover:text-muted flex w-fit cursor-pointer list-none items-center gap-1 py-1.5 text-[12px] leading-none font-medium [&::-webkit-details-marker]:hidden">
-                                    더 여유로운 날 {count}개
-                                    <ChevronDown size={14} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-                                  </summary>
-                                  <div className="bg-bg rounded-ui mt-1 flex flex-col px-3 pt-2 pb-0.5">
-                                    <p className="text-hint m-0 pb-0.5 text-[11px] leading-snug">여행 기간은 그대로, 이 장소의 날짜만 바꿔요</p>
-                                    <div className="divide-line flex flex-col divide-y">
-                                      {s.move && (
-                                        <div className="flex items-center justify-between gap-3 py-1.5">
-                                          <div className="min-w-0">
-                                            <p className="text-fg m-0 text-[13px] font-semibold leading-snug">
-                                              {s.move.toDay}일차 · {formatKoreanDate(s.move.toDate)}
-                                            </p>
-                                            <p className="text-muted m-0 mt-0.5 text-[12px] leading-snug">
-                                              한적도 {number(s.move.quietness)} {gain(s.move.gain)}
-                                            </p>
-                                          </div>
-                                          <button
-                                            type="button"
-                                            className={action}
-                                            onClick={() =>
-                                              leaveThen([cardKeyOf(slot.day, slot.order, slot.place.id)], () =>
-                                                moveToDay(slot.day, slot.order - 1, s.move!.toDay),
-                                              )
-                                            }
-                                            aria-label={`${slot.place.name} ${s.move.toDay}일차로 옮기기`}
-                                          >
-                                            옮기기
-                                          </button>
-                                        </div>
-                                      )}
-                                      {s.swap && (
-                                        <div className="flex items-center justify-between gap-3 py-1.5">
-                                          <div className="min-w-0">
-                                            <p className="text-fg m-0 text-[13px] font-semibold leading-snug">
-                                              {s.swap.toDay}일차 {withJosa(s.swap.withPlaceName, '과/와')} 맞바꾸기
-                                            </p>
-                                            <p className="text-muted m-0 mt-0.5 text-[12px] leading-snug">
-                                              {slot.place.name} {gain(s.swap.originAfter - now)} · {s.swap.withPlaceName}{' '}
-                                              {number(change(s.swap.partnerAfter - s.swap.partnerBefore))} · 합 {gain(s.swap.netGain)}
-                                            </p>
-                                          </div>
-                                          <button
-                                            type="button"
-                                            className={action}
-                                            onClick={() =>
-                                              leaveThen(
-                                                [
-                                                  cardKeyOf(slot.day, slot.order, slot.place.id),
-                                                  cardKeyOf(s.swap!.toDay, s.swap!.withOrder, s.swap!.withPlaceId),
-                                                ],
-                                                () => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1),
-                                              )
-                                            }
-                                            aria-label={`${slot.place.name}을(를) ${s.swap.toDay}일차 ${s.swap.withPlaceName}과(와) 맞바꾸기`}
-                                          >
-                                            맞바꾸기
-                                          </button>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </details>
+                              {count > 0 && (
+                                <button
+                                  type="button"
+                                  aria-expanded={open}
+                                  aria-controls={`ticket-${key}`}
+                                  onClick={() => toggleTicket(key)}
+                                  className="text-hint hover:text-muted flex w-fit cursor-pointer items-center gap-1 bg-transparent p-0 py-1.5 text-[12px] leading-none font-medium whitespace-nowrap"
+                                >
+                                  더 여유로운 일정
+                                  <ChevronDown
+                                    size={14}
+                                    className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
                               )}
                             </div>
                           )
@@ -1586,6 +1545,127 @@ export function DiagnosisPage() {
                         </div>
 
                       </div>
+
+                      {/*
+                        ■ 제안 티켓 (2026-09-17, 사용자 시안)
+
+                        펼치면 카드 한 줄 아래에 <b>카드 전체 폭</b>으로 선다(넓은 화면 order-4 · basis-full, 카드가 flex-wrap).
+                        좁은 화면에서는 DOM 순서 그대로 이름 열과 "새로운 곳 발견하기" 사이에 선다.
+
+                        <p>한 장 = 한 안(옮기기 / 교체). 서버가 둘 다 보내면 <b>두 장이 세로로 쌓인다</b> — 그래서 한 장을 낮게 잡는다(위아래 12px).
+                        왼쪽은 이름표(TIME OFF) · 제목(무엇을) · 장소별 변화(얼마나), 절취선 오른쪽 꼬리표는 합계와 버튼.
+                        좁은 화면은 꼬리표를 둘 폭이 없어 절취선을 가로로 긋고 꼬리표를 아래 줄로 내린다.
+
+                        <p>절취선 양 끝의 홈은 카드 바탕색(surface) 원을 선 위에 반쯤 걸친 것이다 — 티켓을 오려낸 것처럼 보인다.
+                        넓은 화면은 선의 위·아래 끝, 좁은 화면은 왼·오른 끝.
+
+                        <p>숫자: 개선폭(옮기기 합계 · 원래 장소 변화 · 교체 합계)만 brand-deep, 교체 상대의 변화는 오르든 내리든 기본색으로 <b>그대로 적는다</b> —
+                        상대가 손해 보는 것을 숨기면 합만 좋아 보인다. 전부 서버 응답의 값이고 화면은 받은 두 한적도의 차이를 적을 뿐이다.
+                      */}
+                      {(() => {
+                        const key = cardKeyOf(slot.day, slot.order, slot.place.id)
+                        const s = slot.quietness === null ? undefined : suggestionOf(slot.day, slot.order)
+                        if (!s || !openTickets.has(key) || slot.quietness === null) {
+                          return null
+                        }
+                        const now = slot.quietness
+                        /* 음수는 하이픈이 아니라 마이너스 기호 — 서버 문장과 같은 모양 */
+                        const change = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `\u2212${-value}` : '0')
+                        const Ticket = ({
+                          title,
+                          columns,
+                          totalLabel,
+                          total,
+                          action,
+                          ariaLabel,
+                          onApply,
+                        }: {
+                          title: string
+                          columns: Array<{ label: string; value: string; strong: boolean }>
+                          totalLabel: string
+                          total: number
+                          action: string
+                          ariaLabel: string
+                          onApply: () => void
+                        }) => (
+                          <div className="bg-brand-tint rounded-ui flex flex-col sm:flex-row">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3">
+                              <span className="text-brand-deep text-[11px] leading-none font-semibold tracking-[0.08em]">TIME OFF</span>
+                              <p className="text-fg m-0 text-[14px] leading-snug font-bold break-keep">{title}</p>
+                              <div className={`mt-0.5 grid gap-x-4 gap-y-1 ${columns.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                                {columns.map((column) => (
+                                  <div key={column.label} className="min-w-0">
+                                    <p className="text-muted m-0 truncate text-[11.5px] leading-snug" title={column.label}>
+                                      {column.label}
+                                    </p>
+                                    <p
+                                      className={`m-0 text-[13px] leading-snug font-semibold tabular-nums ${
+                                        column.strong ? 'text-brand-deep' : 'text-fg'
+                                      }`}
+                                    >
+                                      {column.value}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                            <div className="border-brand-soft relative flex items-center justify-between gap-3 border-t border-dashed px-4 py-2.5 sm:w-36 sm:flex-none sm:flex-col sm:justify-center sm:gap-1.5 sm:border-t-0 sm:border-l sm:px-3 sm:py-3">
+                              <span className="bg-surface absolute top-0 left-0 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true" />
+                              <span className="bg-surface absolute top-0 right-0 h-3 w-3 translate-x-1/2 -translate-y-1/2 rounded-full sm:top-auto sm:right-auto sm:bottom-0 sm:left-0 sm:-translate-x-1/2 sm:translate-y-1/2" aria-hidden="true" />
+                              <div className="flex items-baseline gap-2 sm:flex-col sm:items-center sm:gap-0">
+                                <span className="text-muted text-[11px] leading-none">{totalLabel}</span>
+                                <span className="text-brand-deep text-[22px] leading-tight font-bold tabular-nums sm:text-[24px]">{change(total)}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={onApply}
+                                aria-label={ariaLabel}
+                                className="press bg-brand-deep hover:bg-fg h-9 flex-none cursor-pointer rounded-[10px] px-4 text-[13px] font-semibold whitespace-nowrap text-white sm:w-full sm:px-0"
+                              >
+                                {action}
+                              </button>
+                            </div>
+                          </div>
+                        )
+                        return (
+                          <div id={`ticket-${key}`} className="flex flex-col gap-2 px-4 pt-2 sm:order-4 sm:basis-full sm:px-0 sm:pt-0">
+                            {s.move && (
+                              <Ticket
+                                title={`${s.move.toDay}일차 · ${formatKoreanDate(s.move.toDate)}로 옮기기`}
+                                columns={[{ label: slot.place.name, value: `한적도 ${now} → ${s.move.quietness}`, strong: false }]}
+                                totalLabel="개선"
+                                total={s.move.gain}
+                                action="옮기기"
+                                ariaLabel={`${slot.place.name} ${s.move.toDay}일차로 옮기기`}
+                                onApply={() => leaveThen([key], () => moveToDay(slot.day, slot.order - 1, s.move!.toDay))}
+                              />
+                            )}
+                            {s.swap && (
+                              <Ticket
+                                title={`${s.swap.toDay}일차 ${withJosa(s.swap.withPlaceName, '과/와')} 교체하기`}
+                                columns={[
+                                  { label: slot.place.name, value: change(s.swap.originAfter - now), strong: true },
+                                  {
+                                    label: s.swap.withPlaceName,
+                                    value: change(s.swap.partnerAfter - s.swap.partnerBefore),
+                                    strong: false,
+                                  },
+                                ]}
+                                totalLabel="합계"
+                                total={s.swap.netGain}
+                                action="교체하기"
+                                ariaLabel={`${slot.place.name}을(를) ${s.swap.toDay}일차 ${s.swap.withPlaceName}과(와) 교체하기`}
+                                onApply={() =>
+                                  leaveThen(
+                                    [key, cardKeyOf(s.swap!.toDay, s.swap!.withOrder, s.swap!.withPlaceId)],
+                                    () => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1),
+                                  )
+                                }
+                              />
+                            )}
+                          </div>
+                        )
+                      })()}
 
                       {/*
                         행동 자리. 좁은 화면에서는 카드 아래를 가로지르는 버튼이고,
