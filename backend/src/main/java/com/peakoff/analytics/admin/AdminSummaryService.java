@@ -27,6 +27,7 @@ import com.peakoff.analytics.admin.AdminSummary.PlaceCount;
 import com.peakoff.analytics.admin.AdminSummary.PlaceOff;
 import com.peakoff.analytics.admin.AdminSummary.RegionCoverage;
 import com.peakoff.analytics.admin.AdminSummary.RegionDistribution;
+import com.peakoff.analytics.admin.AdminSummary.Reschedule;
 import com.peakoff.analytics.admin.AdminSummary.TimeOff;
 import com.peakoff.analytics.admin.AdminSummary.Usage;
 import com.peakoff.analytics.domain.UsageEvent;
@@ -70,6 +71,10 @@ public class AdminSummaryService {
 		List<UsageEvent> opened = byType.getOrDefault(UsageEventType.PLACE_OFF_OPENED, List.of());
 		List<UsageEvent> accepted = byType.getOrDefault(UsageEventType.PLACE_OFF_ACCEPTED, List.of());
 
+		// TIME OFF 종류에는 두 가지가 함께 산다 — 통째 이동(source 없음)과 기간 안 재배치(MOVE·SWAP)
+		List<UsageEvent> timeOpened = byType.getOrDefault(UsageEventType.TIME_OFF_OPENED, List.of());
+		List<UsageEvent> timeAccepted = byType.getOrDefault(UsageEventType.TIME_OFF_ACCEPTED, List.of());
+
 		// 수락 → 그 카드의 노출 기록. 같은 추천 id에 같은 장소가 두 번 뜰 일은 없다
 		Map<String, UsageEvent> shownByKey = shown.stream()
 				.collect(Collectors.toMap(e -> e.recommendationId() + "|" + e.placeId(), Function.identity(),
@@ -84,8 +89,9 @@ public class AdminSummaryService {
 				daily(all, days),
 				distribution(shown, acceptedCards),
 				placeOff(opened, shown, accepted, acceptedCards),
-				timeOff(byType.getOrDefault(UsageEventType.TIME_OFF_OPENED, List.of()),
-						byType.getOrDefault(UsageEventType.TIME_OFF_ACCEPTED, List.of())),
+				timeOff(wholeTrip(timeOpened), wholeTrip(timeAccepted)),
+				reschedule(timeOpened.stream().filter(UsageEvent::isReschedule).toList(),
+						timeAccepted.stream().filter(UsageEvent::isReschedule).toList()),
 				diagnosis(byType.getOrDefault(UsageEventType.DIAGNOSED, List.of())),
 				usage(byType.getOrDefault(UsageEventType.CHAT_ASKED, List.of())));
 	}
@@ -97,9 +103,14 @@ public class AdminSummaryService {
 	private List<DailyCount> daily(List<UsageEvent> all, int days) {
 		ZoneId zone = clock.getZone();
 		LocalDate today = LocalDate.now(clock);
+		// 재배치는 TIME OFF 종류를 빌려 쓰므로 세기 전에 갈라 둔다
 		Map<LocalDate, Map<UsageEventType, Long>> byDate = all.stream()
+				.filter(e -> !e.isReschedule())
 				.collect(Collectors.groupingBy(e -> e.occurredAt().atZone(zone).toLocalDate(),
 						Collectors.groupingBy(UsageEvent::type, Collectors.counting())));
+		Map<LocalDate, Long> rescheduleAcceptedByDate = all.stream()
+				.filter(e -> e.isReschedule() && e.type() == UsageEventType.TIME_OFF_ACCEPTED)
+				.collect(Collectors.groupingBy(e -> e.occurredAt().atZone(zone).toLocalDate(), Collectors.counting()));
 
 		List<DailyCount> result = new ArrayList<>();
 		for (LocalDate date = today.minusDays(days - 1L); !date.isAfter(today); date = date.plusDays(1)) {
@@ -108,7 +119,8 @@ public class AdminSummaryService {
 					counts.getOrDefault(UsageEventType.DIAGNOSED, 0L),
 					counts.getOrDefault(UsageEventType.PLACE_OFF_SHOWN, 0L),
 					counts.getOrDefault(UsageEventType.PLACE_OFF_ACCEPTED, 0L),
-					counts.getOrDefault(UsageEventType.TIME_OFF_ACCEPTED, 0L)));
+					counts.getOrDefault(UsageEventType.TIME_OFF_ACCEPTED, 0L),
+					rescheduleAcceptedByDate.getOrDefault(date, 0L)));
 		}
 		return result;
 	}
@@ -193,6 +205,34 @@ public class AdminSummaryService {
 
 		return new TimeOff(opened.size(), statusCounts, recommended, accepted.size(),
 				rate(accepted.size(), recommended), avgShift, avgImprovement);
+	}
+
+	private static List<UsageEvent> wholeTrip(List<UsageEvent> rows) {
+		return rows.stream().filter(e -> !e.isReschedule()).toList();
+	}
+
+	private Reschedule reschedule(List<UsageEvent> shown, List<UsageEvent> accepted) {
+		long answers = shown.stream().map(UsageEvent::recommendationId).distinct().count();
+		Double avgGain = average(shown.stream()
+				.filter(e -> e.improvement() != null)
+				.mapToDouble(UsageEvent::improvement));
+
+		// 수락 기록에는 지역이 없다. 같은 답 · 장소 · 종류의 노출 줄에서 찾는다
+		Map<String, UsageEvent> shownByKey = shown.stream()
+				.collect(Collectors.toMap(AdminSummaryService::ticketKey, Function.identity(), (a, b) -> a));
+		List<UsageEvent> acceptedTickets = accepted.stream()
+				.map(a -> shownByKey.get(ticketKey(a)))
+				.filter(ticket -> ticket != null)
+				.toList();
+
+		return new Reschedule(answers, shown.size(), acceptedTickets.size(),
+				rate(acceptedTickets.size(), shown.size()),
+				buckets(shown, acceptedTickets, UsageEvent::source), avgGain,
+				buckets(shown, acceptedTickets, UsageEvent::region));
+	}
+
+	private static String ticketKey(UsageEvent e) {
+		return e.recommendationId() + "|" + e.placeId() + "|" + e.source();
 	}
 
 	private Diagnosis diagnosis(List<UsageEvent> diagnosed) {

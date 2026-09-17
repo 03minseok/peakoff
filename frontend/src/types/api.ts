@@ -863,6 +863,8 @@ export interface SlotRescheduleSuggestion {
 
 export interface SlotReschedule {
   suggestions: SlotRescheduleSuggestion[]
+  /** 이 답의 id. 티켓을 누르면 `POST /api/events`에 돌려보낸다. 제안이 없으면 null */
+  recommendationId?: string | null
   minGainLeavingWeekend: number
   minGainOtherwise: number
 }
@@ -901,6 +903,8 @@ export interface UsageEventReport {
   position?: number
   /** TIME OFF: 며칠 옮겼나. 음수면 앞으로 */
   dayShift?: number
+  /** 기간 안 재배치: 누른 티켓. 이 값이 있으면 통째 이동이 아니라 재배치 수락이다 */
+  source?: 'MOVE' | 'SWAP'
 }
 
 /** 서버 AdminSummary. 비율은 0~1이고 분모가 0이면 null */
@@ -939,6 +943,16 @@ export interface AdminSummary {
     avgDayShift: number | null
     avgImprovement: number | null
   }
+  /** 기간 안 날짜 재배치. 진단 화면이 뜰 때마다 저절로 받아 오는 제안이라 노출이 헤프다 */
+  reschedule: {
+    answers: number
+    shown: number
+    accepted: number
+    acceptRate: number | null
+    byKind: AdminBucket[]
+    avgGain: number | null
+    byRegion: AdminBucket[]
+  }
   diagnosis: {
     count: number
     slots: number
@@ -963,7 +977,10 @@ export interface AdminDailyCount {
   diagnosed: number
   shownCards: number
   placeOffAccepted: number
+  /** 여행 날짜를 통째로 옮김 */
   timeOffAccepted: number
+  /** 기간 안에서 장소를 다른 날로 옮기거나 맞바꿈 */
+  rescheduleAccepted: number
 }
 
 export interface AdminRegionDistribution {

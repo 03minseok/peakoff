@@ -176,6 +176,7 @@ export function AdminPage() {
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-7">
               <TimeOffSection summary={load.summary} />
+              <RescheduleSection summary={load.summary} />
               <DiagnosisSection summary={load.summary} />
               <UsageSection summary={load.summary} quota={quota} />
             </div>
@@ -229,7 +230,8 @@ const TREND_ROWS: { field: TrendField; label: string; unit: string }[] = [
   { field: 'diagnosed', label: '코스 진단', unit: '회' },
   { field: 'shownCards', label: '추천 카드 노출', unit: '장' },
   { field: 'placeOffAccepted', label: '장소를 바꿈', unit: '회' },
-  { field: 'timeOffAccepted', label: '날짜를 옮김', unit: '회' },
+  { field: 'timeOffAccepted', label: '여행 날짜를 옮김', unit: '회' },
+  { field: 'rescheduleAccepted', label: '기간 안에서 옮김 · 교체', unit: '회' },
 ]
 
 /**
@@ -410,7 +412,7 @@ function PlaceOffSection({ summary }: { summary: AdminSummary }) {
 function TimeOffSection({ summary }: { summary: AdminSummary }) {
   const t = summary.timeOff
   return (
-    <Section kicker="TIME OFF" title="날짜 이동 전환" lead="더 한적한 날이 있다고 답한 뒤, 실제로 날짜를 옮긴 비율.">
+    <Section kicker="TIME OFF" title="날짜 이동 전환" lead="더 한적한 날이 있다고 답한 뒤, 실제로 여행 날짜를 통째로 옮긴 비율.">
       <div className="grid grid-cols-2 gap-2.5">
         <Tile label="답이 나감" value={num(t.opened)} unit="회" />
         <Tile label="더 나은 날 있음" value={num(t.recommended)} unit="회" />
@@ -424,6 +426,34 @@ function TimeOffSection({ summary }: { summary: AdminSummary }) {
         />
       </div>
       <StatusList title="답의 상태" counts={t.statusCounts} total={t.opened} />
+    </Section>
+  )
+}
+
+const KIND_LABEL: Record<string, string> = { MOVE: '옮기기', SWAP: '교체하기' }
+
+function RescheduleSection({ summary }: { summary: AdminSummary }) {
+  const r = summary.reschedule
+  return (
+    <Section
+      kicker="RESCHEDULE"
+      title="기간 안 날짜 재배치"
+      lead="여행 기간은 두고 장소 하나만 다른 날로 보내는 제안. 진단 화면이 뜰 때마다 저절로 받아 오므로 노출이 헤프다 — 수락률을 장소 교체와 나란히 견주지 않는다."
+    >
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="제안이 실린 답" value={num(r.answers)} unit="회" />
+        <Tile label="뜬 티켓" value={num(r.shown)} unit="장" note="옮기기 + 교체하기" />
+        <Tile label="누른 티켓" value={num(r.accepted)} unit="회" note={`수락률 ${pct(r.acceptRate)}`} />
+        <Tile
+          label="뜬 티켓의 평균 개선폭"
+          value={r.avgGain === null ? '—' : `+${r.avgGain.toFixed(1)}`}
+          note="옮기기는 그 칸, 교체는 두 칸 합계"
+        />
+      </div>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <BucketTable title="종류별" rows={r.byKind} labelOf={(key) => KIND_LABEL[key] ?? key} />
+        <BucketTable title="지역별" rows={r.byRegion} labelOf={(key) => regionNameOf(key) || key} />
+      </div>
     </Section>
   )
 }

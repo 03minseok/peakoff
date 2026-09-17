@@ -172,6 +172,49 @@ public class UsageEvent {
 		return event;
 	}
 
+	/**
+	 * 기간 안 날짜 재배치의 제안 티켓 한 장(옮기기 · 맞바꾸기).
+	 *
+	 * <h3>왜 새 종류를 만들지 않았나</h3>
+	 * {@code type} 열은 테이블이 만들어질 때의 enum 값 목록에 묶인다(H2는 {@code enum(...)} 열,
+	 * PostgreSQL은 {@code check (type in (...))}). {@code ddl-auto: update}는 이 제약을 고쳐 주지 않아서,
+	 * 종류를 늘리면 <b>이미 떠 있는 DB에서는 저장이 실패하고 기록만 조용히 사라진다</b>(기록 실패는 삼킨다).
+	 * 그래서 같은 가족인 TIME OFF 종류를 쓰고 {@code source}로 가른다 — 통째 이동은 {@code source}가
+	 * 비어 있고, 재배치는 {@link #RESCHEDULE_MOVE} / {@link #RESCHEDULE_SWAP}다.
+	 *
+	 * @param placeId  옮기자고 권한 장소(원래 칸)
+	 * @param gain     옮기기는 그 칸의 개선폭, 맞바꾸기는 두 칸 순개선
+	 * @param dayShift 며칠 뒤(앞)의 일차로 가는가
+	 */
+	public static UsageEvent rescheduleShown(Instant now, String region, String recommendationId,
+			String placeId, String kind, int gain, int dayShift) {
+		UsageEvent event = new UsageEvent(UsageEventType.TIME_OFF_OPENED, now);
+		event.region = region;
+		event.recommendationId = recommendationId;
+		event.placeId = placeId;
+		event.source = kind;
+		event.improvement = gain;
+		event.dayShift = dayShift;
+		return event;
+	}
+
+	public static UsageEvent rescheduleAccepted(Instant now, String recommendationId, String placeId,
+			String kind) {
+		UsageEvent event = new UsageEvent(UsageEventType.TIME_OFF_ACCEPTED, now);
+		event.recommendationId = recommendationId;
+		event.placeId = placeId;
+		event.source = kind;
+		return event;
+	}
+
+	public static final String RESCHEDULE_MOVE = "MOVE";
+	public static final String RESCHEDULE_SWAP = "SWAP";
+
+	/** 기간 안 재배치의 기록인가. 아니면 여행 날짜를 통째로 옮기는 TIME OFF다 */
+	public boolean isReschedule() {
+		return RESCHEDULE_MOVE.equals(source) || RESCHEDULE_SWAP.equals(source);
+	}
+
 	public static UsageEvent chatAsked(Instant now, String status) {
 		UsageEvent event = new UsageEvent(UsageEventType.CHAT_ASKED, now);
 		event.status = status;

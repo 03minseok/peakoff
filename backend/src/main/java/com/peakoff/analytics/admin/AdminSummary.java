@@ -17,7 +17,8 @@ import java.util.Map;
  * @param daily        날짜별 기록 수 — 기간의 모든 날이 빠짐없이 선다(없는 날은 0)
  * @param distribution 추천이 분산되는가 — 노출 상위 장소·집중도(HHI)·발견 슬롯
  * @param placeOff     PLACE OFF 전환 — 상태 분포·수락률·출처별·자리별
- * @param timeOff      TIME OFF 전환 — 상태 분포·수락률·평균 이동 일수
+ * @param timeOff      TIME OFF 전환 — 상태 분포·수락률·평균 이동 일수 (여행 날짜를 통째로 옮기는 것만)
+ * @param reschedule   기간 안 날짜 재배치 — 옮기기 · 맞바꾸기 티켓의 노출과 수락
  * @param diagnosis    진단 커버리지 — 진단된 칸 비율·못 매긴 이유·지역별
  * @param usage        사용량 — 저장 코스·챗봇 상태
  */
@@ -27,6 +28,7 @@ public record AdminSummary(
 		Distribution distribution,
 		PlaceOff placeOff,
 		TimeOff timeOff,
+		Reschedule reschedule,
 		Diagnosis diagnosis,
 		Usage usage) {
 
@@ -39,10 +41,11 @@ public record AdminSummary(
 	 * @param diagnosed        코스 진단
 	 * @param shownCards       PLACE OFF에 뜬 카드
 	 * @param placeOffAccepted 장소를 바꿈
-	 * @param timeOffAccepted  날짜를 옮김
+	 * @param timeOffAccepted  여행 날짜를 통째로 옮김
+	 * @param rescheduleAccepted 기간 안에서 장소를 다른 날로 옮기거나 맞바꿈
 	 */
 	public record DailyCount(LocalDate date, long diagnosed, long shownCards, long placeOffAccepted,
-			long timeOffAccepted) {
+			long timeOffAccepted, long rescheduleAccepted) {
 	}
 
 	/**
@@ -132,6 +135,21 @@ public record AdminSummary(
 			Double acceptRate,
 			Double avgDayShift,
 			Double avgImprovement) {
+	}
+
+	/**
+	 * 기간 안 날짜 재배치. 이 제안은 진단 화면이 뜰 때마다 저절로 받아 오므로 노출이 헤프게 쌓인다 —
+	 * 수락률을 PLACE OFF(사용자가 시트를 열어야 뜬다)와 나란히 견주지 않는다.
+	 *
+	 * @param answers  제안이 하나라도 실려 나간 답의 수
+	 * @param shown    뜬 티켓 수(옮기기 + 맞바꾸기)
+	 * @param accepted 누른 티켓 수
+	 * @param byKind   종류별(MOVE 옮기기 · SWAP 맞바꾸기) 노출·수락
+	 * @param avgGain  뜬 티켓의 평균 개선폭(옮기기는 그 칸, 맞바꾸기는 두 칸 순개선)
+	 * @param byRegion 지역별 노출·수락. 넓은 지역은 앞·뒤 15km 필터에 걸려 제안이 드물다
+	 */
+	public record Reschedule(long answers, long shown, long accepted, Double acceptRate,
+			List<Bucket> byKind, Double avgGain, List<Bucket> byRegion) {
 	}
 
 	/**

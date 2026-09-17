@@ -313,7 +313,7 @@ TIME OFF 카드의 부제 `여행 날짜를 통째로 옮겨요`는 2026-09-17�
 옮긴 칸에는 `N일차에서 옮김 · 되돌리기` 칩(원안의 그 날 끝으로 되돌린다) · 문장은 서버가 만든다(`SlotRescheduleResponse`, 맞바꾸기는 두 칸 변화를 다 적는다).
 
 **결과 화면에 딸린 변경**: `diffCourses`가 (일차·순서) 자리가 아니라 **장소 id**로 짝을 짓는다 — 옮기면 뒤 칸들의 순서가 밀려 바꾸지도 않은 칸이 "교체"로 잡혔다.
-`rescheduledSlots`가 "N곳 날짜 조정"을 따로 센다. 진단 화면의 `isSwapped`도 같은 이유로 장소 기준이다. 관리자 기록(`usage_events`)에는 아직 남기지 않는다.
+`rescheduledSlots`가 "N곳 날짜 조정"을 따로 센다. 진단 화면의 `isSwapped`도 같은 이유로 장소 기준이다. 관리자 기록(`usage_events`)에는 2026-09-17부터 남긴다 — 티켓마다 노출 한 줄, 누르면 수락 한 줄(3.10).
 
 **동선 — 실측 후 앞·뒤 15km 필터로 결정** (2026-09-17, `analysis/slot-reschedule/RESULTS.md` 5절, 하루가 한 동네에 묶인 코스 모델):
 제안을 적용하면 두 날 이동거리(직선) 합이 중앙 **+4.6km**, **+10km 초과가 36.5%**(옮기기 31% · 맞바꾸기 44%). 지역 넓이가 거의 전부를 가른다 — 제주시·서귀포·태안 6~7할, 속초 2%.
@@ -726,6 +726,12 @@ MAX_RESOLVE_ATTEMPTS = 12
 
 - **누가 보나**: `PEAKOFF_ADMIN_EMAILS`(쉼표 구분)에 든 이메일로 로그인한 회원만(`AdminAccess`). 아니면 **404**(관리자 경로가 있다는 것도 안 알려준다), 게스트는 401.
   `MemberResponse.admin`은 네비 "관리" 링크를 가리는 값일 뿐 권한이 아니다. 소셜로만 가입해 이메일이 없는 계정은 관리자가 될 수 없다.
+- **기간 안 재배치 기록** (2026-09-17): 티켓(옮기기 · 맞바꾸기)마다 노출 한 줄(`UsageRecorder.rescheduleShown` — 지역 · 장소 · 개선폭 · 일차 차이), 누르면 화면이
+  `POST /api/events`에 `TIME_OFF_ACCEPTED` + `placeId` + `source`(`MOVE`/`SWAP`)로 보낸다. 같은 답 · 장소 · 종류의 노출이 있을 때만 남는다. 되돌리기는 보내지 않는다.
+  ⚠️ **새 기록 종류를 만들지 않고 TIME OFF 종류에 `source`를 붙여 가른다.** `type` 열은 테이블이 만들어질 때의 enum 값 목록에 묶이고
+  (H2는 `enum(...)` 열, PostgreSQL은 `check (type in (...))`) `ddl-auto: update`가 그 제약을 고쳐 주지 않는다 — 종류를 늘리면 **이미 떠 있는 운영 DB에서 저장이 실패하고,
+  기록 실패는 삼키므로 아무도 모른 채 사라진다.** `UsageEventType`에 값을 더하려면 DB 제약을 먼저 고친다. 집계는 `UsageEvent.isReschedule()`로 갈라 TIME OFF 절에는 통째 이동만 남긴다.
+  ⚠️ 이 제안은 사용자가 여는 것이 아니라 **진단 화면이 뜰 때마다 저절로 받아 오므로** 노출이 헤프다 — 수락률을 PLACE OFF와 나란히 견주지 않는다(화면 머리에 적어 둠).
 - **무엇을 남기나** (`UsageEventType` 7종, 한 테이블, 익명 — 회원 id 없음):
   `DIAGNOSED`(칸 수·못 매긴 이유별 수) · `PLACE_OFF_OPENED`(상태) · `PLACE_OFF_SHOWN`(카드마다: 장소·자리·출처 RELATED/REGIONAL_FALLBACK/DISCOVERY·개선폭) ·
   `PLACE_OFF_ACCEPTED` · `TIME_OFF_OPENED`(상태·최선 개선폭·이동 일수) · `TIME_OFF_ACCEPTED`(이동 일수) · `CHAT_ASKED`(상태만, 질문 없음)
@@ -739,7 +745,7 @@ MAX_RESOLVE_ATTEMPTS = 12
   **유효 장소 수 = 1/HHI**는 HHI를 읽기 쉬운 단위로 뒤집은 것이지 새 지표가 아니고 **서버가 계산한다**(`Distribution.effectivePlaces`).
   **지역별 분산**(`Distribution.byRegion`)은 같은 자(카드 수 · 서로 다른 장소 · HHI · 유효 장소 수 · 최다 노출 한 곳 · 바꾼 수)를 지역마다 다시 잰다 — 지역마다 후보 수가 달라 전체 HHI 하나로는 한 지역의 쏠림이 묻힌다. 표가 아니라 줄 목록이다(390px에서 가로로 미는 상자를 두지 않으려고).
   추천 분산(뜬 카드·서로 다른 장소·**HHI**·상위 1곳 비율·상위 20곳·발견 슬롯 비율/선택률) · PLACE OFF 전환(상태 분포·수락률=바꿈÷추천이 있던 답·출처별·자리별·자주 교체된 원래 자리) ·
-  TIME OFF 전환(상태·수락률·평균 이동 일수·평균 개선폭) · 진단 커버리지(매겨진 비율=진단÷(칸−예측 대상 아님)·이유별·지역별) · 사용량(저장 코스 누적·공개 수·챗봇 상태·`/api/quotas`)
+  TIME OFF 전환(상태·수락률·평균 이동 일수·평균 개선폭 — 통째 이동만) · **기간 안 재배치**(제안이 실린 답 · 뜬 티켓 · 누른 티켓 · 평균 개선폭 · 종류별 · 지역별) · 진단 커버리지(매겨진 비율=진단÷(칸−예측 대상 아님)·이유별·지역별) · 사용량(저장 코스 누적·공개 수·챗봇 상태·`/api/quotas`)
 - ⚠️ **감시용이지 추천을 조정하는 도구가 아니다.** "자주 뜨는 곳"을 더 밀면 2차 쏠림이다. 화면 머리에 이 문장을 박아 두었다.
 - 집계는 기간(1~365일)의 기록을 한 번 읽어 메모리에서 센다. 장소 이름은 받아 둔 카탈로그에서만 찾고 공사를 새로 부르지 않는다.
 
@@ -1248,7 +1254,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | **한적도 진단** (3단계 배지) | 구현 완료 | `CourseDiagnosisService` · `CongestionLevel` |
 | 성수기 보조 문구 (진단 화면) | 구현 완료 (2026-09-16) | `SeasonSwing` · `PeakSeasonNotice` · 실측 `analysis/concentration-curve/RESULTS.md`. 규모 미상 32%는 대상 밖 |
 | **TIME OFF** (날짜 대안) | 구현 완료 | `DateAlternativeService` · 상태 5종 |
-| **기간 안 날짜 재배치** (옮기기·맞바꾸기) | 구현 완료 (2026-09-17) | `SlotReschedule` · `POST /api/courses/reschedule` · 실측 `analysis/slot-reschedule/RESULTS.md`. 관리자 기록 미연결 |
+| **기간 안 날짜 재배치** (옮기기·맞바꾸기) | 구현 완료 (2026-09-17) | `SlotReschedule` · `POST /api/courses/reschedule` · 실측 `analysis/slot-reschedule/RESULTS.md`. 관리자 기록 연결(2026-09-17, 3.10) |
 | **PLACE OFF** (장소 교체) | 구현 완료 | `KtoRecommendationProvider` · 상태 6종 |
 | **FULL PEAKOFF** (설문 코스) | **부분 구현** | 2문항만. 선호 유형·이동수단 없음. 연관 관광지 미사용 |
 | 추천 근거 노출 (구성 내역) | 구현 완료 | `factors[]` + 서버 문구 |

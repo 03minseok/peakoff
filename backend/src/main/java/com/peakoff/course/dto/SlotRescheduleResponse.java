@@ -22,7 +22,13 @@ import com.peakoff.course.domain.SlotRescheduleStandard;
 public record SlotRescheduleResponse(
 		List<Suggestion> suggestions,
 		int minGainLeavingWeekend,
-		int minGainOtherwise) {
+		int minGainOtherwise,
+		String recommendationId) {
+
+	/** 이 답의 id를 실어 돌려준다. 화면이 티켓을 누르면 {@code POST /api/events}에 그대로 돌려보낸다 */
+	public SlotRescheduleResponse withRecommendationId(String id) {
+		return new SlotRescheduleResponse(suggestions, minGainLeavingWeekend, minGainOtherwise, id);
+	}
 
 	/**
 	 * @param day       카드가 붙는 칸의 일차
@@ -75,7 +81,7 @@ public record SlotRescheduleResponse(
 				})
 				.toList();
 		return new SlotRescheduleResponse(rows,
-				SlotRescheduleStandard.MIN_GAIN_LEAVING_WEEKEND, SlotRescheduleStandard.MIN_GAIN_OTHERWISE);
+				SlotRescheduleStandard.MIN_GAIN_LEAVING_WEEKEND, SlotRescheduleStandard.MIN_GAIN_OTHERWISE, null);
 	}
 
 	/**
