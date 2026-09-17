@@ -13,7 +13,7 @@ import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { withJosa } from '../utils/josa'
-import { ChevronDown } from '../components/icons'
+import { Alert, ChevronDown } from '../components/icons'
 
 import { fetchDateAlternatives, rescheduleCourse, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
@@ -1377,6 +1377,12 @@ export function DiagnosisPage() {
                           <p>근처 목록(밥집)은 남겨 둔다. 그쪽은 <b>서버가 침묵하는</b> 분류(예측 대상이 아님)라
                           아무 말도 서지 않는데, 방금 바꾼 자리가 조용히 비면 무슨 일이 일어난 것인지 알 수 없다.
                         */}
+                        {/*
+                          아래 두 줄(자료 없음 안내 · 성수기/제안 메타 줄)은 한 카드에 하나만 선다 — 앞은 진단 안 된 칸, 뒤는 진단된 칸.
+                          그 자리를 <b>늘 한 줄 높이(min-h-7 = 28px, 메타 줄의 mt-1 + 24px과 같다)로 잡아 둔다</b>.
+                          아무것도 없는 카드만 이 줄만큼 짧으면 목록 높이가 들쭉날쭉해진다(390px 실측 296 vs 328).
+                        */}
+                        <div className="min-h-7">
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
                           const evidence =
@@ -1396,98 +1402,108 @@ export function DiagnosisPage() {
                         })()}
 
                         {/*
-                          성수기에 크게 붐비는 곳이라는 <b>보조 문구 한 줄</b> (2026-09-16).
+                          ■ 메타 줄 — 성수기 문구와 제안 신호 (2026-09-17 정리)
 
-                          ■ 왜 이 줄이 있나
-                          집중률은 관광지마다 <b>자기 최성수기를 100으로 둔 상대값</b>이다. 그래서 큰 곳의
-                          한적도 70과 작은 곳의 한적도 70이 같은 사람 수를 뜻하지 않는다 — 성수기에 크게
-                          붐비는 곳이라면 평소에도 사람이 있을 수 있는데, 화면에는 "한적"으로만 보인다.
-                          실측에서 규모가 대형이면서 평소엔 보통·한적으로 보이는 곳이 <b>73곳</b>이었다
-                          (analysis/concentration-curve/RESULTS.md 보강 2).
+                          <b>읽는 순서는 배지 → 성수기 → 제안</b>이다. 성수기는 이 장소의 성질(경고)이고 제안은 행동이라 급이 다르다.
+                          예전에는 둘 다 회색 바탕 칩이라 같은 급으로 읽혔다. 그래서 칩을 걷고 글자 톤으로만 가른다 —
+                          성수기는 경고 아이콘 + muted, 제안은 한 단계 더 옅은 hint.
 
-                          ■ 그런데 "실제로는 붐빈다"고 고쳐 말하지는 않는다
-                          그날의 절대 인원 자료가 우리에게 없다. 그래서 <b>우리가 실제로 계산한 것</b>
-                          (이 장소의 예측 진폭)만 덧붙인다. 붙일지 말지는 서버가 정하고 문장도 서버가 만든다 —
-                          화면은 값이 왔는지만 본다.
+                          <p><b>한 줄에 나란히</b> 둔다(flex-wrap). 둘을 각각 줄로 두면 둘 다 있는 카드만 두 줄이 늘어
+                          목록 높이가 들쭉날쭉해진다. 좁아서 안 들어가면 그때만 접힌다. 펼치면 제안이 줄 전체를 쓴다(open:basis-full).
 
-                          ⚠️ <b>배지·점수·색을 건드리지 않는다.</b> 이 줄이 있어도 한적도 79는 한적이다.
-                          그래서 경고색을 쓰지 않고 회색으로 조용히 둔다 — 위 "자료 없음" 안내와 같은 무게다.
-                        */}
-                        {slot.peakSeasonNote && (
-                          <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
-                            {slot.peakSeasonNote}
-                          </p>
-                        )}
+                          <p>제안 신호에 <b>개수</b>를 적는다 — 옮기기·맞바꾸기 중 서버가 보낸 것의 수. 펼치기 전에 누를지 정할 수 있다.
 
-                        {/*
-                          ■ 기간 안 날짜 재배치 제안 — <b>접어 둔다</b> (2026-09-17)
+                          <p>펼친 안쪽은 두 안을 <b>같은 구조</b>로 세운다: 왼쪽에 무엇을·얼마나, 오른쪽에 버튼.
+                          설명을 먼저 읽고 누르게 한다. 버튼 이름은 동사 하나 — 날짜와 상대 이름은 이미 왼쪽에 있다.
+                          숫자 중 <b>개선폭만 brand-deep</b>(틸 글자는 brand-deep이 규칙이다 — 밝은 brand는 글자로 2.2:1),
+                          나머지 숫자는 기본 글자색. 맞바꾸기의 상대 변화는 오르든 내리든 기본색으로 <b>그대로 적는다</b> —
+                          상대가 손해 보는 것을 숨기면 합만 좋아 보인다. 숫자는 전부 서버 응답의 값이고 화면은 받은 두 한적도의 차이를 적을 뿐이다.
 
-                          처음에는 옮기기·맞바꾸기를 카드에 다 펼쳤다. 제안이 있는 카드가 없는 카드의 세 배 높이가 되어
-                          목록이 리듬을 잃었고, 이 화면에서 먼저 읽혀야 할 "어디가 붐비나"(배지)가 문장들에 묻혔다.
-                          그래서 카드에는 신호 한 줄만 두고 누르면 편다 — 추천도 구성 내역과 같은 &lt;details&gt; 방식.
-                          신호 줄은 배지보다 톤을 낮춘다(12px · hint). 경고가 아니라 곁가지 정보다.
+                          <p>"여행 기간은 그대로"는 기능 설명이라 펼친 안쪽에만 둔다. key를 장소 id로 둔다 — 옮기거나 맞바꾸면 같은 자리에
+                          다른 장소가 오는데 펼친 상태가 남으면 다음 제안이 저절로 열린 채 보인다.
 
-                          <p>"여행 기간은 그대로"는 그 장소의 정보가 아니라 기능 설명이라 카드마다 되풀이하지 않고 펼친 안쪽에만 둔다.
-                          위 TIME OFF 카드("여행 날짜를 통째로 옮겨요")와 가르는 말이다.
-
-                          <p>맞바꾸기는 <b>두 칸 변화를 다 적는다</b> — 상대가 내려가는 것을 숨기면 합만 좋아 보인다.
-                          숫자는 전부 서버 응답의 값이고(originAfter·partnerBefore·partnerAfter·netGain), 화면은 이미 받은
-                          두 한적도의 차이를 부호로 적을 뿐 무엇을 권할지는 판단하지 않는다.
-
-                          <p>key를 장소 id로 둔다 — 옮기거나 맞바꾸면 같은 자리에 다른 장소가 오는데, 펼친 상태가 그대로 남으면
-                          방금 적용한 제안의 다음 제안이 저절로 열린 채 보인다.
+                          <p>성수기 문구 자체의 뜻은 서버 {@code PeakSeasonNotice}에 있다 — 붙일지·문장 모두 서버가 정하고 화면은 값이 왔는지만 본다.
+                          배지·점수·색은 건드리지 않는다(이 줄이 있어도 한적도 79는 한적이다).
                         */}
                         {(() => {
-                          const s = suggestionOf(slot.day, slot.order)
-                          if (!s || slot.quietness === null) {
+                          const s = slot.quietness === null ? undefined : suggestionOf(slot.day, slot.order)
+                          const count = s ? Number(s.move !== null) + Number(s.swap !== null) : 0
+                          if (!slot.peakSeasonNote && count === 0) {
                             return null
                           }
-                          const now = slot.quietness
+                          const now = slot.quietness ?? 0
                           /* 음수는 하이픈이 아니라 마이너스 기호 — 서버 문장과 같은 모양 */
                           const change = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0')
+                          const gain = (value: number) => <span className="text-brand-deep font-semibold">{change(value)}</span>
+                          const number = (value: number | string) => <span className="text-fg">{value}</span>
                           const action =
-                            'press border-line bg-surface text-brand-deep hover:bg-brand-tint rounded-chip cursor-pointer border px-2.5 py-1 text-left text-[12.5px] font-semibold'
+                            'press border-line bg-surface text-brand-deep hover:bg-brand-tint rounded-chip w-19 flex-none cursor-pointer border py-1.5 text-center text-[12.5px] font-semibold whitespace-nowrap'
                           return (
-                            <details key={slot.place.id} className="group mt-0.5">
-                              <summary className="text-hint hover:text-muted flex w-fit cursor-pointer list-none items-center gap-1 py-1.5 text-[12px] font-medium [&::-webkit-details-marker]:hidden">
-                                더 여유로운 날이 있어요
-                                <ChevronDown size={14} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-                              </summary>
-                              <div className="bg-bg rounded-ui mt-1.5 flex flex-col gap-2.5 px-3 py-2.5">
-                                <p className="text-hint m-0 text-[11px]">여행 기간은 그대로, 이 장소의 날짜만 바꿔요</p>
-                                {s.move && (
-                                  <div className="flex flex-col items-start gap-1">
-                                    <button
-                                      type="button"
-                                      className={action}
-                                      onClick={() => moveToDay(slot.day, slot.order - 1, s.move!.toDay)}
-                                    >
-                                      {s.move.toDay}일차로 옮기기
-                                    </button>
-                                    <p className="text-muted m-0 text-[12px] leading-snug">
-                                      {formatKoreanDate(s.move.toDate)} · 한적도 {s.move.quietness} ({change(s.move.gain)})
-                                    </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                              {slot.peakSeasonNote && (
+                                <p className="text-muted m-0 flex items-center gap-1 py-1.5 text-[12px] leading-none">
+                                  <Alert size={13} className="flex-none" />
+                                  {slot.peakSeasonNote}
+                                </p>
+                              )}
+                              {s && count > 0 && (
+                                <details key={slot.place.id} className="group open:basis-full">
+                                  <summary className="text-hint hover:text-muted flex w-fit cursor-pointer list-none items-center gap-1 py-1.5 text-[12px] leading-none font-medium [&::-webkit-details-marker]:hidden">
+                                    더 여유로운 날 {count}개
+                                    <ChevronDown size={14} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                                  </summary>
+                                  <div className="bg-bg rounded-ui mt-1 flex flex-col px-3 pt-2.5 pb-1">
+                                    <p className="text-hint m-0 pb-1 text-[11px]">여행 기간은 그대로, 이 장소의 날짜만 바꿔요</p>
+                                    <div className="divide-line flex flex-col divide-y">
+                                      {s.move && (
+                                        <div className="flex items-center justify-between gap-3 py-2">
+                                          <div className="min-w-0">
+                                            <p className="text-fg m-0 text-[13px] font-semibold leading-snug">
+                                              {s.move.toDay}일차 · {formatKoreanDate(s.move.toDate)}
+                                            </p>
+                                            <p className="text-muted m-0 mt-0.5 text-[12px] leading-snug">
+                                              한적도 {number(s.move.quietness)} {gain(s.move.gain)}
+                                            </p>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            className={action}
+                                            onClick={() => moveToDay(slot.day, slot.order - 1, s.move!.toDay)}
+                                            aria-label={`${slot.place.name} ${s.move.toDay}일차로 옮기기`}
+                                          >
+                                            옮기기
+                                          </button>
+                                        </div>
+                                      )}
+                                      {s.swap && (
+                                        <div className="flex items-center justify-between gap-3 py-2">
+                                          <div className="min-w-0">
+                                            <p className="text-fg m-0 text-[13px] font-semibold leading-snug">
+                                              {s.swap.toDay}일차 {withJosa(s.swap.withPlaceName, '과/와')} 맞바꾸기
+                                            </p>
+                                            <p className="text-muted m-0 mt-0.5 text-[12px] leading-snug">
+                                              {slot.place.name} {gain(s.swap.originAfter - now)} · {s.swap.withPlaceName}{' '}
+                                              {number(change(s.swap.partnerAfter - s.swap.partnerBefore))} · 합 {gain(s.swap.netGain)}
+                                            </p>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            className={action}
+                                            onClick={() => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1)}
+                                            aria-label={`${slot.place.name}을(를) ${s.swap.toDay}일차 ${s.swap.withPlaceName}과(와) 맞바꾸기`}
+                                          >
+                                            맞바꾸기
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
-                                )}
-                                {s.swap && (
-                                  <div className="flex flex-col items-start gap-1">
-                                    <button
-                                      type="button"
-                                      className={action}
-                                      onClick={() => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1)}
-                                    >
-                                      {s.swap.toDay}일차 {withJosa(s.swap.withPlaceName, '과/와')} 맞바꾸기
-                                    </button>
-                                    <p className="text-muted m-0 text-[12px] leading-snug">
-                                      {slot.place.name} {change(s.swap.originAfter - now)} · {s.swap.withPlaceName}{' '}
-                                      {change(s.swap.partnerAfter - s.swap.partnerBefore)} · 합 {change(s.swap.netGain)}
-                                    </p>
-                                  </div>
-                                )}
-                              </div>
-                            </details>
+                                </details>
+                              )}
+                            </div>
                           )
                         })()}
+                        </div>
 
                       </div>
 
@@ -1495,19 +1511,15 @@ export function DiagnosisPage() {
                         행동 자리. 좁은 화면에서는 카드 아래를 가로지르는 버튼이고,
                         넓은 화면에서는 오른쪽 끝의 작은 버튼이다.
 
-                        ■ 폭은 <b>가장 긴 버튼 글자가 정한다</b> (w-28 → w-38, 2026-08-30)
+                        ■ 폭은 <b>가장 긴 버튼 글자가 정한다</b> (w-28 → w-38 → 다시 w-28, 2026-09-17)
 
-                        여기 서는 버튼은 셋 중 하나다 — "새로운 곳 발견하기" · "가까운 곳" ·
-                        "되돌리기". 셋 다 {@code whitespace-nowrap}이라 <b>줄바꿈으로 도망가지
-                        않는다.</b> 좁으면 접히는 대신 글자가 버튼 밖으로 삐져나온다.
+                        여기 서는 버튼은 셋 중 하나다 — "새로운 곳" · "가까운 곳" · "되돌리기".
+                        셋 다 {@code whitespace-nowrap}이라 <b>줄바꿈으로 도망가지 않는다.</b>
 
-                        가장 긴 "새로운 곳 발견하기"는 13px에서 한글 여덟 자 + 공백 둘이라
-                        <b>110px쯤</b> 되는데, 예전 폭 w-28(112px)에서 좌우 여백(px-3, 24px)을
-                        빼면 글자가 쓸 수 있는 자리가 88px뿐이었다. 20px 넘게 넘쳤다.
-
-                        w-38(152px)이면 글자 자리가 128px이라 17px이 남는다. 여유를 둔 이유는
-                        <b>Pretendard가 못 뜨는 환경</b> 때문이다 — 대체 글꼴(Apple SD Gothic
-                        Neo·system-ui)은 자폭이 조금씩 넓어 딱 맞춰 두면 그런 기기에서만 다시 넘친다.
+                        "새로운 곳 발견하기"(13px에서 110px쯤) 때문에 w-38(152px)까지 넓혔다가,
+                        카드 안에서 "발견하기"는 맥락상 당연해 "새로운 곳"으로 줄이면서 되돌렸다.
+                        가장 긴 것이 다섯 자 안팎(65px쯤)이라 w-28(112px)에서 좌우 여백 24px을 빼도 20px 넘게 남는다 —
+                        <b>Pretendard가 못 뜨는 환경</b>(대체 글꼴은 자폭이 넓다)을 위한 여유다. 배지("보통 42")도 이 폭에 든다.
 
                         ⚠️ <b>폭을 고정하는 것 자체는 유지한다.</b> 버튼마다 글자 길이가 달라
                         auto로 두면 카드마다 버튼 시작점이 어긋나, 목록을 훑을 때 눈이 매번
@@ -1515,7 +1527,7 @@ export function DiagnosisPage() {
 
                         ⚠️ 버튼 글자를 늘릴 일이 생기면 <b>이 폭을 함께 본다.</b>
                       */}
-                      <div className="px-4 pt-3 pb-4 sm:order-3 sm:flex sm:w-38 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:p-0">
+                      <div className="px-4 pt-3 pb-4 sm:order-3 sm:flex sm:w-28 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:p-0">
                         {/*
                           넓은 화면에서는 배지가 사진에서 내려와 버튼 위에 선다.
                           폭을 고정(w-32)하는 이유는 배지 글자 길이가 등급마다 달라서다 —
@@ -1562,7 +1574,7 @@ export function DiagnosisPage() {
                             <b>바꿀 방법 자체가 없었다.</b> 우리가 점수를 못 매기는 것이지
                             사용자가 다른 밥집을 고르고 싶지 않은 것이 아니다.
 
-                            문구가 "새로운 곳 발견하기"가 아니라 "가까운 곳"인 이유: 열리는 것이
+                            문구가 "새로운 곳"이 아니라 "가까운 곳"인 이유: 열리는 것이
                             추천 목록이 아니다. 같은 분류에서 가까운 순으로 늘어놓을 뿐이고,
                             어디가 더 나은지는 말하지 않는다. 버튼 이름이 그 차이를 미리 알린다.
 
@@ -1572,7 +1584,7 @@ export function DiagnosisPage() {
                           <button
                             type="button"
                             /*
-                              ⚠️ hover에서 <b>틸이 되지 않는다.</b> 옆의 "새로운 곳 발견하기"가
+                              ⚠️ hover에서 <b>틸이 되지 않는다.</b> 옆의 "새로운 곳"이
                               브랜드 테두리로 서 있어서, 이쪽이 hover에서 틸이 되면
                               <b>손을 올린 순간 그 버튼의 평상시 모습</b>이 되어 둘이 섞인다.
                               조용한 버튼의 hover는 색이 아니라 <b>바탕</b>이 맡는다 —
@@ -1652,10 +1664,13 @@ export function DiagnosisPage() {
                               "더 여유로운 날"이라 여기도 꾸밈말이 필요한데, 장소에는
                               한적해진다는 약속을 걸 수 없다(위 회피 경로 주석 참고).
                               "새로운"은 <b>약속하지 않으면서 짝의 모양을 맞춘다.</b>
+
+                              <p>화면 글자는 <b>"새로운 곳"</b>으로 줄였다(2026-09-17) — 카드 안에서 "발견하기"는 맥락상 당연하고,
+                              버튼이 짧아지면 오른쪽 열 폭이 줄어 카드들이 정돈된다. 낭독 이름(aria-label)은 "…새로운 곳 발견하기" 그대로다.
                             */
                             aria-label={`${slot.place.name} 대신 갈 만한 새로운 곳 발견하기`}
                           >
-                            새로운 곳 발견하기
+                            새로운 곳
                           </button>
                         )}
                         </div>

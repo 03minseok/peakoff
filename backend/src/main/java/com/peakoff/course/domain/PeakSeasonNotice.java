@@ -45,7 +45,7 @@ public final class PeakSeasonNotice {
 	 * <p>⚠️ <b>"지금 붐빈다"고 말하지 않는다.</b> 근거는 이 장소의 예측 진폭이지 현장 인원이 아니다.
 	 * "사람이 많다"·"방문객"처럼 인원을 세는 말도 쓰지 않는다 — 우리는 사람을 센 적이 없다.
 	 */
-	public static final String MESSAGE = "성수기에는 크게 붐비는 곳이에요";
+	public static final String MESSAGE = "성수기에는 크게 붐비는 곳";
 
 	private PeakSeasonNotice() {
 	}
