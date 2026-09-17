@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { AlternativeSheet } from '../components/AlternativeSheet'
 import type { AcceptedPick } from '../components/AlternativeSheet'
@@ -30,6 +30,13 @@ import { daysBetween, formatCompactDate, formatKoreanDate, formatWeekday, today 
  * 여행 날짜를 옮길 수 있는 폭은 보통 주말 하나를 넘지 않는다.
  */
 const DATE_SEARCH_RANGE = 3
+
+/**
+ * 장소 카드가 바뀔 때 사라지고 나타나는 길이(ms). <b>이 숫자 하나로 둘 다 정한다</b> —
+ * 사라지는 쪽이 끝난 뒤에 실제로 코스를 바꾸므로 CSS(.pk-card-in / .pk-card-out, --card-motion)와 같은 값을 봐야 한다.
+ * 천천히 하려면 이 값을 키운다. 곡선은 index.css에 있다(나타남 ease-out · 사라짐 ease-in-out).
+ */
+const CARD_MOTION_MS = 1500
 
 interface SheetTarget {
   day: number
@@ -73,6 +80,18 @@ export function DiagnosisPage() {
 
   const [dates, setDates] = useState<DateAlternatives | null>(null)
   const [sheet, setSheet] = useState<SheetTarget | null>(null)
+  /*
+    사라지는 중인 카드들의 key. 비어 있지 않은 동안은 다른 바꾸기를 받지 않는다 — 흐려지는 카드를 또 누르면
+    이미 예약된 변경과 겹친다. 실제 변경 뒤 재진단이 도착해 새 카드가 그려질 때 비운다(아래 useEffect).
+    변경 직후에 비우면 재진단이 오기 전 한 박자 동안 옛 카드가 다시 선명해진다.
+  */
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set())
+  const leaveTimer = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current)
+    }
+  }, [])
 
   /**
    * 상세를 띄운 장소. null이면 창이 닫힌 상태다.
@@ -135,6 +154,11 @@ export function DiagnosisPage() {
    * 건너뛰어져 순서가 어긋난다. 그래서 diagnosis도 여기서 미리 꺼낸다.
    */
   const diagnosis = currentDiagnosis(current)
+
+  /* 재진단이 도착하면 사라지던 카드 표시를 거둔다(새 카드는 key가 달라 pk-card-in으로 떠오른다) */
+  useEffect(() => {
+    setLeaving((prev) => (prev.size === 0 ? prev : new Set()))
+  }, [diagnosis])
 
   /*
    * 지도에 넘길 것들.
@@ -415,12 +439,45 @@ export function DiagnosisPage() {
     return index >= 0 ? index + 1 : null
   }
 
+  /**
+   * 카드 key — 장소 id · 일차 · <b>그 날 같은 장소 중 몇 번째인가</b>. 순서(order)를 넣지 않는 이유: 한 곳을 다른 날로 옮기면
+   * 같은 날 뒤 칸들의 순서가 당겨지는데, 순서가 key에 있으면 바꾸지도 않은 그 카드들까지 새로 떠오른다.
+   */
+  function cardKeyOf(day: number, order: number, placeId: string): string {
+    const before = (diagnosis?.slots ?? []).filter(
+      (other) => other.day === day && other.order < order && other.place.id === placeId,
+    ).length
+    return `${placeId}-${day}-${before}`
+  }
+
+  /**
+   * 카드를 먼저 흐리게 한 뒤(CARD_MOTION_MS) 코스를 바꾼다. 줄인 동작 설정이면 기다리지 않는다.
+   * 이미 사라지는 중이면 받지 않는다.
+   */
+  function leaveThen(keys: string[], apply: () => void) {
+    if (leaving.size > 0) {
+      return
+    }
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (reduce) {
+      apply()
+      return
+    }
+    setLeaving(new Set(keys))
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null
+      apply()
+    }, CARD_MOTION_MS)
+  }
+
   function handleSelectAlternative(placeId: string, pick?: AcceptedPick) {
     if (!sheet) {
       return
     }
-    replacePlace(sheet.day, sheet.index, placeId)
+    const target = sheet
+    const leavingKey = cardKeyOf(target.day, target.index + 1, target.placeId)
     setSheet(null)
+    leaveThen([leavingKey], () => replacePlace(target.day, target.index, placeId))
     // days가 바뀌면 useDiagnosis가 다시 돌아 자동으로 재진단된다.
 
     // 관리자 통계의 수락 기록(익명). 추천 카드를 골랐을 때만 — 근처 장소는 추천이 아니다.
@@ -476,7 +533,8 @@ export function DiagnosisPage() {
     if (original === undefined) {
       return
     }
-    replacePlace(day, order - 1, original)
+    const here = diagnosis?.slots.find((slot) => slot.day === day && slot.order === order)
+    leaveThen(here ? [cardKeyOf(day, order, here.place.id)] : [], () => replacePlace(day, order - 1, original))
   }
 
   const crowdedCount = diagnosis
@@ -1213,11 +1271,11 @@ export function DiagnosisPage() {
                     return (
                     <li
                       /*
-                        key에 장소 id까지 넣는다(2026-09-17). 옮기기·맞바꾸기·교체로 <b>이 자리에 다른 장소가 오면</b> 카드가
-                        새로 붙으면서 pk-pop-up(아래에서 4px 떠오름)이 한 번 돈다 — 무엇이 바뀌었는지 눈이 따라간다.
-                        자리·장소가 그대로인 카드는 key가 같아 움직이지 않는다. motion-safe라 줄인 동작 설정에서는 그냥 나타난다.
+                        key = 장소 id · 일차 · 같은 날 같은 장소 중 몇 번째(cardKeyOf). 옮기기·맞바꾸기·교체로 <b>이 날에 다른 장소가 오면</b>
+                        카드가 새로 붙으면서 .pk-card-in이 한 번 돈다 — 무엇이 바뀌었는지 눈이 따라간다. 떠나는 카드는 그 전에
+                        .pk-card-out으로 흐려진다(leaveThen). 길이는 CARD_MOTION_MS 하나. 줄인 동작 설정에서는 둘 다 없다.
                       */
-                      key={`${slot.place.id}-${slot.day}-${slot.order}`}
+                      key={cardKeyOf(slot.day, slot.order, slot.place.id)}
                       className="flex items-start gap-2.5 sm:items-center"
                     >
                       {/*
@@ -1265,7 +1323,8 @@ export function DiagnosisPage() {
                         각 줄이 갖는다. 넓은 화면에서는 예전처럼 한 줄짜리 카드다.
                       */}
                       <div
-                        className={`${CARD} flex min-w-0 flex-1 flex-col overflow-hidden motion-safe:animate-[pk-pop-up_240ms_var(--ease-out-quart)] sm:flex-row sm:overflow-visible sm:items-stretch sm:gap-4 sm:px-4.5 sm:py-3.5`}
+                        style={{ '--card-motion': `${CARD_MOTION_MS}ms` } as React.CSSProperties}
+                        className={`${CARD} ${leaving.has(cardKeyOf(slot.day, slot.order, slot.place.id)) ? 'pk-card-out' : 'pk-card-in'} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:overflow-visible sm:items-stretch sm:gap-4 sm:px-4.5 sm:py-3.5`}
                       >
                       {/*
                         사진과 그 위에 얹히는 두 표시.
@@ -1446,7 +1505,11 @@ export function DiagnosisPage() {
                                   <button
                                     type="button"
                                     className="press text-brand-deep cursor-pointer rounded-full bg-transparent p-0 text-[12px] font-semibold underline underline-offset-2"
-                                    onClick={() => moveToDay(slot.day, slot.order - 1, movedFrom)}
+                                    onClick={() =>
+                                      leaveThen([cardKeyOf(slot.day, slot.order, slot.place.id)], () =>
+                                        moveToDay(slot.day, slot.order - 1, movedFrom),
+                                      )
+                                    }
                                   >
                                     되돌리기
                                   </button>
@@ -1474,7 +1537,11 @@ export function DiagnosisPage() {
                                           <button
                                             type="button"
                                             className={action}
-                                            onClick={() => moveToDay(slot.day, slot.order - 1, s.move!.toDay)}
+                                            onClick={() =>
+                                              leaveThen([cardKeyOf(slot.day, slot.order, slot.place.id)], () =>
+                                                moveToDay(slot.day, slot.order - 1, s.move!.toDay),
+                                              )
+                                            }
                                             aria-label={`${slot.place.name} ${s.move.toDay}일차로 옮기기`}
                                           >
                                             옮기기
@@ -1495,7 +1562,15 @@ export function DiagnosisPage() {
                                           <button
                                             type="button"
                                             className={action}
-                                            onClick={() => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1)}
+                                            onClick={() =>
+                                              leaveThen(
+                                                [
+                                                  cardKeyOf(slot.day, slot.order, slot.place.id),
+                                                  cardKeyOf(s.swap!.toDay, s.swap!.withOrder, s.swap!.withPlaceId),
+                                                ],
+                                                () => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1),
+                                              )
+                                            }
                                             aria-label={`${slot.place.name}을(를) ${s.swap.toDay}일차 ${s.swap.withPlaceName}과(와) 맞바꾸기`}
                                           >
                                             맞바꾸기
