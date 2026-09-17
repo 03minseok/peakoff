@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.peakoff.place.domain.Place;
+import com.peakoff.place.domain.PlaceSearch;
 
 /**
  * 한 지역의 관광지 목록 전체.
@@ -52,24 +53,13 @@ public record RegionCatalog(Map<String, Place> places) {
 	}
 
 	/**
-	 * 이름에 검색어가 든 장소를 찾는다.
-	 *
-	 * <p><b>공백을 지우고 견준다.</b> 공사 이름은 "경주 동궁과 월지"처럼 띄어쓰기가
-	 * 들어가는데 사람은 "동궁과월지"라고 친다. 반대도 마찬가지다.
-	 *
-	 * <p>대소문자를 무시한다. 영문 이름이 섞여 있고, 사람은 대소문자를 신경 쓰지 않는다.
+	 * 이름에 검색어가 든 장소를 찾는다. 견주는 법과 결과의 순서는 {@link PlaceSearch}가 정한다 —
+	 * 목업 공급자와 같은 규칙을 쓰려고 도메인 한 곳에 두었다.
 	 *
 	 * @param limit 최대 개수. 화면이 감당할 만큼만 돌려준다
 	 */
 	public List<Place> search(String keyword, int limit) {
-		String needle = squeeze(keyword);
-		if (needle.isEmpty()) {
-			return List.of();
-		}
-		return places.values().stream()
-				.filter(place -> squeeze(place.name()).contains(needle))
-				.limit(limit)
-				.toList();
+		return PlaceSearch.search(places.values(), keyword, limit);
 	}
 
 	/**
@@ -90,9 +80,5 @@ public record RegionCatalog(Map<String, Place> places) {
 		Map<String, Place> byName = new LinkedHashMap<>();
 		places.values().forEach(place -> byName.putIfAbsent(place.name(), place));
 		return byName;
-	}
-
-	private static String squeeze(String text) {
-		return text == null ? "" : text.replaceAll("\\s+", "").toLowerCase();
 	}
 }

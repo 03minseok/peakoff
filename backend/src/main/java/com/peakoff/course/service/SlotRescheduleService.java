@@ -9,6 +9,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import com.peakoff.analytics.service.UsageRecorder;
 import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.course.domain.SlotReschedule;
 import com.peakoff.course.domain.SlotReschedule.Candidate;
@@ -36,6 +37,7 @@ public class SlotRescheduleService {
 
 	private final PlaceService placeService;
 	private final CongestionProvider congestionProvider;
+	private final UsageRecorder recorder;
 
 	public SlotRescheduleResponse suggest(CourseDiagnosisRequest request) {
 		SupportedRegion.fromSlug(request.region());   // 지원 지역인지 — 아니면 400
@@ -70,7 +72,12 @@ public class SlotRescheduleService {
 		}
 
 		List<SlotReschedule.Suggestion> suggestions = SlotReschedule.suggest(candidates, routeByDay, start, days);
-		return SlotRescheduleResponse.of(suggestions, names::get, s -> quietnessNow.get(key(s.day(), s.order())));
+		SlotRescheduleResponse response = SlotRescheduleResponse.of(suggestions, names::get,
+				s -> quietnessNow.get(key(s.day(), s.order())));
+		// 제안이 없으면 남길 것도 이을 것도 없다 — 관리자 통계는 "뜬 티켓"만 센다
+		return suggestions.isEmpty()
+				? response
+				: response.withRecommendationId(recorder.rescheduleShown(request.region(), response));
 	}
 
 	private static String key(int day, int order) {

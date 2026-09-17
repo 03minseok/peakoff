@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router'
 import { ApiRequestError, fetchAdminSummary, fetchQuotas } from '../services/api'
 import { useAuth } from '../state/authContext'
-import type { AdminBucket, AdminPlaceCount, AdminSummary, QuotaSummary } from '../types/api'
+import type {
+  AdminBucket,
+  AdminDailyCount,
+  AdminPlaceCount,
+  AdminRegionDistribution,
+  AdminSummary,
+  QuotaSummary,
+} from '../types/api'
 import { regionNameOf } from '../constants/regions'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -22,6 +29,10 @@ import { NotFoundPage } from './NotFoundPage'
  * <h3>{@code /data}와 다른 점</h3>
  * 저쪽은 <b>값을 정한 근거</b>(기록·측정일)를 심사위원에게 설명하는 곳이고, 여기는
  * <b>지금 쌓이는 기록</b>을 팀이 읽는 곳이다. 숫자 하나도 여기서 정해지지 않는다.
+ *
+ * <h3>읽는 순서 (2026-09-17)</h3>
+ * 한눈 요약 → 일별 추이 → 분산(전체 · 지역별) → 전환 → 커버리지 → 사용량. 넓은 화면에서는
+ * 전환 두 절과 아래 두 절이 나란히 선다. 유효 장소 수(1/HHI)를 포함해 <b>값은 전부 서버가 센다.</b>
  */
 
 const PERIODS = [7, 30, 90] as const
@@ -114,7 +125,7 @@ export function AdminPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 pb-4">
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 pb-4 lg:max-w-[1080px]">
       <header className="flex flex-col gap-2 pt-1">
         <p className={KICKER}>ADMIN</p>
         <h1 className="text-fg m-0 text-[24px] font-bold tracking-[-0.025em]">
@@ -155,11 +166,21 @@ export function AdminPage() {
 
       {load.phase === 'loaded' && (
         <>
+          <Overview summary={load.summary} />
+          <TrendSection daily={load.summary.daily} />
           <DistributionSection summary={load.summary} />
-          <PlaceOffSection summary={load.summary} />
-          <TimeOffSection summary={load.summary} />
-          <DiagnosisSection summary={load.summary} />
-          <UsageSection summary={load.summary} quota={quota} />
+          {/* 장소 교체 절이 가장 길다. 줄을 맞춘 격자로 두면 그 옆이 비어서 열 둘로 쌓는다 */}
+          <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:gap-x-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-7">
+              <PlaceOffSection summary={load.summary} />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-7">
+              <TimeOffSection summary={load.summary} />
+              <RescheduleSection summary={load.summary} />
+              <DiagnosisSection summary={load.summary} />
+              <UsageSection summary={load.summary} quota={quota} />
+            </div>
+          </div>
         </>
       )}
     </div>
@@ -170,24 +191,201 @@ export function AdminPage() {
    절
    ────────────────────────────────────────────────────────────── */
 
+/** 맨 위 한 줄. 아래 절들의 머리 값만 다시 세운 것이고 새로 세는 값은 없다 */
+function Overview({ summary }: { summary: AdminSummary }) {
+  const d = summary.distribution
+  return (
+    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <Tile
+        label="코스 진단"
+        value={num(summary.diagnosis.count)}
+        unit="회"
+        note={`매겨진 칸 ${pct(summary.diagnosis.diagnosedRate)}`}
+      />
+      <Tile
+        label="추천 카드 노출"
+        value={num(d.shownCards)}
+        unit="장"
+        note={`서로 다른 장소 ${num(d.distinctPlaces)}곳`}
+      />
+      <Tile
+        label="유효 장소 수"
+        value={places(d.effectivePlaces)}
+        unit="곳"
+        note="노출이 사실상 몇 곳에 고르게 퍼진 셈인가 (1/HHI)"
+      />
+      <Tile
+        label="실제로 장소를 바꿈"
+        value={num(summary.placeOff.accepted)}
+        unit="회"
+        note={`날짜를 옮긴 것은 ${num(summary.timeOff.accepted)}회`}
+      />
+    </div>
+  )
+}
+
+type TrendField = keyof Omit<AdminDailyCount, 'date'>
+
+const TREND_ROWS: { field: TrendField; label: string; unit: string }[] = [
+  { field: 'diagnosed', label: '코스 진단', unit: '회' },
+  { field: 'shownCards', label: '추천 카드 노출', unit: '장' },
+  { field: 'placeOffAccepted', label: '장소를 바꿈', unit: '회' },
+  { field: 'timeOffAccepted', label: '여행 날짜를 옮김', unit: '회' },
+  { field: 'rescheduleAccepted', label: '기간 안에서 옮김 · 교체', unit: '회' },
+]
+
+/**
+ * 일별 추이. 네 지표는 크기가 달라(노출 수백 · 수락 한 자리) <b>한 축에 겹치지 않고</b> 지표마다
+ * 제 눈금의 막대 줄을 따로 둔다. 날짜 축은 넷이 같아 세로로 같은 날이 맞는다.
+ */
+function TrendSection({ daily }: { daily: AdminDailyCount[] }) {
+  return (
+    <Section
+      kicker="TREND"
+      title="일별 추이"
+      lead="기록이 없는 날도 빈 칸으로 선다. 막대 높이는 지표마다 제 최댓값 기준이라 줄끼리 높이를 견주지 않는다."
+    >
+      <div className={`${CARD} flex flex-col gap-4 p-4`}>
+        {TREND_ROWS.map((row) => (
+          <TrendRow key={row.field} daily={daily} {...row} />
+        ))}
+        {daily.length > 0 && (
+          <div className="text-hint flex justify-between font-mono text-[11px]">
+            <span>{shortDate(daily[0].date)}</span>
+            <span>{shortDate(daily[daily.length - 1].date)}</span>
+          </div>
+        )}
+      </div>
+    </Section>
+  )
+}
+
+function TrendRow({
+  daily,
+  field,
+  label,
+  unit,
+}: {
+  daily: AdminDailyCount[]
+  field: TrendField
+  label: string
+  unit: string
+}) {
+  const [focused, setFocused] = useState<number | null>(null)
+  const total = daily.reduce((sum, day) => sum + day[field], 0)
+  const max = daily.reduce((top, day) => Math.max(top, day[field]), 0)
+  const shown = focused === null ? null : daily[focused]
+  // 90일이면 막대가 가늘어져 사이 틈을 줄인다
+  const gap = daily.length > 45 ? 'gap-px' : 'gap-0.5'
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="text-fg font-medium">{label}</span>
+        <span className="text-muted font-mono text-[12px]">
+          {shown
+            ? `${shortDate(shown.date)} · ${num(shown[field])}${unit}`
+            : `합계 ${num(total)}${unit} · 하루 최대 ${num(max)}${unit}`}
+        </span>
+      </div>
+      <div
+        className={`border-line flex h-12 items-end border-b ${gap}`}
+        role="img"
+        aria-label={`${label} 일별 막대. 합계 ${total}${unit}, 하루 최대 ${max}${unit}`}
+        onMouseLeave={() => setFocused(null)}
+      >
+        {daily.map((day, index) => {
+          const value = day[field]
+          // 0이 아닌 날은 아무리 작아도 보이게 바닥을 둔다 — 1회와 0회는 다른 날이다
+          const height = max === 0 || value === 0 ? 0 : Math.max(6, Math.round((value / max) * 100))
+          return (
+            <div
+              key={day.date}
+              className="flex h-full min-w-0 flex-1 items-end justify-center"
+              onMouseEnter={() => setFocused(index)}
+              onClick={() => setFocused(index)}
+            >
+              {/* 7일처럼 날이 적으면 칸이 넓다. 막대는 가늘게 두고 칸 전체가 손 닿는 자리다 */}
+              <div
+                className={`w-full max-w-4 rounded-t-[3px] ${focused === index ? 'bg-brand-deep' : 'bg-brand'}`}
+                style={{ height: `${height}%` }}
+              />
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function DistributionSection({ summary }: { summary: AdminSummary }) {
   const d = summary.distribution
   return (
     <Section kicker="DISTRIBUTION" title="추천 분산" lead="PLACE OFF에 뜬 카드가 몇 곳에 얼마나 몰렸는가. 같은 곳으로 모두를 보내지 않는다는 주장의 실측이다.">
-      <div className="grid grid-cols-2 gap-2.5">
-        <Tile label="뜬 카드" value={num(d.shownCards)} unit="장" />
-        <Tile label="서로 다른 장소" value={num(d.distinctPlaces)} unit="곳" />
-        <Tile
-          label="집중도 (HHI)"
-          value={d.hhi === null ? '—' : d.hhi.toFixed(3)}
-          note="1이면 한 곳만 떴고, 고르게 퍼질수록 0에 가깝다"
-        />
-        <Tile label="가장 자주 뜬 한 곳" value={pct(d.topShare)} note="전체 노출에서 차지한 비율" />
-        <Tile label="발견 슬롯이 뜬 비율" value={pct(d.discoveryShare)} note="예측 없는 작은 곳 (2+1)" />
-        <Tile label="발견 카드 선택률" value={pct(d.discoveryAccept)} note="발견 노출 대비" />
+      <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start lg:gap-x-6">
+        <div className="flex flex-col gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <Tile label="뜬 카드" value={num(d.shownCards)} unit="장" />
+            <Tile label="서로 다른 장소" value={num(d.distinctPlaces)} unit="곳" />
+            <Tile
+              label="집중도 (HHI)"
+              value={d.hhi === null ? '—' : d.hhi.toFixed(3)}
+              note="1이면 한 곳만 떴고, 고르게 퍼질수록 0에 가깝다"
+            />
+            <Tile
+              label="유효 장소 수"
+              value={places(d.effectivePlaces)}
+              unit="곳"
+              note="1/HHI. 서로 다른 장소 수에 가까울수록 고르다"
+            />
+            <Tile label="가장 자주 뜬 한 곳" value={pct(d.topShare)} note="전체 노출에서 차지한 비율" />
+            <Tile label="발견 슬롯이 뜬 비율" value={pct(d.discoveryShare)} note="예측 없는 작은 곳 (2+1)" />
+            <Tile label="발견 카드 선택률" value={pct(d.discoveryAccept)} note="발견 노출 대비" />
+          </div>
+          <RegionDistributionList rows={d.byRegion} />
+        </div>
+        <RankedList title="노출 상위 장소" rows={d.topPlaces} empty="아직 뜬 카드가 없어요" />
       </div>
-      <RankedList title="노출 상위 장소" rows={d.topPlaces} empty="아직 뜬 카드가 없어요" />
     </Section>
+  )
+}
+
+/**
+ * 지역별 분산. 표가 아니라 줄 목록이다 — 390px에서 칸 다섯 개짜리 표는 옆으로 밀어야 하는데
+ * 이 서비스는 가로로 미는 상자를 두지 않는다.
+ */
+function RegionDistributionList({ rows }: { rows: AdminRegionDistribution[] }) {
+  return (
+    <div className={`${CARD} flex flex-col gap-2 p-4`}>
+      <p className="text-fg m-0 text-[13px] font-semibold">지역별 분산</p>
+      <p className="text-hint m-0 text-[11.5px] leading-[1.5]">
+        지역마다 후보 수가 달라 전체 값 하나로는 한 지역의 쏠림이 묻힌다. 같은 자로 지역마다 다시 잰다.
+      </p>
+      {rows.length === 0 ? (
+        <p className="text-hint m-0 text-[12.5px]">아직 뜬 카드가 없어요</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {rows.map((row) => (
+            <li
+              key={row.region}
+              className="border-line flex flex-col gap-0.5 border-t py-2 first:border-t-0 first:pt-0 last:pb-0"
+            >
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-fg font-medium">{regionNameOf(row.region) || row.region}</span>
+                <span className="text-fg font-mono text-[12.5px]">
+                  유효 {places(row.effectivePlaces)}곳
+                  <span className="text-hint"> / {num(row.distinctPlaces)}곳</span>
+                </span>
+              </div>
+              <p className="text-muted m-0 text-[12px] leading-[1.55]">
+                카드 {num(row.shownCards)}장 · HHI {row.hhi === null ? '—' : row.hhi.toFixed(3)} · 바꿈{' '}
+                {num(row.accepted)}회
+                {row.topPlace && ` · 최다 노출 ${row.topPlace} ${pct(row.topShare)}`}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -214,7 +412,7 @@ function PlaceOffSection({ summary }: { summary: AdminSummary }) {
 function TimeOffSection({ summary }: { summary: AdminSummary }) {
   const t = summary.timeOff
   return (
-    <Section kicker="TIME OFF" title="날짜 이동 전환" lead="더 한적한 날이 있다고 답한 뒤, 실제로 날짜를 옮긴 비율.">
+    <Section kicker="TIME OFF" title="날짜 이동 전환" lead="더 한적한 날이 있다고 답한 뒤, 실제로 여행 날짜를 통째로 옮긴 비율.">
       <div className="grid grid-cols-2 gap-2.5">
         <Tile label="답이 나감" value={num(t.opened)} unit="회" />
         <Tile label="더 나은 날 있음" value={num(t.recommended)} unit="회" />
@@ -228,6 +426,34 @@ function TimeOffSection({ summary }: { summary: AdminSummary }) {
         />
       </div>
       <StatusList title="답의 상태" counts={t.statusCounts} total={t.opened} />
+    </Section>
+  )
+}
+
+const KIND_LABEL: Record<string, string> = { MOVE: '옮기기', SWAP: '교체하기' }
+
+function RescheduleSection({ summary }: { summary: AdminSummary }) {
+  const r = summary.reschedule
+  return (
+    <Section
+      kicker="RESCHEDULE"
+      title="기간 안 날짜 재배치"
+      lead="여행 기간은 두고 장소 하나만 다른 날로 보내는 제안. 진단 화면이 뜰 때마다 저절로 받아 오므로 노출이 헤프다 — 수락률을 장소 교체와 나란히 견주지 않는다."
+    >
+      <div className="grid grid-cols-2 gap-2.5">
+        <Tile label="제안이 실린 답" value={num(r.answers)} unit="회" />
+        <Tile label="뜬 티켓" value={num(r.shown)} unit="장" note="옮기기 + 교체하기" />
+        <Tile label="누른 티켓" value={num(r.accepted)} unit="회" note={`수락률 ${pct(r.acceptRate)}`} />
+        <Tile
+          label="뜬 티켓의 평균 개선폭"
+          value={r.avgGain === null ? '—' : `+${r.avgGain.toFixed(1)}`}
+          note="옮기기는 그 칸, 교체는 두 칸 합계"
+        />
+      </div>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <BucketTable title="종류별" rows={r.byKind} labelOf={(key) => KIND_LABEL[key] ?? key} />
+        <BucketTable title="지역별" rows={r.byRegion} labelOf={(key) => regionNameOf(key) || key} />
+      </div>
     </Section>
   )
 }
@@ -439,6 +665,17 @@ function BucketTable({
 
 function num(value: number): string {
   return value.toLocaleString()
+}
+
+/** 유효 장소 수. 소수 한 자리 — 3.0곳과 3.4곳은 다른 이야기다 */
+function places(value: number | null): string {
+  return value === null ? '—' : value.toFixed(1)
+}
+
+/** yyyy-MM-dd → M/D */
+function shortDate(iso: string): string {
+  const [, month, day] = iso.split('-')
+  return `${Number(month)}/${Number(day)}`
 }
 
 /** 0~1 비율을 %로. 분모가 0이면 서버가 null을 주고, 그때는 줄표다 — 0%와 "잴 수 없음"은 다른 말이다 */

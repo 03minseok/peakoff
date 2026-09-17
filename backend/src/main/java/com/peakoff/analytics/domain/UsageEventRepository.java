@@ -13,6 +13,10 @@ public interface UsageEventRepository extends JpaRepository<UsageEvent, Long> {
 	 */
 	boolean existsByRecommendationIdAndTypeIn(String recommendationId, List<UsageEventType> types);
 
+	/** 재배치 수락의 짝 — 그 답에 그 장소의 그 티켓(옮기기/맞바꾸기)이 실제로 실려 나갔는가 */
+	boolean existsByRecommendationIdAndTypeAndPlaceIdAndSource(String recommendationId, UsageEventType type,
+			String placeId, String source);
+
 	/** 관리자 집계. 기간으로 한 번 읽어 메모리에서 센다 */
 	List<UsageEvent> findByOccurredAtAfterOrderByOccurredAtAsc(Instant since);
 }

@@ -273,6 +273,17 @@ export function DiagnosisPage() {
       .catch(() => setReschedule(null))
     return () => controller.abort()
   }, [plan, visits, diagnosisReady])
+  /** 관리자 통계의 수락 기록(익명). 되돌리기는 수락이 아니라 보내지 않는다 — applyDate와 같은 이유 */
+  const reportReschedule = (placeId: string, source: 'MOVE' | 'SWAP') => {
+    if (reschedule?.recommendationId) {
+      reportUsageEvent({
+        type: 'TIME_OFF_ACCEPTED',
+        recommendationId: reschedule.recommendationId,
+        placeId,
+        source,
+      })
+    }
+  }
   const suggestionOf = (day: number, order: number) =>
     reschedule?.suggestions.find((s) => s.day === day && s.order === order) ?? null
 
@@ -1641,7 +1652,10 @@ export function DiagnosisPage() {
                                 total={s.move.gain}
                                 action="옮기기"
                                 ariaLabel={`${slot.place.name} ${s.move.toDay}일차로 옮기기`}
-                                onApply={() => leaveThen([key], () => moveToDay(slot.day, slot.order - 1, s.move!.toDay))}
+                                onApply={() => {
+                                  leaveThen([key], () => moveToDay(slot.day, slot.order - 1, s.move!.toDay))
+                                  reportReschedule(slot.place.id, 'MOVE')
+                                }}
                               />
                             )}
                             {s.swap && (
@@ -1659,12 +1673,13 @@ export function DiagnosisPage() {
                                 total={s.swap.netGain}
                                 action="교체하기"
                                 ariaLabel={`${slot.place.name}을(를) ${s.swap.toDay}일차 ${s.swap.withPlaceName}과(와) 교체하기`}
-                                onApply={() =>
+                                onApply={() => {
                                   leaveThen(
                                     [key, cardKeyOf(s.swap!.toDay, s.swap!.withOrder, s.swap!.withPlaceId)],
                                     () => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1),
                                   )
-                                }
+                                  reportReschedule(slot.place.id, 'SWAP')
+                                }}
                               />
                             )}
                           </div>

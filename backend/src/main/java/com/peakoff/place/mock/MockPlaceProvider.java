@@ -14,6 +14,7 @@ import com.peakoff.place.domain.SupportedRegion;
 import com.peakoff.place.domain.NearbyPlaces;
 import com.peakoff.place.domain.NearbyPlace;
 import com.peakoff.place.domain.PlaceProvider;
+import com.peakoff.place.domain.PlaceSearch;
 import com.peakoff.place.domain.Region;
 
 /**
@@ -29,14 +30,7 @@ public class MockPlaceProvider implements PlaceProvider {
 
 	@Override
 	public List<Place> search(Region region, String keyword, int limit) {
-		String needle = squeeze(keyword);
-		if (needle.isEmpty()) {
-			return List.of();
-		}
-		return placesOf(region).stream()
-				.filter(place -> squeeze(place.name()).contains(needle))
-				.limit(limit)
-				.toList();
+		return PlaceSearch.search(placesOf(region), keyword, limit);
 	}
 
 	/**
@@ -69,11 +63,6 @@ public class MockPlaceProvider implements PlaceProvider {
 			return List.of();
 		}
 		return GyeongjuMockCatalog.places();
-	}
-
-	/** 띄어쓰기와 대소문자를 무시하고 견준다. 사람은 "동궁과월지"라고 친다. */
-	private static String squeeze(String text) {
-		return text == null ? "" : text.replaceAll("\s+", "").toLowerCase();
 	}
 
 	/**

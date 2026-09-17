@@ -20,6 +20,7 @@ import com.peakoff.chat.dto.ChatStatus;
 import com.peakoff.congestion.dto.DateAlternativeResponse;
 import com.peakoff.course.domain.Course;
 import com.peakoff.course.domain.CourseSlot;
+import com.peakoff.course.dto.SlotRescheduleResponse;
 import com.peakoff.place.domain.Place;
 import com.peakoff.recommendation.domain.Alternative;
 import com.peakoff.recommendation.domain.Alternatives;
@@ -111,6 +112,33 @@ public class UsageRecorder {
 		return recommendationId;
 	}
 
+	/**
+	 * 기간 안 날짜 재배치 답 하나. 티켓(옮기기 · 맞바꾸기)마다 한 줄.
+	 *
+	 * <p>이 제안은 사용자가 여는 것이 아니라 <b>진단 화면이 뜰 때마다 저절로 받아 온다.</b>
+	 * 그래서 "뜬 티켓 수"는 PLACE OFF의 시트 열림보다 훨씬 헤프게 쌓이고, 수락률도 그만큼 낮게 나온다 —
+	 * 두 수락률을 나란히 견주지 않는다.
+	 */
+	public String rescheduleShown(String region, SlotRescheduleResponse response) {
+		String recommendationId = newId();
+		guard(() -> {
+			Instant now = now();
+			List<UsageEvent> rows = new ArrayList<>();
+			for (SlotRescheduleResponse.Suggestion s : response.suggestions()) {
+				if (s.move() != null) {
+					rows.add(UsageEvent.rescheduleShown(now, region, recommendationId, s.placeId(),
+							UsageEvent.RESCHEDULE_MOVE, s.move().gain(), s.move().toDay() - s.day()));
+				}
+				if (s.swap() != null) {
+					rows.add(UsageEvent.rescheduleShown(now, region, recommendationId, s.placeId(),
+							UsageEvent.RESCHEDULE_SWAP, s.swap().netGain(), s.swap().toDay() - s.day()));
+				}
+			}
+			repository.saveAll(rows);
+		});
+		return recommendationId;
+	}
+
 	public void chatAsked(ChatStatus status) {
 		guard(() -> repository.save(UsageEvent.chatAsked(now(), status.name())));
 	}
@@ -126,6 +154,15 @@ public class UsageRecorder {
 		guard(() -> {
 			UsageEventType type = request.type();
 			if (!type.reportableByClient()) {
+				return;
+			}
+			if (type == UsageEventType.TIME_OFF_ACCEPTED && request.source() != null) {
+				// 재배치 수락. 그 답에 그 장소의 그 티켓이 실려 나갔을 때만 남긴다
+				if (repository.existsByRecommendationIdAndTypeAndPlaceIdAndSource(request.recommendationId(),
+						UsageEventType.TIME_OFF_OPENED, request.placeId(), request.source())) {
+					repository.save(UsageEvent.rescheduleAccepted(now(), request.recommendationId(),
+							request.placeId(), request.source()));
+				}
 				return;
 			}
 			UsageEventType opened = type == UsageEventType.PLACE_OFF_ACCEPTED
