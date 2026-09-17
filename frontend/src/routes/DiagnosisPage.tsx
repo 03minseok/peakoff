@@ -1212,7 +1212,12 @@ export function DiagnosisPage() {
 
                     return (
                     <li
-                      key={`${slot.day}-${slot.order}`}
+                      /*
+                        key에 장소 id까지 넣는다(2026-09-17). 옮기기·맞바꾸기·교체로 <b>이 자리에 다른 장소가 오면</b> 카드가
+                        새로 붙으면서 pk-pop-up(아래에서 4px 떠오름)이 한 번 돈다 — 무엇이 바뀌었는지 눈이 따라간다.
+                        자리·장소가 그대로인 카드는 key가 같아 움직이지 않는다. motion-safe라 줄인 동작 설정에서는 그냥 나타난다.
+                      */
+                      key={`${slot.place.id}-${slot.day}-${slot.order}`}
                       className="flex items-start gap-2.5 sm:items-center"
                     >
                       {/*
@@ -1254,12 +1259,13 @@ export function DiagnosisPage() {
                       </div>
 
                       {/*
-                        overflow-hidden: 배너 사진이 카드의 둥근 위 모서리에 맞춰 잘린다.
+                        overflow-hidden: 배너 사진이 카드의 둥근 위 모서리에 맞춰 잘린다. 넓은 화면은 사진이 제 모서리를 가진 썸네일이라
+                        풀어 둔다(sm:overflow-visible) — 이름 옆 느낌표의 쪽지가 위로 펴질 때 카드 윗변에 잘리지 않게.
                         좁은 화면에서는 사진이 카드 폭을 가로지르므로 안쪽 여백을 카드가 아니라
                         각 줄이 갖는다. 넓은 화면에서는 예전처럼 한 줄짜리 카드다.
                       */}
                       <div
-                        className={`${CARD} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:items-stretch sm:gap-4 sm:p-4.5`}
+                        className={`${CARD} flex min-w-0 flex-1 flex-col overflow-hidden motion-safe:animate-[pk-pop-up_240ms_var(--ease-out-quart)] sm:flex-row sm:overflow-visible sm:items-stretch sm:gap-4 sm:px-4.5 sm:py-3.5`}
                       >
                       {/*
                         사진과 그 위에 얹히는 두 표시.
@@ -1303,7 +1309,7 @@ export function DiagnosisPage() {
                         아래 여백은 오른쪽 행동 자리가 갖는다(pb-4). 진단 여부와 상관없이
                         그 자리에 늘 버튼이 서므로 한 곳에서만 여백을 준다.
                       */}
-                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3.5 sm:order-2 sm:min-h-20 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
+                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3 sm:order-2 sm:min-h-20 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-fg m-0 text-[17px] font-bold tracking-[-0.01em] sm:text-base sm:font-semibold">
                             {slot.place.name}
@@ -1313,33 +1319,15 @@ export function DiagnosisPage() {
                             이름 옆 동그라미 느낌표를 짚거나 누르면 서버 문구("성수기에는 크게 붐비는 곳")가 쪽지로 뜬다 —
                             여행 카드의 HintDot 그대로. 글자로 두면 카드마다 한 줄을 먹는데 한 번 읽으면 그만인 말이다.
                             붙일지·문장은 서버(PeakSeasonNotice)가 정하고 배지·점수·색은 그대로다.
-                            앰버(warn)인 이유는 HintDot 주석 — 회색 표시는 눌러볼 것이 있다는 사실을 말하지 못한다.
+                            색은 브랜드 틸(info) — 경고가 아니라 이 장소의 성질이라 앰버·붉은색이 아니다. 쪽지는 위로 편다:
+                            아래에는 분류·상세보기가 바로 붙어 있어 아래로 펴면 덮는다.
                           */}
-                          {slot.peakSeasonNote && <HintDot label={slot.peakSeasonNote} />}
+                          {slot.peakSeasonNote && <HintDot label={slot.peakSeasonNote} tone="info" side="top" />}
                           {isSwapped(slot.day, slot.order, slot.place.id) && (
                             <span className="bg-brand-tint text-brand-deep rounded-full px-2 py-0.5 text-[11px] font-semibold">
                               교체함
                             </span>
                           )}
-                          {(() => {
-                            const from = baselineDayOf(slot.place.id)
-                            if (from === null || from === slot.day) {
-                              return null
-                            }
-                            /* 날짜 재배치로 옮긴 칸. 되돌리기는 원안의 그 날 끝에 도로 붙인다 — 자리까지는 못 돌린다 */
-                            return (
-                              <span className="bg-brand-tint text-brand-deep inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                                {from}일차에서 옮김
-                                <button
-                                  type="button"
-                                  className="press cursor-pointer rounded-full bg-transparent p-0 text-[11px] font-semibold underline underline-offset-2"
-                                  onClick={() => moveToDay(slot.day, slot.order - 1, from)}
-                                >
-                                  되돌리기
-                                </button>
-                              </span>
-                            )
-                          })()}
                         </div>
                         {/*
                           분류와 "상세보기"가 <b>한 줄</b>에 선다. 버튼을 아래 줄로 내리면
@@ -1437,7 +1425,10 @@ export function DiagnosisPage() {
                         {(() => {
                           const s = slot.quietness === null ? undefined : suggestionOf(slot.day, slot.order)
                           const count = s ? Number(s.move !== null) + Number(s.swap !== null) : 0
-                          if (!s || count === 0) {
+                          /* 날짜 재배치로 옮긴 칸. 제안이 서던 바로 그 자리(분류·상세보기 아래)에 선다. 되돌리기는 원안의 그 날 끝에 도로 붙인다 — 자리까지는 못 돌린다 */
+                          const from = baselineDayOf(slot.place.id)
+                          const movedFrom = from !== null && from !== slot.day ? from : null
+                          if (movedFrom === null && count === 0) {
                             return null
                           }
                           const now = slot.quietness ?? 0
@@ -1448,9 +1439,21 @@ export function DiagnosisPage() {
                           const action =
                             'press border-line bg-surface text-brand-deep hover:bg-brand-tint rounded-chip w-19 flex-none cursor-pointer border py-1.5 text-center text-[12.5px] font-semibold whitespace-nowrap'
                           return (
-                            <div className="mt-1">
-                              {(
-                                <details key={slot.place.id} className="group">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                              {movedFrom !== null && (
+                                <p className="text-brand-deep m-0 flex items-center gap-1.5 py-1.5 text-[12px] leading-none font-medium">
+                                  {movedFrom}일차에서 옮김
+                                  <button
+                                    type="button"
+                                    className="press text-brand-deep cursor-pointer rounded-full bg-transparent p-0 text-[12px] font-semibold underline underline-offset-2"
+                                    onClick={() => moveToDay(slot.day, slot.order - 1, movedFrom)}
+                                  >
+                                    되돌리기
+                                  </button>
+                                </p>
+                              )}
+                              {s && count > 0 && (
+                                <details key={slot.place.id} className="group open:basis-full">
                                   <summary className="text-hint hover:text-muted flex w-fit cursor-pointer list-none items-center gap-1 py-1.5 text-[12px] leading-none font-medium [&::-webkit-details-marker]:hidden">
                                     더 여유로운 날 {count}개
                                     <ChevronDown size={14} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
@@ -1530,7 +1533,7 @@ export function DiagnosisPage() {
 
                         ⚠️ 버튼 글자를 늘릴 일이 생기면 <b>이 폭을 함께 본다.</b>
                       */}
-                      <div className="px-4 pt-3 pb-4 sm:order-3 sm:flex sm:h-20 sm:w-28 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:self-start sm:p-0">
+                      <div className="px-4 pt-2.5 pb-3.5 sm:order-3 sm:flex sm:h-20 sm:w-28 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:self-start sm:p-0">
                         {/*
                           넓은 화면에서는 배지가 사진에서 내려와 버튼 위에 선다.
                           폭을 고정(w-32)하는 이유는 배지 글자 길이가 등급마다 달라서다 —
