@@ -285,7 +285,7 @@ peakoff/
 
 **엔드포인트**: `POST /api/courses/reschedule` (본문은 `/diagnose`와 같은 `CourseDiagnosisRequest`)
 **판정**: `course/domain/SlotReschedule` · 값: `SlotRescheduleStandard` · **서비스**: `SlotRescheduleService`
-**화면**: 진단 화면 슬롯 카드 안, 눈썹 `여행 기간은 그대로` (실측 `analysis/slot-reschedule/RESULTS.md`)
+**화면**: 진단 화면 슬롯 카드 안에 **접힌 신호 한 줄** `더 여유로운 날이 있어요 ⌄`(12px · hint 톤, `<details>`). 펼치면 `여행 기간은 그대로, 이 장소의 날짜만 바꿔요` 한 줄과 `N일차로 옮기기`(날짜 · 한적도 N (+N)) · `N일차 X와 맞바꾸기`(원래 +N · 상대 −N · 합 +N — 상대의 손해도 적는다). 카드마다 펼쳐 두면 제안 있는 카드가 세 배 높이가 되어 배지가 묻혀 접었다(2026-09-17). 넓은 화면은 배지 위 · 버튼 아래 고정 (실측 `analysis/slot-reschedule/RESULTS.md`)
 
 TIME OFF가 여행 날짜를 통째로 미는 것과 달리 **여행 기간은 그대로 두고 장소 하나만 기간 안의 다른 날로** 보낸다.
 TIME OFF 카드에는 `여행 날짜를 통째로 옮겨요` 부제를 달아 둘을 가른다. 내부 기능명은 화면에 없다.
