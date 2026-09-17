@@ -294,7 +294,7 @@ export interface DiagnosedSlot {
    */
   gapMessage: string | null
   /**
-   * "성수기에는 크게 붐비는 곳이에요" — 서버가 만든 보조 문구. 해당 없으면 null.
+   * "성수기에는 크게 붐비는 곳" — 서버가 만든 보조 문구. 해당 없으면 null.
    *
    * 집중률이 장소마다 자기 최성수기를 100으로 둔 상대값이라, 규모가 큰 곳은 평소 날짜에도
    * 사람이 있을 수 있는데 화면에는 "한적"으로만 보인다. 그 자리에 <b>우리가 실제로 잰 것</b>
@@ -817,6 +817,55 @@ export type TimeOffStatus =
   | 'MARGINAL'
   /** 옮길 만하다. 화면이 개선폭을 강조해도 되는 유일한 상태 */
   | 'RECOMMENDED'
+
+/* ─────────────── 기간 안 날짜 재배치 (POST /api/courses/reschedule) ─────────────── */
+
+/**
+ * 여행 기간은 그대로 두고 장소 하나를 기간 안의 다른 날로 옮기는 제안. 진단된 칸 중 제안이 있는 칸만 온다.
+ *
+ * 날짜를 통째로 미는 {@link DateAlternatives}와 다른 상황을 푼다 — 기간이 고정인 사람.
+ * 문장(message)은 서버가 만든다. 화면은 그대로 띄우고 버튼 이름만 붙인다.
+ *
+ * ⚠️ 문턱(minGain)을 화면에 숫자로 박지 말 것 — 방향(주말에서 나가는가)마다 다르고 응답에 실려 온다.
+ */
+export interface SlotRescheduleMove {
+  toDay: number
+  toDate: string
+  quietness: number
+  gain: number
+  minGain: number
+  message: string
+}
+
+export interface SlotRescheduleSwap {
+  toDay: number
+  toDate: string
+  withOrder: number
+  withPlaceId: string
+  withPlaceName: string
+  originAfter: number
+  partnerBefore: number
+  partnerAfter: number
+  /** 두 칸 변화의 합. 이것이 문턱을 넘어야만 온다 — 한쪽만 오르는 맞바꾸기는 오지 않는다 */
+  netGain: number
+  minGain: number
+  message: string
+}
+
+export interface SlotRescheduleSuggestion {
+  day: number
+  order: number
+  placeId: string
+  quietness: number
+  move: SlotRescheduleMove | null
+  swap: SlotRescheduleSwap | null
+}
+
+export interface SlotReschedule {
+  suggestions: SlotRescheduleSuggestion[]
+  minGainLeavingWeekend: number
+  minGainOtherwise: number
+}
 
 export interface DateAlternatives {
   status: TimeOffStatus

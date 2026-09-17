@@ -36,7 +36,7 @@
 | 설문 후보군 크기 | ∞ / 8 / 5 | `CrowdSensitivity` |
 | 설문 뽑기 집중도 | 1.0 / 1.5 / 2.0 | `CrowdSensitivity` |
 | 설문 후보 Pool 원천 | 대표 관광지 100곳 | `CourseDraftService.POOL_SIZE` |
-| **대안 최소 개선폭** | **5점** | `AlternativeStandard.MIN_QUIETNESS_GAIN` |
+| **대안 최소 개선폭** | **10점** (2026-09-17, 5에서 올림 — `analysis/place-off-gain/RESULTS.md`) | `AlternativeStandard.MIN_QUIETNESS_GAIN` |
 | **대안 거리 상한** | **15km** | `AlternativeStandard.MAX_DISTANCE_KM` |
 | **이름 매칭 좌표 상한** | **2km** | `KtoCongestionProvider.MAX_LINK_DISTANCE_KM` ([7-3](#7-3-남은-근사--좌표로-잘랐다-2026-08-25)) |
 | **지자체명 뗀 조각 최소 길이** | 2자 | `PlaceNameMatcher.MIN_STRIPPED_LENGTH` |

@@ -88,6 +88,7 @@ export function TripCourseList({
   seams,
   limit,
   compact = false,
+  hintSide = 'bottom',
   onOpenCourse,
   onRemove,
   onShowAll,
@@ -105,6 +106,11 @@ export function TripCourseList({
    * 한 줄이 세 가지를 말하면 여행 이름 아래가 코스 카드들의 요약본이 된다.
    */
   compact?: boolean
+  /**
+   * 코스 이름 옆 느낌표 쪽지를 펼 방향. 마이페이지 카드는 위로 편다 — 아래로 펴면 바로 밑 코스 줄을 덮는다.
+   * 시트는 기본(아래)이다. 스크롤 상자 안이라 첫 줄에서 위로 펴면 상자 윗변에 잘린다
+   */
+  hintSide?: 'top' | 'bottom'
   onOpenCourse: (courseId: number) => void
   onRemove: (courseId: number) => void
   /** 잘린 줄을 눌렀을 때. {@code limit}을 줄 때만 쓴다 */
@@ -172,7 +178,7 @@ export function TripCourseList({
                     >
                       <span className="block truncate">{course.name}</span>
                     </button>
-                    {seam && <HintDot label={seam.text} tone={seam.tone} />}
+                    {seam && <HintDot label={seam.text} tone={seam.tone} side={hintSide} />}
                   </span>
                   {!compact && (
                     <span className="text-hint text-[12px]">

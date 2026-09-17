@@ -14,8 +14,10 @@ import com.peakoff.course.dto.CourseDiagnosisRequest;
 import com.peakoff.course.dto.CourseDiagnosisResponse;
 import com.peakoff.course.dto.CourseDraftResponse;
 import com.peakoff.course.dto.CourseRecommendRequest;
+import com.peakoff.course.dto.SlotRescheduleResponse;
 import com.peakoff.course.service.CourseDiagnosisService;
 import com.peakoff.course.service.CourseDraftService;
+import com.peakoff.course.service.SlotRescheduleService;
 import com.peakoff.global.response.ApiResponse;
 import com.peakoff.place.domain.SupportedRegion;
 
@@ -26,11 +28,14 @@ public class CourseController {
 
 	private final CourseDiagnosisService courseDiagnosisService;
 	private final CourseDraftService courseDraftService;
+	private final SlotRescheduleService slotRescheduleService;
 
 	public CourseController(
-			CourseDiagnosisService courseDiagnosisService, CourseDraftService courseDraftService) {
+			CourseDiagnosisService courseDiagnosisService, CourseDraftService courseDraftService,
+			SlotRescheduleService slotRescheduleService) {
 		this.courseDiagnosisService = courseDiagnosisService;
 		this.courseDraftService = courseDraftService;
+		this.slotRescheduleService = slotRescheduleService;
 	}
 
 	/**
@@ -51,6 +56,20 @@ public class CourseController {
 	public ApiResponse<CourseDiagnosisResponse> diagnose(
 			@Valid @RequestBody CourseDiagnosisRequest request) {
 		return ApiResponse.ok(courseDiagnosisService.diagnose(request));
+	}
+
+	@Operation(
+			summary = "기간 안 날짜 재배치 제안",
+			description = """
+					여행 기간은 그대로 두고, 장소 하나를 기간 안의 다른 날로 옮기면 얼마나 나아지는지 칸마다 제안한다.
+					옮기기(그 장소만 다른 날로)와 맞바꾸기(대상 날의 한 칸과 자리 교환) 둘을 따로 낸다.
+
+					여행 날짜를 통째로 미는 날짜 대안(/api/dates/alternatives)과 다르다 — 기간이 고정인 사람을 위한 것이다.
+					요청은 진단과 같은 코스다. 제안만 하고 적용은 화면이 사용자가 누를 때 한다.""")
+	@PostMapping("/reschedule")
+	public ApiResponse<SlotRescheduleResponse> reschedule(
+			@Valid @RequestBody CourseDiagnosisRequest request) {
+		return ApiResponse.ok(slotRescheduleService.suggest(request));
 	}
 
 	/**

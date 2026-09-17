@@ -34,6 +34,7 @@ import type {
   SocialLoginResult,
   SocialProvider,
   QuotaSummary,
+  SlotReschedule,
 } from '../types/api'
 import { rememberPlaces } from './placeCache'
 
@@ -591,6 +592,18 @@ export function diagnoseCourse(
     body: course,
     signal,
   }).then(rememberSlots)
+}
+
+/**
+ * POST /api/courses/reschedule — 여행 기간 안에서 장소 하나를 다른 날로 옮기는 제안.
+ *
+ * 진단과 같은 코스를 보낸다. 진단이 끝난 뒤에만 부른다 — 첫 코스에는 개입하지 않는다.
+ */
+export function rescheduleCourse(
+  course: CourseDiagnosisRequest,
+  signal?: AbortSignal,
+): Promise<SlotReschedule> {
+  return apiRequest<SlotReschedule>('/courses/reschedule', { method: 'POST', body: course, signal })
 }
 
 /**

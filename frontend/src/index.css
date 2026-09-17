@@ -1098,6 +1098,39 @@
   }
 }
 
+@keyframes pk-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+/*
+ * 진단 화면 장소 카드가 바뀔 때(옮기기·맞바꾸기·교체·되돌리기) — 떠나는 카드는 흐려지며 가라앉고, 새 카드는 떠오른다.
+ *
+ * 길이는 한 곳({@code DiagnosisPage}의 CARD_MOTION_MS)에서 --card-motion으로 내려온다. 사라지는 쪽이 끝나야
+ * 실제로 코스를 바꾸므로 CSS와 스크립트가 같은 숫자를 봐야 한다 — 따로 적으면 한쪽만 고쳐져 카드가 반쯤 흐려진 채 튄다.
+ *
+ * 나타날 때는 ease-out(처음 빠르고 끝이 느림). 사라질 때는 ease-in-out — ease-in(거울 곡선)으로 두었더니 1.5초 중 앞 절반 동안
+ * 불투명도가 0.96에 머물러 눌러도 반응이 없는 것처럼 보였다. 누르자마자 흐려지기 시작해야 한다.
+ * forwards: 다 흐려진 모습을 코스가 실제로 바뀔 때까지 붙들고 있는다.
+ */
+.pk-card-in {
+  animation: pk-pop-up var(--card-motion, 240ms) var(--ease-out-quart);
+}
+
+.pk-card-out {
+  animation: pk-pop-out var(--card-motion, 240ms) cubic-bezier(0.33, 0, 0.67, 1) forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-card-in,
+  .pk-card-out {
+    animation: none;
+  }
+}
+
 /*
  * 말풍선이 아래에서 올라오며 나타난다.
  *

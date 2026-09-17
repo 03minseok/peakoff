@@ -1,12 +1,18 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Alert } from './icons'
 
-/** 알아두면 되는 것(앰버)과 고쳐야 하는 것(붉은색) */
-export type HintTone = 'warn' | 'danger'
+/** 알아두면 되는 것(앰버) · 고쳐야 하는 것(붉은색) · 장소의 성질 같은 참고 정보(브랜드 틸) */
+export type HintTone = 'warn' | 'danger' | 'info'
 
 const TONE: Record<HintTone, string> = {
   warn: 'text-moderate-strong hover:text-moderate-deep',
   danger: 'text-crowded-strong hover:text-crowded-deep',
+  /*
+   * 진단 카드의 성수기 표시(2026-09-17). 경고가 아니라 참고라 앰버·붉은색 어느 쪽도 아니다.
+   * brand-deep으로 두었더니 거의 검은 녹색이라 "푸른 표시"로 읽히지 않았다 — 옆의 순서 번호 원과 같은 밝은 틸(brand)로 둔다.
+   * 글자가 아니라 선 아이콘이고 내용은 쪽지(잉크 바탕 흰 글자)가 말한다. 손을 올리면 brand-deep으로 짙어진다.
+   */
+  info: 'text-brand hover:text-brand-deep',
 }
 
 /**
@@ -44,7 +50,11 @@ const TONE: Record<HintTone, string> = {
  * hover만으로 만들면 터치 기기에서는 아무 일도 일어나지 않는다. 눌러서도 열리고,
  * 키보드 초점으로도 열리며, 바깥을 누르거나 Esc로 닫힌다.
  */
-export function HintDot({ label, tone = 'warn' }: { label: string; tone?: HintTone }) {
+/**
+ * @param side 쪽지를 아래로 펼지(기본) 위로 펼지. 카드 위쪽 이름 옆에 서면 아래로 펴도 되지만,
+ *             아래에 분류·버튼이 바로 붙어 있으면 쪽지가 그것들을 덮는다 — 그때는 위로
+ */
+export function HintDot({ label, tone = 'warn', side = 'bottom' }: { label: string; tone?: HintTone; side?: 'top' | 'bottom' }) {
   /*
    * ⚠️ <b>"짚었다"와 "눌러 붙였다"를 갈라 둔다.</b> 하나로 두면 마우스에서 고장난다 —
    * 손을 올리는 순간 열리고, 그 상태에서 누르면 토글이 <b>닫아 버린다.</b>
@@ -157,9 +167,9 @@ export function HintDot({ label, tone = 'warn' }: { label: string; tone?: HintTo
           id={id}
           role="tooltip"
           style={{ maxWidth: `${tip.maxWidth}px` }}
-          className={`bg-fg shadow-raised pointer-events-none absolute top-full z-30 mt-1.5 w-max rounded-[10px] px-2.5 py-1.5 text-[12px] leading-[1.45] font-medium text-white ${
-            tip.align === 'right' ? 'right-0' : 'left-0'
-          }`}
+          className={`bg-fg shadow-raised pointer-events-none absolute z-30 w-max rounded-[10px] px-2.5 py-1.5 text-[12px] leading-[1.45] font-medium text-white ${
+            side === 'top' ? 'bottom-full mb-0.5' : 'top-full mt-1.5'
+          } ${tip.align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {label}
         </span>

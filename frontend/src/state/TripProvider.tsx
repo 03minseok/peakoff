@@ -21,6 +21,8 @@ type TripAction =
   | { type: 'REMOVE_PLACE'; day: number; index: number }
   | { type: 'REORDER_PLACE'; day: number; from: number; to: number }
   | { type: 'REPLACE_PLACE'; day: number; index: number; placeId: string }
+  | { type: 'MOVE_TO_DAY'; day: number; index: number; toDay: number }
+  | { type: 'SWAP_SLOTS'; day: number; index: number; otherDay: number; otherIndex: number }
   | { type: 'MARK_BASELINE' }
   | {
       type: 'RESTORE'
@@ -149,6 +151,53 @@ function reducer(state: TripState, action: TripAction): TripState {
       return { ...state, days: replaceDay(state.days, action.day, next) }
     }
 
+    /**
+     * 장소 하나를 <b>여행 기간 안의 다른 날</b>로 보낸다. 원래 날은 한 칸 비고 대상 날 끝에 붙는다.
+     *
+     * <p>날짜 재배치 제안(진단 화면)이 쓴다. 여행 날짜 자체는 건드리지 않는다 — 그건 CHANGE_START_DATE다.
+     * 원안(baseline)도 그대로라 결과 화면이 "무엇을 옮겼나"를 셀 수 있다.
+     */
+    case 'MOVE_TO_DAY': {
+      const from = state.days[dayIndex(action.day)] ?? []
+      const placeId = from[action.index]
+      if (
+        placeId === undefined ||
+        action.toDay === action.day ||
+        state.days[dayIndex(action.toDay)] === undefined
+      ) {
+        return state
+      }
+      const days = state.days.map((placeIds, index) => {
+        if (index === dayIndex(action.day)) {
+          return placeIds.filter((_, i) => i !== action.index)
+        }
+        if (index === dayIndex(action.toDay)) {
+          return [...placeIds, placeId]
+        }
+        return placeIds
+      })
+      return { ...state, days }
+    }
+
+    /** 서로 다른 날의 두 칸을 맞바꾼다. 일자별 칸 수가 그대로다. */
+    case 'SWAP_SLOTS': {
+      const a = state.days[dayIndex(action.day)]?.[action.index]
+      const b = state.days[dayIndex(action.otherDay)]?.[action.otherIndex]
+      if (a === undefined || b === undefined || action.day === action.otherDay) {
+        return state
+      }
+      const days = state.days.map((placeIds, index) => {
+        if (index === dayIndex(action.day)) {
+          return placeIds.map((id, i) => (i === action.index ? b : id))
+        }
+        if (index === dayIndex(action.otherDay)) {
+          return placeIds.map((id, i) => (i === action.otherIndex ? a : id))
+        }
+        return placeIds
+      })
+      return { ...state, days }
+    }
+
     case 'MARK_BASELINE':
       // 코스 편집을 마치고 진단에 들어가는 순간 찍는다. 날짜와 장소를 함께 담는다.
       // 다시 편집하고 들어오면 그 코스가 새 원안이 된다.
@@ -212,6 +261,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
       reorderPlace: (day, from, to) => dispatch({ type: 'REORDER_PLACE', day, from, to }),
       replacePlace: (day, index, placeId) =>
         dispatch({ type: 'REPLACE_PLACE', day, index, placeId }),
+      moveToDay: (day, index, toDay) => dispatch({ type: 'MOVE_TO_DAY', day, index, toDay }),
+      swapSlots: (day, index, otherDay, otherIndex) =>
+        dispatch({ type: 'SWAP_SLOTS', day, index, otherDay, otherIndex }),
       markBaseline: () => dispatch({ type: 'MARK_BASELINE' }),
       restore: (plan, days, source, origin) =>
         dispatch({ type: 'RESTORE', plan, days, source, origin }),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { AlternativeSheet } from '../components/AlternativeSheet'
 import type { AcceptedPick } from '../components/AlternativeSheet'
@@ -12,10 +12,14 @@ import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../
 import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
-import { fetchDateAlternatives, reportUsageEvent } from '../services/api'
+import { withJosa } from '../utils/josa'
+import { ChevronDown } from '../components/icons'
+import { HintDot } from '../components/HintDot'
+
+import { fetchDateAlternatives, rescheduleCourse, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
 import { useTrip } from '../state/tripContext'
-import type { CongestionLevel, DateAlternatives, DiagnosedSlot } from '../types/api'
+import type { CongestionLevel, DateAlternatives, DiagnosedSlot, SlotReschedule } from '../types/api'
 import { recallSwapEvidence } from '../services/swapEvidence'
 import { daysBetween, formatCompactDate, formatKoreanDate, formatWeekday, today } from '../utils/date'
 
@@ -26,6 +30,13 @@ import { daysBetween, formatCompactDate, formatKoreanDate, formatWeekday, today 
  * 여행 날짜를 옮길 수 있는 폭은 보통 주말 하나를 넘지 않는다.
  */
 const DATE_SEARCH_RANGE = 3
+
+/**
+ * 장소 카드가 바뀔 때 사라지고 나타나는 길이(ms). <b>이 숫자 하나로 둘 다 정한다</b> —
+ * 사라지는 쪽이 끝난 뒤에 실제로 코스를 바꾸므로 CSS(.pk-card-in / .pk-card-out, --card-motion)와 같은 값을 봐야 한다.
+ * 천천히 하려면 이 값을 키운다. 곡선은 index.css에 있다(나타남 ease-out · 사라짐 ease-in-out).
+ */
+const CARD_MOTION_MS = 900
 
 interface SheetTarget {
   day: number
@@ -64,11 +75,38 @@ interface DateRow {
 
 export function DiagnosisPage() {
   const navigate = useNavigate()
-  const { state, replacePlace, markBaseline, changeStartDate } = useTrip()
+  const { state, replacePlace, markBaseline, changeStartDate, moveToDay, swapSlots } = useTrip()
   const plan = state.plan
 
   const [dates, setDates] = useState<DateAlternatives | null>(null)
   const [sheet, setSheet] = useState<SheetTarget | null>(null)
+  /*
+    사라지는 중인 카드들의 key. 비어 있지 않은 동안은 다른 바꾸기를 받지 않는다 — 흐려지는 카드를 또 누르면
+    이미 예약된 변경과 겹친다. 실제 변경 뒤 재진단이 도착해 새 카드가 그려질 때 비운다(아래 useEffect).
+    변경 직후에 비우면 재진단이 오기 전 한 박자 동안 옛 카드가 다시 선명해진다.
+  */
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set())
+  /*
+    제안 티켓을 펼친 카드들(cardKeyOf). &lt;details&gt;를 쓰지 않는 이유: 티켓이 카드 <b>전체 폭</b>(사진 아래부터 버튼 아래까지)을 써야 해서
+    여닫는 줄(이름 열 안)과 펼쳐지는 티켓(카드 한 줄 아래)이 DOM에서 떨어져 있다. key가 카드 단위라 옮기거나 교체해 카드가 바뀌면 저절로 닫힌다.
+  */
+  const [openTickets, setOpenTickets] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleTicket = (key: string) =>
+    setOpenTickets((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) {
+        next.delete(key)
+      } else {
+        next.add(key)
+      }
+      return next
+    })
+  const leaveTimer = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current)
+    }
+  }, [])
 
   /**
    * 상세를 띄운 장소. null이면 창이 닫힌 상태다.
@@ -131,6 +169,11 @@ export function DiagnosisPage() {
    * 건너뛰어져 순서가 어긋난다. 그래서 diagnosis도 여기서 미리 꺼낸다.
    */
   const diagnosis = currentDiagnosis(current)
+
+  /* 재진단이 도착하면 사라지던 카드 표시를 거둔다(새 카드는 key가 달라 pk-card-in으로 떠오른다) */
+  useEffect(() => {
+    setLeaving((prev) => (prev.size === 0 ? prev : new Set()))
+  }, [diagnosis])
 
   /*
    * 지도에 넘길 것들.
@@ -203,6 +246,36 @@ export function DiagnosisPage() {
    * 원래 날짜가 창 밖으로 나가 되돌아갈 방법이 사라진다. 원안에 고정하면 후보가 늘 같아서
    * 몇 번을 옮겨도 되돌아갈 수 있고, 개선폭도 "원안 대비"라는 하나의 기준으로 읽힌다.
    */
+  /*
+    ■ 기간 안 날짜 재배치 (2026-09-17)
+
+    TIME OFF가 여행 날짜를 통째로 미는 것과 달리, 여행 기간은 그대로 두고 장소 하나만 기간 안의
+    다른 날로 옮기는 제안이다 — "3박 4일 안에 불국사는 가고 싶다"인 사람을 위한 자리.
+
+    <p>⚠️ <b>진단이 끝난 뒤에만 부른다.</b> 첫 코스는 사용자의 의도를 존중한다 — 진단 전에 이 제안이
+    보이면 코스를 짜는 동안 시스템이 끼어드는 것이 된다. 칸이 바뀌면(옮김·교체) 다시 부른다.
+
+    <p>곁들이는 정보다. 실패하면 조용히 비운다 — 진단 화면을 막지 않는다.
+  */
+  const [reschedule, setReschedule] = useState<SlotReschedule | null>(null)
+  const diagnosisReady = current.phase === 'loaded'
+  useEffect(() => {
+    if (!plan || !diagnosisReady || visits.length === 0) {
+      setReschedule(null)
+      return
+    }
+    const controller = new AbortController()
+    rescheduleCourse(
+      { region: plan.region, startDate: plan.startDate, nights: plan.nights, slots: visits },
+      controller.signal,
+    )
+      .then(setReschedule)
+      .catch(() => setReschedule(null))
+    return () => controller.abort()
+  }, [plan, visits, diagnosisReady])
+  const suggestionOf = (day: number, order: number) =>
+    reschedule?.suggestions.find((s) => s.day === day && s.order === order) ?? null
+
   const baseDate = state.baseline?.plan.startDate ?? plan?.startDate ?? null
 
   useEffect(() => {
@@ -365,17 +438,61 @@ export function DiagnosisPage() {
       : (dates.options.find((option) => option.date === dates.bestDate) ?? null)
 
   // 원안과 같은 자리(일차·순서)에 다른 장소가 들어갔으면 교체된 것이다.
-  function isSwapped(day: number, order: number, placeId: string) {
-    const before = state.baseline?.days[day - 1]?.[order - 1]
-    return before !== undefined && before !== placeId
+  /**
+   * 원안에 없던 장소인가 — 대안·발견·근처로 <b>바꿔 넣은</b> 자리.
+   *
+   * <p>⚠️ 자리(일차·순서)가 아니라 <b>장소</b>로 본다 (2026-09-17). 날짜 재배치로 장소를 다른 날로 옮기면
+   * 뒤 칸들의 순서가 밀리는데, 자리로 견주면 바꾸지도 않은 칸에 "교체함"이 붙는다.
+   */
+  function isSwapped(_day: number, _order: number, placeId: string) {
+    return state.baseline !== null && !state.baseline.days.flat().includes(placeId)
+  }
+
+  /** 원안에서 이 장소가 있던 일차. 없으면 null. 날짜를 옮긴 칸의 칩과 되돌리기가 쓴다 */
+  function baselineDayOf(placeId: string): number | null {
+    const index = state.baseline?.days.findIndex((ids) => ids.includes(placeId)) ?? -1
+    return index >= 0 ? index + 1 : null
+  }
+
+  /**
+   * 카드 key — 장소 id · 일차 · <b>그 날 같은 장소 중 몇 번째인가</b>. 순서(order)를 넣지 않는 이유: 한 곳을 다른 날로 옮기면
+   * 같은 날 뒤 칸들의 순서가 당겨지는데, 순서가 key에 있으면 바꾸지도 않은 그 카드들까지 새로 떠오른다.
+   */
+  function cardKeyOf(day: number, order: number, placeId: string): string {
+    const before = (diagnosis?.slots ?? []).filter(
+      (other) => other.day === day && other.order < order && other.place.id === placeId,
+    ).length
+    return `${placeId}-${day}-${before}`
+  }
+
+  /**
+   * 카드를 먼저 흐리게 한 뒤(CARD_MOTION_MS) 코스를 바꾼다. 줄인 동작 설정이면 기다리지 않는다.
+   * 이미 사라지는 중이면 받지 않는다.
+   */
+  function leaveThen(keys: string[], apply: () => void) {
+    if (leaving.size > 0) {
+      return
+    }
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (reduce) {
+      apply()
+      return
+    }
+    setLeaving(new Set(keys))
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null
+      apply()
+    }, CARD_MOTION_MS)
   }
 
   function handleSelectAlternative(placeId: string, pick?: AcceptedPick) {
     if (!sheet) {
       return
     }
-    replacePlace(sheet.day, sheet.index, placeId)
+    const target = sheet
+    const leavingKey = cardKeyOf(target.day, target.index + 1, target.placeId)
     setSheet(null)
+    leaveThen([leavingKey], () => replacePlace(target.day, target.index, placeId))
     // days가 바뀌면 useDiagnosis가 다시 돌아 자동으로 재진단된다.
 
     // 관리자 통계의 수락 기록(익명). 추천 카드를 골랐을 때만 — 근처 장소는 추천이 아니다.
@@ -418,11 +535,21 @@ export function DiagnosisPage() {
    * 엉뚱한 장소를 넣는 것보다 가만히 있는 편이 안전하다.
    */
   function handleRevert(day: number, order: number) {
-    const original = state.baseline?.days[day - 1]?.[order - 1]
+    const inCourse = state.days.flat()
+    const atPosition = state.baseline?.days[day - 1]?.[order - 1]
+    /*
+      자리의 원안 장소가 날짜 재배치로 다른 날에 살아 있으면 그것을 되돌려 넣을 수 없다(두 번 들어간다).
+      그때는 코스에서 사라진 원안 장소 — 곧 이 자리에 바꿔 넣으며 밀려난 곳 — 를 되돌린다.
+    */
+    const original =
+      atPosition !== undefined && !inCourse.includes(atPosition)
+        ? atPosition
+        : state.baseline?.days.flat().find((id) => !inCourse.includes(id))
     if (original === undefined) {
       return
     }
-    replacePlace(day, order - 1, original)
+    const here = diagnosis?.slots.find((slot) => slot.day === day && slot.order === order)
+    leaveThen(here ? [cardKeyOf(day, order, here.place.id)] : [], () => replacePlace(day, order - 1, original))
   }
 
   const crowdedCount = diagnosis
@@ -1085,8 +1212,15 @@ export function DiagnosisPage() {
             부제를 날짜 쪽과 <b>같은 문형</b>으로 둔다. "OO는 그대로, 더 여유로운 XX를"이
             홈 진입 카드에서 시작해 여기 두 경로까지 이어지는 한 줄기다.
           */}
-          {/* 이름표 줄에 "코스 끝으로"를 얹는다. 줄을 따로 두면 카드가 그만큼 아래로 밀린다 */}
-          <div className="flex items-end justify-between gap-3 px-0.5">
+          {/*
+            이름표 줄에 "코스 끝으로"를 얹는다. 줄을 따로 두면 카드가 그만큼 아래로 밀린다.
+            "코스 처음으로"의 도착점(course-top)도 이 줄이 맡는다 — 빈 div로 따로 두면 부모 gap이 두 번 들어가
+            이름표와 Day 1 사이가 36px로 벌어졌다. 모바일은 이름표가 목록의 머리라 한 번 더 붙인다(12px).
+          */}
+          <div
+            id="course-top"
+            className="-mb-1.5 flex scroll-mt-20 items-end justify-between gap-3 px-0.5 sm:mb-0"
+          >
             <div className="flex min-w-0 flex-col gap-0.75">
               <span className="text-brand-deep text-[12px] font-semibold tracking-[0.04em]">
                 PLACE OFF
@@ -1106,7 +1240,6 @@ export function DiagnosisPage() {
             것이 크롬 안드로이드 도구막대 뒤로 숨는 문제를 겪고 하단 이동 막대를 걷어냈다
             (CLAUDE.md 모바일 규칙). 같은 함정을 다시 팔 이유가 없다.
           */}
-          <div id="course-top" className="scroll-mt-20" />
           {Array.from({ length: diagnosis.days }, (_, index) => index + 1).map((day) => {
             const daySlots = diagnosis.slots.filter((slot) => slot.day === day)
             if (daySlots.length === 0) {
@@ -1156,7 +1289,12 @@ export function DiagnosisPage() {
 
                     return (
                     <li
-                      key={`${slot.day}-${slot.order}`}
+                      /*
+                        key = 장소 id · 일차 · 같은 날 같은 장소 중 몇 번째(cardKeyOf). 옮기기·맞바꾸기·교체로 <b>이 날에 다른 장소가 오면</b>
+                        카드가 새로 붙으면서 .pk-card-in이 한 번 돈다 — 무엇이 바뀌었는지 눈이 따라간다. 떠나는 카드는 그 전에
+                        .pk-card-out으로 흐려진다(leaveThen). 길이는 CARD_MOTION_MS 하나. 줄인 동작 설정에서는 둘 다 없다.
+                      */
+                      key={cardKeyOf(slot.day, slot.order, slot.place.id)}
                       className="flex items-start gap-2.5 sm:items-center"
                     >
                       {/*
@@ -1198,12 +1336,14 @@ export function DiagnosisPage() {
                       </div>
 
                       {/*
-                        overflow-hidden: 배너 사진이 카드의 둥근 위 모서리에 맞춰 잘린다.
+                        overflow-hidden: 배너 사진이 카드의 둥근 위 모서리에 맞춰 잘린다. 넓은 화면은 사진이 제 모서리를 가진 썸네일이라
+                        풀어 둔다(sm:overflow-visible) — 이름 옆 느낌표의 쪽지가 위로 펴질 때 카드 윗변에 잘리지 않게.
                         좁은 화면에서는 사진이 카드 폭을 가로지르므로 안쪽 여백을 카드가 아니라
                         각 줄이 갖는다. 넓은 화면에서는 예전처럼 한 줄짜리 카드다.
                       */}
                       <div
-                        className={`${CARD} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:items-center sm:gap-4 sm:p-4.5`}
+                        style={{ '--card-motion': `${CARD_MOTION_MS}ms` } as React.CSSProperties}
+                        className={`${CARD} ${leaving.has(cardKeyOf(slot.day, slot.order, slot.place.id)) ? 'pk-card-out' : 'pk-card-in'} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:flex-wrap sm:overflow-visible sm:items-stretch sm:gap-x-4 sm:gap-y-3 sm:px-4.5 sm:py-2.5`}
                       >
                       {/*
                         사진과 그 위에 얹히는 두 표시.
@@ -1216,7 +1356,7 @@ export function DiagnosisPage() {
                         <PlaceThumbnail
                           imageUrl={slot.place.imageUrl}
                           size="banner"
-                          className="sm:order-1"
+                          className="sm:order-1 sm:mt-2 sm:self-start"
                         />
 
                         {/*
@@ -1247,11 +1387,20 @@ export function DiagnosisPage() {
                         아래 여백은 오른쪽 행동 자리가 갖는다(pb-4). 진단 여부와 상관없이
                         그 자리에 늘 버튼이 서므로 한 곳에서만 여백을 준다.
                       */}
-                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3.5 sm:order-2 sm:flex-1 sm:px-0 sm:pt-0">
+                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-2 sm:order-2 sm:min-h-20 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-fg m-0 text-[17px] font-bold tracking-[-0.01em] sm:text-base sm:font-semibold">
                             {slot.place.name}
                           </p>
+                          {/*
+                            성수기에 크게 붐비는 곳이라는 표시 (2026-09-16 → 2026-09-17 느낌표로).
+                            이름 옆 동그라미 느낌표를 짚거나 누르면 서버 문구("성수기에는 크게 붐비는 곳")가 쪽지로 뜬다 —
+                            여행 카드의 HintDot 그대로. 글자로 두면 카드마다 한 줄을 먹는데 한 번 읽으면 그만인 말이다.
+                            붙일지·문장은 서버(PeakSeasonNotice)가 정하고 배지·점수·색은 그대로다.
+                            색은 브랜드 틸(info) — 경고가 아니라 이 장소의 성질이라 앰버·붉은색이 아니다. 쪽지는 위로 편다:
+                            아래에는 분류·상세보기가 바로 붙어 있어 아래로 펴면 덮는다.
+                          */}
+                          {slot.peakSeasonNote && <HintDot label={slot.peakSeasonNote} tone="info" side="top" />}
                           {isSwapped(slot.day, slot.order, slot.place.id) && (
                             <span className="bg-brand-tint text-brand-deep rounded-full px-2 py-0.5 text-[11px] font-semibold">
                               교체함
@@ -1303,6 +1452,17 @@ export function DiagnosisPage() {
                           <p>근처 목록(밥집)은 남겨 둔다. 그쪽은 <b>서버가 침묵하는</b> 분류(예측 대상이 아님)라
                           아무 말도 서지 않는데, 방금 바꾼 자리가 조용히 비면 무슨 일이 일어난 것인지 알 수 없다.
                         */}
+                        {/*
+                          아래 두 줄(자료 없음 안내 · 성수기/제안 메타 줄)은 한 카드에 하나만 선다 — 앞은 진단 안 된 칸, 뒤는 진단된 칸.
+                          <b>자리를 미리 비워 두지 않는다</b>(2026-09-17 사용자 결정). 한때 모든 카드에 한 줄(28px)을 잡아 접힌 높이를 맞췄는데,
+                          제안이 없는 카드에 빈 줄이 남아 버튼이 떠 보였다. 없으면 아래 요소(버튼)가 그대로 당겨 올라온다 — 높이가 조금 달라도 빈칸보다 낫다.
+
+                          넓은 화면은 가운데 열에 <b>최소 높이(sm:min-h-20 = 80px = 오른쪽 열 높이)</b>를 주고 세로 가운데로 모은다 — 빈 줄이 아니라 정렬이다:
+                          메타 줄이 없는 카드는 이름·분류가 중앙에, 있는 카드는 세 줄이 중앙에 서고 높이는 같다.
+                          썸네일은 같은 축에 두되 <b>self-center가 아니라 self-start + mt-2</b>다((80 − 64) / 2 = 8px) — 제안을 펼쳐 카드가 길어질 때
+                          가운데 정렬이면 사진이 따라 내려가 어색했다. 오른쪽 열(배지·버튼)도 같은 이유로 sm:h-20에 고정한다.
+                        */}
+                        <div>
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
                           const evidence =
@@ -1322,30 +1482,190 @@ export function DiagnosisPage() {
                         })()}
 
                         {/*
-                          성수기에 크게 붐비는 곳이라는 <b>보조 문구 한 줄</b> (2026-09-16).
+                          ■ 메타 줄 — 제안 신호 (2026-09-17 정리)
 
-                          ■ 왜 이 줄이 있나
-                          집중률은 관광지마다 <b>자기 최성수기를 100으로 둔 상대값</b>이다. 그래서 큰 곳의
-                          한적도 70과 작은 곳의 한적도 70이 같은 사람 수를 뜻하지 않는다 — 성수기에 크게
-                          붐비는 곳이라면 평소에도 사람이 있을 수 있는데, 화면에는 "한적"으로만 보인다.
-                          실측에서 규모가 대형이면서 평소엔 보통·한적으로 보이는 곳이 <b>73곳</b>이었다
-                          (analysis/concentration-curve/RESULTS.md 보강 2).
+                          <b>읽는 순서는 배지 → 성수기 → 제안</b>이다. 성수기는 이 장소의 성질이라 이름 옆 느낌표(HintDot)로 올라갔고,
+                          여기 남는 것은 행동 제안 하나다. 배지보다 한 단계 옅은 hint 톤.
 
-                          ■ 그런데 "실제로는 붐빈다"고 고쳐 말하지는 않는다
-                          그날의 절대 인원 자료가 우리에게 없다. 그래서 <b>우리가 실제로 계산한 것</b>
-                          (이 장소의 예측 진폭)만 덧붙인다. 붙일지 말지는 서버가 정하고 문장도 서버가 만든다 —
-                          화면은 값이 왔는지만 본다.
+                          <p>제안 신호에 <b>개수</b>를 적는다 — 옮기기·맞바꾸기 중 서버가 보낸 것의 수. 펼치기 전에 누를지 정할 수 있다.
 
-                          ⚠️ <b>배지·점수·색을 건드리지 않는다.</b> 이 줄이 있어도 한적도 79는 한적이다.
-                          그래서 경고색을 쓰지 않고 회색으로 조용히 둔다 — 위 "자료 없음" 안내와 같은 무게다.
+                          <p>펼친 안쪽은 두 안을 <b>같은 구조</b>로 세운다: 왼쪽에 무엇을·얼마나, 오른쪽에 버튼.
+                          설명을 먼저 읽고 누르게 한다. 버튼 이름은 동사 하나 — 날짜와 상대 이름은 이미 왼쪽에 있다.
+                          숫자 중 <b>개선폭만 brand-deep</b>(틸 글자는 brand-deep이 규칙이다 — 밝은 brand는 글자로 2.2:1),
+                          나머지 숫자는 기본 글자색. 맞바꾸기의 상대 변화는 오르든 내리든 기본색으로 <b>그대로 적는다</b> —
+                          상대가 손해 보는 것을 숨기면 합만 좋아 보인다. 숫자는 전부 서버 응답의 값이고 화면은 받은 두 한적도의 차이를 적을 뿐이다.
+
+                          <p>"여행 기간은 그대로"는 기능 설명이라 펼친 안쪽에만 둔다. key를 장소 id로 둔다 — 옮기거나 맞바꾸면 같은 자리에
+                          다른 장소가 오는데 펼친 상태가 남으면 다음 제안이 저절로 열린 채 보인다.
+
                         */}
-                        {slot.peakSeasonNote && (
-                          <p className="bg-fill text-muted rounded-chip m-0 mt-1.5 w-fit px-2.5 py-1 text-[12px] leading-snug">
-                            {slot.peakSeasonNote}
-                          </p>
-                        )}
+                        {(() => {
+                          const s = slot.quietness === null ? undefined : suggestionOf(slot.day, slot.order)
+                          const count = s ? Number(s.move !== null) + Number(s.swap !== null) : 0
+                          /* 날짜 재배치로 옮긴 칸. 제안이 서던 바로 그 자리(분류·상세보기 아래)에 선다. 되돌리기는 원안의 그 날 끝에 도로 붙인다 — 자리까지는 못 돌린다 */
+                          const from = baselineDayOf(slot.place.id)
+                          const movedFrom = from !== null && from !== slot.day ? from : null
+                          if (movedFrom === null && count === 0) {
+                            return null
+                          }
+                          const key = cardKeyOf(slot.day, slot.order, slot.place.id)
+                          const open = openTickets.has(key)
+                          return (
+                            <div className="flex flex-wrap items-center gap-x-3">
+                              {movedFrom !== null && (
+                                <p className="text-brand-deep m-0 flex items-center gap-1.5 py-1.5 text-[12px] leading-none font-medium">
+                                  {movedFrom}일차에서 옮김
+                                  <button
+                                    type="button"
+                                    className="press text-brand-deep cursor-pointer rounded-full bg-transparent p-0 text-[12px] font-semibold underline underline-offset-2"
+                                    onClick={() => leaveThen([key], () => moveToDay(slot.day, slot.order - 1, movedFrom))}
+                                  >
+                                    되돌리기
+                                  </button>
+                                </p>
+                              )}
+                              {count > 0 && (
+                                <button
+                                  type="button"
+                                  aria-expanded={open}
+                                  aria-controls={`ticket-${key}`}
+                                  onClick={() => toggleTicket(key)}
+                                  className="text-hint hover:text-muted flex w-fit cursor-pointer items-center gap-1 bg-transparent p-0 py-1.5 text-[12px] leading-none font-medium whitespace-nowrap"
+                                >
+                                  더 여유로운 일정
+                                  <ChevronDown
+                                    size={14}
+                                    className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })()}
+                        </div>
 
                       </div>
+
+                      {/*
+                        ■ 제안 티켓 (2026-09-17, 사용자 시안)
+
+                        펼치면 카드 한 줄 아래에 <b>카드 전체 폭</b>으로 선다(넓은 화면 order-4 · basis-full, 카드가 flex-wrap).
+                        좁은 화면에서는 DOM 순서 그대로 이름 열과 "새로운 곳 발견하기" 사이에 선다.
+
+                        <p>한 장 = 한 안(옮기기 / 교체). 서버가 둘 다 보내면 <b>두 장이 세로로 쌓인다</b> — 그래서 한 장을 낮게 잡는다(위아래 12px).
+                        왼쪽은 이름표(TIME OFF) · 제목(무엇을) · 장소별 변화(얼마나), 절취선 오른쪽 꼬리표는 합계와 버튼.
+                        좁은 화면은 꼬리표를 둘 폭이 없어 절취선을 가로로 긋고 꼬리표를 아래 줄로 내린다.
+
+                        <p>절취선 양 끝의 홈은 카드 바탕색(surface) 원을 선 위에 반쯤 걸친 것이다 — 티켓을 오려낸 것처럼 보인다.
+                        넓은 화면은 선의 위·아래 끝, 좁은 화면은 왼·오른 끝.
+
+                        <p>숫자: 개선폭(옮기기 합계 · 원래 장소 변화 · 교체 합계)만 brand-deep, 교체 상대의 변화는 오르든 내리든 기본색으로 <b>그대로 적는다</b> —
+                        상대가 손해 보는 것을 숨기면 합만 좋아 보인다. 전부 서버 응답의 값이고 화면은 받은 두 한적도의 차이를 적을 뿐이다.
+                      */}
+                      {(() => {
+                        const key = cardKeyOf(slot.day, slot.order, slot.place.id)
+                        const s = slot.quietness === null ? undefined : suggestionOf(slot.day, slot.order)
+                        if (!s || !openTickets.has(key) || slot.quietness === null) {
+                          return null
+                        }
+                        const now = slot.quietness
+                        /* 음수는 하이픈이 아니라 마이너스 기호 — 서버 문장과 같은 모양 */
+                        const change = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `\u2212${-value}` : '0')
+                        const Ticket = ({
+                          title,
+                          columns,
+                          totalLabel,
+                          total,
+                          action,
+                          ariaLabel,
+                          onApply,
+                        }: {
+                          title: string
+                          columns: Array<{ label: string; value: string; strong: boolean }>
+                          totalLabel: string
+                          total: number
+                          action: string
+                          ariaLabel: string
+                          onApply: () => void
+                        }) => (
+                          <div className="bg-brand-tint rounded-ui flex flex-col sm:flex-row">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3">
+                              <span className="text-brand-deep text-[11px] leading-none font-semibold tracking-[0.08em]">TIME OFF</span>
+                              <p className="text-fg m-0 text-[14px] leading-snug font-bold break-keep">{title}</p>
+                              <div className={`mt-0.5 grid gap-x-4 gap-y-1 ${columns.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                                {columns.map((column) => (
+                                  <div key={column.label} className="min-w-0">
+                                    <p className="text-muted m-0 truncate text-[11.5px] leading-snug" title={column.label}>
+                                      {column.label}
+                                    </p>
+                                    <p
+                                      className={`m-0 text-[13px] leading-snug font-semibold tabular-nums ${
+                                        column.strong ? 'text-brand-deep' : 'text-fg'
+                                      }`}
+                                    >
+                                      {column.value}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                            <div className="border-brand-soft relative flex items-center justify-between gap-3 border-t border-dashed px-4 py-2.5 sm:w-36 sm:flex-none sm:flex-col sm:justify-center sm:gap-1.5 sm:border-t-0 sm:border-l sm:px-3 sm:py-3">
+                              <span className="bg-surface absolute top-0 left-0 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true" />
+                              <span className="bg-surface absolute top-0 right-0 h-3 w-3 translate-x-1/2 -translate-y-1/2 rounded-full sm:top-auto sm:right-auto sm:bottom-0 sm:left-0 sm:-translate-x-1/2 sm:translate-y-1/2" aria-hidden="true" />
+                              <div className="flex items-baseline gap-2 sm:flex-col sm:items-center sm:gap-0">
+                                <span className="text-muted text-[11px] leading-none">{totalLabel}</span>
+                                <span className="text-brand-deep text-[22px] leading-tight font-bold tabular-nums sm:text-[24px]">{change(total)}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={onApply}
+                                aria-label={ariaLabel}
+                                className="press bg-brand-deep hover:bg-fg h-9 flex-none cursor-pointer rounded-[10px] px-4 text-[13px] font-semibold whitespace-nowrap text-white sm:w-full sm:px-0"
+                              >
+                                {action}
+                              </button>
+                            </div>
+                          </div>
+                        )
+                        return (
+                          <div id={`ticket-${key}`} className="flex flex-col gap-2 px-4 pt-2 sm:order-4 sm:basis-full sm:px-0 sm:pt-0">
+                            {s.move && (
+                              <Ticket
+                                title={`${s.move.toDay}일차 · ${formatKoreanDate(s.move.toDate)}로 옮기기`}
+                                columns={[{ label: slot.place.name, value: `한적도 ${now} → ${s.move.quietness}`, strong: false }]}
+                                totalLabel="개선"
+                                total={s.move.gain}
+                                action="옮기기"
+                                ariaLabel={`${slot.place.name} ${s.move.toDay}일차로 옮기기`}
+                                onApply={() => leaveThen([key], () => moveToDay(slot.day, slot.order - 1, s.move!.toDay))}
+                              />
+                            )}
+                            {s.swap && (
+                              <Ticket
+                                title={`${s.swap.toDay}일차 ${withJosa(s.swap.withPlaceName, '과/와')} 교체하기`}
+                                columns={[
+                                  { label: slot.place.name, value: change(s.swap.originAfter - now), strong: true },
+                                  {
+                                    label: s.swap.withPlaceName,
+                                    value: change(s.swap.partnerAfter - s.swap.partnerBefore),
+                                    strong: false,
+                                  },
+                                ]}
+                                totalLabel="합계"
+                                total={s.swap.netGain}
+                                action="교체하기"
+                                ariaLabel={`${slot.place.name}을(를) ${s.swap.toDay}일차 ${s.swap.withPlaceName}과(와) 교체하기`}
+                                onApply={() =>
+                                  leaveThen(
+                                    [key, cardKeyOf(s.swap!.toDay, s.swap!.withOrder, s.swap!.withPlaceId)],
+                                    () => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1),
+                                  )
+                                }
+                              />
+                            )}
+                          </div>
+                        )
+                      })()}
 
                       {/*
                         행동 자리. 좁은 화면에서는 카드 아래를 가로지르는 버튼이고,
@@ -1365,13 +1685,16 @@ export function DiagnosisPage() {
                         <b>Pretendard가 못 뜨는 환경</b> 때문이다 — 대체 글꼴(Apple SD Gothic
                         Neo·system-ui)은 자폭이 조금씩 넓어 딱 맞춰 두면 그런 기기에서만 다시 넘친다.
 
+                        ⚠️ 2026-09-17에 "새로운 곳"으로 줄이며 w-28로 좁혔다가 글자와 함께 되돌렸다.
+
                         ⚠️ <b>폭을 고정하는 것 자체는 유지한다.</b> 버튼마다 글자 길이가 달라
                         auto로 두면 카드마다 버튼 시작점이 어긋나, 목록을 훑을 때 눈이 매번
                         다른 자리를 찾는다. 고치는 것은 "고정이냐"가 아니라 "얼마로 고정하냐"다.
 
                         ⚠️ 버튼 글자를 늘릴 일이 생기면 <b>이 폭을 함께 본다.</b>
                       */}
-                      <div className="px-4 pt-3 pb-4 sm:order-3 sm:flex sm:w-38 sm:flex-none sm:flex-col sm:items-end sm:gap-2 sm:p-0">
+                      {/* 넓은 화면의 배지와 버튼은 붙여서(gap-1.5) 80px 열 가운데에 모은다 — 위아래 끝으로 벌리면 배지가 버튼과 떨어져 짝으로 안 읽혔다 (2026-09-17) */}
+                      <div className="px-4 pt-2.5 pb-2.5 sm:order-3 sm:flex sm:h-20 sm:w-38 sm:flex-none sm:flex-col sm:items-end sm:justify-center sm:gap-1.5 sm:self-start sm:p-0">
                         {/*
                           넓은 화면에서는 배지가 사진에서 내려와 버튼 위에 선다.
                           폭을 고정(w-32)하는 이유는 배지 글자 길이가 등급마다 달라서다 —
@@ -1508,6 +1831,7 @@ export function DiagnosisPage() {
                               "더 여유로운 날"이라 여기도 꾸밈말이 필요한데, 장소에는
                               한적해진다는 약속을 걸 수 없다(위 회피 경로 주석 참고).
                               "새로운"은 <b>약속하지 않으면서 짝의 모양을 맞춘다.</b>
+
                             */
                             aria-label={`${slot.place.name} 대신 갈 만한 새로운 곳 발견하기`}
                           >
