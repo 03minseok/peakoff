@@ -906,12 +906,17 @@ export interface UsageEventReport {
 /** 서버 AdminSummary. 비율은 0~1이고 분모가 0이면 null */
 export interface AdminSummary {
   period: { days: number; since: string; eventCount: number }
+  /** 날짜별 기록 수. 기간의 모든 날이 빠짐없이 온다(없는 날은 0) */
+  daily: AdminDailyCount[]
   distribution: {
     shownCards: number
     distinctPlaces: number
     hhi: number | null
+    /** 유효 장소 수 1/HHI — 서버가 계산한다 */
+    effectivePlaces: number | null
     topShare: number | null
     topPlaces: AdminPlaceCount[]
+    byRegion: AdminRegionDistribution[]
     discoveryShare: number | null
     discoveryAccept: number | null
   }
@@ -950,6 +955,26 @@ export interface AdminSummary {
     chatAsked: number
     chatStatus: Record<string, number>
   }
+}
+
+export interface AdminDailyCount {
+  /** yyyy-MM-dd, 서버 시계(서울) 기준 */
+  date: string
+  diagnosed: number
+  shownCards: number
+  placeOffAccepted: number
+  timeOffAccepted: number
+}
+
+export interface AdminRegionDistribution {
+  region: string
+  shownCards: number
+  distinctPlaces: number
+  hhi: number | null
+  effectivePlaces: number | null
+  topShare: number | null
+  topPlace: string | null
+  accepted: number
 }
 
 export interface AdminPlaceCount {

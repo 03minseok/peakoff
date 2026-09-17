@@ -3,6 +3,8 @@ package com.peakoff.analytics.admin;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -17,12 +19,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import com.peakoff.analytics.admin.AdminSummary.Bucket;
+import com.peakoff.analytics.admin.AdminSummary.DailyCount;
 import com.peakoff.analytics.admin.AdminSummary.Diagnosis;
 import com.peakoff.analytics.admin.AdminSummary.Distribution;
 import com.peakoff.analytics.admin.AdminSummary.Period;
 import com.peakoff.analytics.admin.AdminSummary.PlaceCount;
 import com.peakoff.analytics.admin.AdminSummary.PlaceOff;
 import com.peakoff.analytics.admin.AdminSummary.RegionCoverage;
+import com.peakoff.analytics.admin.AdminSummary.RegionDistribution;
 import com.peakoff.analytics.admin.AdminSummary.TimeOff;
 import com.peakoff.analytics.admin.AdminSummary.Usage;
 import com.peakoff.analytics.domain.UsageEvent;
@@ -77,6 +81,7 @@ public class AdminSummaryService {
 
 		return new AdminSummary(
 				new Period(days, since, all.size()),
+				daily(all, days),
 				distribution(shown, acceptedCards),
 				placeOff(opened, shown, accepted, acceptedCards),
 				timeOff(byType.getOrDefault(UsageEventType.TIME_OFF_OPENED, List.of()),
@@ -85,17 +90,36 @@ public class AdminSummaryService {
 				usage(byType.getOrDefault(UsageEventType.CHAT_ASKED, List.of())));
 	}
 
+	/**
+	 * 날짜별 기록 수. <b>기간의 모든 날을 빠짐없이 세운다</b> — 기록이 없는 날을 건너뛰면
+	 * 막대가 붙어 서서 "매일 쓰였다"로 읽힌다. 날짜는 서버 시계(서울)로 가른다.
+	 */
+	private List<DailyCount> daily(List<UsageEvent> all, int days) {
+		ZoneId zone = clock.getZone();
+		LocalDate today = LocalDate.now(clock);
+		Map<LocalDate, Map<UsageEventType, Long>> byDate = all.stream()
+				.collect(Collectors.groupingBy(e -> e.occurredAt().atZone(zone).toLocalDate(),
+						Collectors.groupingBy(UsageEvent::type, Collectors.counting())));
+
+		List<DailyCount> result = new ArrayList<>();
+		for (LocalDate date = today.minusDays(days - 1L); !date.isAfter(today); date = date.plusDays(1)) {
+			Map<UsageEventType, Long> counts = byDate.getOrDefault(date, Map.of());
+			result.add(new DailyCount(date,
+					counts.getOrDefault(UsageEventType.DIAGNOSED, 0L),
+					counts.getOrDefault(UsageEventType.PLACE_OFF_SHOWN, 0L),
+					counts.getOrDefault(UsageEventType.PLACE_OFF_ACCEPTED, 0L),
+					counts.getOrDefault(UsageEventType.TIME_OFF_ACCEPTED, 0L)));
+		}
+		return result;
+	}
+
 	private Distribution distribution(List<UsageEvent> shown, List<UsageEvent> acceptedCards) {
 		Map<String, Long> countByPlace = shown.stream()
 				.collect(Collectors.groupingBy(UsageEvent::placeId, Collectors.counting()));
 		long total = shown.size();
 
-		Double hhi = total == 0 ? null : countByPlace.values().stream()
-				.mapToDouble(count -> Math.pow((double) count / total, 2))
-				.sum();
-		Double topShare = total == 0 ? null : countByPlace.values().stream()
-				.mapToDouble(count -> (double) count / total)
-				.max().orElse(0);
+		Double hhi = hhiOf(countByPlace, total);
+		Double topShare = topShareOf(countByPlace, total);
 
 		long discoveryShown = shown.stream().filter(e -> "DISCOVERY".equals(e.source())).count();
 		long discoveryAccepted = acceptedCards.stream().filter(e -> "DISCOVERY".equals(e.source())).count();
@@ -104,10 +128,37 @@ public class AdminSummaryService {
 				total,
 				countByPlace.size(),
 				hhi,
+				effectiveOf(hhi),
 				topShare,
 				topPlaces(countByPlace, total),
+				byRegion(shown, acceptedCards),
 				rate(discoveryShown, total),
 				rate(discoveryAccepted, discoveryShown));
+	}
+
+	/** 지역마다 같은 자로 다시 잰다. 노출이 많은 지역부터 */
+	private List<RegionDistribution> byRegion(List<UsageEvent> shown, List<UsageEvent> acceptedCards) {
+		Map<String, Long> acceptedByRegion = countBy(acceptedCards, UsageEvent::region);
+		Map<String, List<UsageEvent>> shownByRegion = shown.stream()
+				.filter(e -> e.region() != null)
+				.collect(Collectors.groupingBy(UsageEvent::region));
+
+		return shownByRegion.entrySet().stream()
+				.map(entry -> {
+					Map<String, Long> countByPlace = entry.getValue().stream()
+							.collect(Collectors.groupingBy(UsageEvent::placeId, Collectors.counting()));
+					long total = entry.getValue().size();
+					Double hhi = hhiOf(countByPlace, total);
+					String topPlace = countByPlace.entrySet().stream()
+							.max(Map.Entry.comparingByValue())
+							.map(top -> nameOf(top.getKey()))
+							.orElse(null);
+					return new RegionDistribution(entry.getKey(), total, countByPlace.size(), hhi,
+							effectiveOf(hhi), topShareOf(countByPlace, total), topPlace,
+							acceptedByRegion.getOrDefault(entry.getKey(), 0L));
+				})
+				.sorted(Comparator.comparingLong(RegionDistribution::shownCards).reversed())
+				.toList();
 	}
 
 	private PlaceOff placeOff(List<UsageEvent> opened, List<UsageEvent> shown, List<UsageEvent> accepted,
@@ -229,6 +280,24 @@ public class AdminSummaryService {
 
 	private static long sum(List<UsageEvent> rows, Function<UsageEvent, Integer> field) {
 		return rows.stream().map(field).filter(value -> value != null).mapToLong(Integer::longValue).sum();
+	}
+
+	/** 허핀달 지수 Σ(비율²). 노출이 없으면 null */
+	private static Double hhiOf(Map<String, Long> countByPlace, long total) {
+		return total == 0 ? null : countByPlace.values().stream()
+				.mapToDouble(count -> Math.pow((double) count / total, 2))
+				.sum();
+	}
+
+	private static Double topShareOf(Map<String, Long> countByPlace, long total) {
+		return total == 0 ? null : countByPlace.values().stream()
+				.mapToDouble(count -> (double) count / total)
+				.max().orElse(0);
+	}
+
+	/** 유효 장소 수 1/HHI. HHI가 없으면 이것도 없다 */
+	private static Double effectiveOf(Double hhi) {
+		return hhi == null || hhi == 0 ? null : 1 / hhi;
 	}
 
 	private static Double rate(long numerator, long denominator) {
