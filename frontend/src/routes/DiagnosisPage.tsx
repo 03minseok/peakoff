@@ -13,7 +13,8 @@ import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
 import { withJosa } from '../utils/josa'
-import { Alert, ChevronDown } from '../components/icons'
+import { ChevronDown } from '../components/icons'
+import { HintDot } from '../components/HintDot'
 
 import { fetchDateAlternatives, rescheduleCourse, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
@@ -1271,7 +1272,7 @@ export function DiagnosisPage() {
                         <PlaceThumbnail
                           imageUrl={slot.place.imageUrl}
                           size="banner"
-                          className="sm:order-1 sm:self-center"
+                          className="sm:order-1 sm:mt-2 sm:self-start"
                         />
 
                         {/*
@@ -1307,6 +1308,14 @@ export function DiagnosisPage() {
                           <p className="text-fg m-0 text-[17px] font-bold tracking-[-0.01em] sm:text-base sm:font-semibold">
                             {slot.place.name}
                           </p>
+                          {/*
+                            성수기에 크게 붐비는 곳이라는 표시 (2026-09-16 → 2026-09-17 느낌표로).
+                            이름 옆 동그라미 느낌표를 짚거나 누르면 서버 문구("성수기에는 크게 붐비는 곳")가 쪽지로 뜬다 —
+                            여행 카드의 HintDot 그대로. 글자로 두면 카드마다 한 줄을 먹는데 한 번 읽으면 그만인 말이다.
+                            붙일지·문장은 서버(PeakSeasonNotice)가 정하고 배지·점수·색은 그대로다.
+                            앰버(warn)인 이유는 HintDot 주석 — 회색 표시는 눌러볼 것이 있다는 사실을 말하지 못한다.
+                          */}
+                          {slot.peakSeasonNote && <HintDot label={slot.peakSeasonNote} />}
                           {isSwapped(slot.day, slot.order, slot.place.id) && (
                             <span className="bg-brand-tint text-brand-deep rounded-full px-2 py-0.5 text-[11px] font-semibold">
                               교체함
@@ -1384,7 +1393,9 @@ export function DiagnosisPage() {
 
                           넓은 화면에서는 빈 줄로 잡지 않는다(sm:min-h-0) — 카드가 한 줄짜리라 빈 줄이 이름·분류를 위로 밀어
                           아래가 휑하게 남았다. 대신 <b>가운데 열 전체에 최소 높이(sm:min-h-20 = 80px = 이름·분류·메타 줄 세 줄의 높이)</b>를 주고 세로 가운데로 모은다:
-                          메타 줄이 없는 카드는 이름·분류가 중앙에, 있는 카드는 세 줄이 중앙에 서고 높이는 같다. 썸네일도 같은 축(self-center)이다.
+                          메타 줄이 없는 카드는 이름·분류가 중앙에, 있는 카드는 세 줄이 중앙에 서고 높이는 같다.
+                          썸네일은 같은 축에 두되 <b>self-center가 아니라 self-start + mt-2</b>다((80 − 64) / 2 = 8px) — 제안을 펼쳐 카드가 길어질 때
+                          가운데 정렬이면 사진이 따라 내려가 어색했다. 오른쪽 열(배지·버튼)도 같은 이유로 sm:h-20에 고정한다.
                         */}
                         <div className="min-h-7 sm:min-h-0">
                         {(() => {
@@ -1406,14 +1417,10 @@ export function DiagnosisPage() {
                         })()}
 
                         {/*
-                          ■ 메타 줄 — 성수기 문구와 제안 신호 (2026-09-17 정리)
+                          ■ 메타 줄 — 제안 신호 (2026-09-17 정리)
 
-                          <b>읽는 순서는 배지 → 성수기 → 제안</b>이다. 성수기는 이 장소의 성질(경고)이고 제안은 행동이라 급이 다르다.
-                          예전에는 둘 다 회색 바탕 칩이라 같은 급으로 읽혔다. 그래서 칩을 걷고 글자 톤으로만 가른다 —
-                          성수기는 경고 아이콘 + muted, 제안은 한 단계 더 옅은 hint.
-
-                          <p><b>한 줄에 나란히</b> 둔다(flex-wrap). 둘을 각각 줄로 두면 둘 다 있는 카드만 두 줄이 늘어
-                          목록 높이가 들쭉날쭉해진다. 좁아서 안 들어가면 그때만 접힌다. 펼치면 제안이 줄 전체를 쓴다(open:basis-full).
+                          <b>읽는 순서는 배지 → 성수기 → 제안</b>이다. 성수기는 이 장소의 성질이라 이름 옆 느낌표(HintDot)로 올라갔고,
+                          여기 남는 것은 행동 제안 하나다. 배지보다 한 단계 옅은 hint 톤.
 
                           <p>제안 신호에 <b>개수</b>를 적는다 — 옮기기·맞바꾸기 중 서버가 보낸 것의 수. 펼치기 전에 누를지 정할 수 있다.
 
@@ -1426,13 +1433,11 @@ export function DiagnosisPage() {
                           <p>"여행 기간은 그대로"는 기능 설명이라 펼친 안쪽에만 둔다. key를 장소 id로 둔다 — 옮기거나 맞바꾸면 같은 자리에
                           다른 장소가 오는데 펼친 상태가 남으면 다음 제안이 저절로 열린 채 보인다.
 
-                          <p>성수기 문구 자체의 뜻은 서버 {@code PeakSeasonNotice}에 있다 — 붙일지·문장 모두 서버가 정하고 화면은 값이 왔는지만 본다.
-                          배지·점수·색은 건드리지 않는다(이 줄이 있어도 한적도 79는 한적이다).
                         */}
                         {(() => {
                           const s = slot.quietness === null ? undefined : suggestionOf(slot.day, slot.order)
                           const count = s ? Number(s.move !== null) + Number(s.swap !== null) : 0
-                          if (!slot.peakSeasonNote && count === 0) {
+                          if (!s || count === 0) {
                             return null
                           }
                           const now = slot.quietness ?? 0
@@ -1443,24 +1448,18 @@ export function DiagnosisPage() {
                           const action =
                             'press border-line bg-surface text-brand-deep hover:bg-brand-tint rounded-chip w-19 flex-none cursor-pointer border py-1.5 text-center text-[12.5px] font-semibold whitespace-nowrap'
                           return (
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3">
-                              {slot.peakSeasonNote && (
-                                <p className="text-muted m-0 flex items-center gap-1 py-1.5 text-[12px] leading-none">
-                                  <Alert size={13} className="flex-none" />
-                                  {slot.peakSeasonNote}
-                                </p>
-                              )}
-                              {s && count > 0 && (
-                                <details key={slot.place.id} className="group open:basis-full">
+                            <div className="mt-1">
+                              {(
+                                <details key={slot.place.id} className="group">
                                   <summary className="text-hint hover:text-muted flex w-fit cursor-pointer list-none items-center gap-1 py-1.5 text-[12px] leading-none font-medium [&::-webkit-details-marker]:hidden">
                                     더 여유로운 날 {count}개
                                     <ChevronDown size={14} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                                   </summary>
-                                  <div className="bg-bg rounded-ui mt-1 flex flex-col px-3 pt-2.5 pb-1">
-                                    <p className="text-hint m-0 pb-1 text-[11px]">여행 기간은 그대로, 이 장소의 날짜만 바꿔요</p>
+                                  <div className="bg-bg rounded-ui mt-1 flex flex-col px-3 pt-2 pb-0.5">
+                                    <p className="text-hint m-0 pb-0.5 text-[11px] leading-snug">여행 기간은 그대로, 이 장소의 날짜만 바꿔요</p>
                                     <div className="divide-line flex flex-col divide-y">
                                       {s.move && (
-                                        <div className="flex items-center justify-between gap-3 py-2">
+                                        <div className="flex items-center justify-between gap-3 py-1.5">
                                           <div className="min-w-0">
                                             <p className="text-fg m-0 text-[13px] font-semibold leading-snug">
                                               {s.move.toDay}일차 · {formatKoreanDate(s.move.toDate)}
@@ -1480,7 +1479,7 @@ export function DiagnosisPage() {
                                         </div>
                                       )}
                                       {s.swap && (
-                                        <div className="flex items-center justify-between gap-3 py-2">
+                                        <div className="flex items-center justify-between gap-3 py-1.5">
                                           <div className="min-w-0">
                                             <p className="text-fg m-0 text-[13px] font-semibold leading-snug">
                                               {s.swap.toDay}일차 {withJosa(s.swap.withPlaceName, '과/와')} 맞바꾸기
@@ -1531,7 +1530,7 @@ export function DiagnosisPage() {
 
                         ⚠️ 버튼 글자를 늘릴 일이 생기면 <b>이 폭을 함께 본다.</b>
                       */}
-                      <div className="px-4 pt-3 pb-4 sm:order-3 sm:flex sm:w-28 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:p-0">
+                      <div className="px-4 pt-3 pb-4 sm:order-3 sm:flex sm:h-20 sm:w-28 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:self-start sm:p-0">
                         {/*
                           넓은 화면에서는 배지가 사진에서 내려와 버튼 위에 선다.
                           폭을 고정(w-32)하는 이유는 배지 글자 길이가 등급마다 달라서다 —
