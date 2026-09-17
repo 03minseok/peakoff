@@ -585,6 +585,32 @@ function TimeOffPanel() {
         <span className="text-quiet-deep font-semibold">수요일</span>로 옮기면 한적도{' '}
         <span className="text-quiet-deep font-semibold">+19</span>
       </p>
+
+      {/*
+        기간 안 날짜 재배치(2026-09-17) — 여행 날짜를 못 바꾸는 사람의 길. 진단 화면 장소 카드의 티켓을 줄인 그림이다:
+        왼쪽 무엇을·얼마나, 점선 절취선, 오른쪽 개선폭. 교체는 상대의 변화도 그대로 적는다(실제 화면과 같은 규칙).
+      */}
+      <PanelStep>날짜를 못 바꾼다면 — 장소 하나만 다른 날로</PanelStep>
+      <div className="flex flex-col gap-1.5">
+        {[
+          { title: '불국사를 3일차(월)로 옮기기', detail: '한적도 20 → 71', label: '개선', total: '+51' },
+          { title: '불국사 ↔ 2일차 진평왕릉 교체', detail: '불국사 +40 · 진평왕릉 −5', label: '합계', total: '+35' },
+        ].map((ticket) => (
+          <div key={ticket.title} className="bg-brand-tint rounded-chip flex items-stretch">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-3 py-2">
+              <span className="text-brand-deep text-[9.5px] leading-none font-semibold tracking-[0.08em]">TIME OFF</span>
+              <span className="text-fg truncate text-[12px] font-semibold">{ticket.title}</span>
+              <span className="text-muted text-[11px] tabular-nums">{ticket.detail}</span>
+            </div>
+            <div className="border-brand-soft relative flex w-16 flex-none flex-col items-center justify-center border-l border-dashed">
+              <span className="bg-bg absolute top-0 left-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true" />
+              <span className="bg-bg absolute bottom-0 left-0 h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full" aria-hidden="true" />
+              <span className="text-muted text-[9.5px] leading-none">{ticket.label}</span>
+              <span className="text-brand-deep text-[15px] leading-tight font-bold tabular-nums">{ticket.total}</span>
+            </div>
+          </div>
+        ))}
+      </div>
     </Panel>
   )
 }
