@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 
 import com.peakoff.course.domain.survey.ItineraryDensity;
+import com.peakoff.place.domain.Distances;
+import com.peakoff.place.domain.Place;
 
 /**
  * 여행 기간 안에서 장소 하나를 다른 날로 옮기라고 권하기 위한 기준.
@@ -48,7 +50,30 @@ public final class SlotRescheduleStandard {
 	 */
 	public static final int DAY_CAP_FLOOR = ItineraryDensity.PACKED.maxSlotsPerDay();
 
+	/**
+	 * 옮겨 간 장소와 새 자리 앞·뒤 장소 사이의 직선거리 상한. <b>이 값 이상</b>이면 그 날·그 상대로는 권하지 않는다.
+	 *
+	 * <h3>왜 (2026-09-17 실측 → 사용자 결정, {@code analysis/slot-reschedule/RESULTS.md} 5~7절)</h3>
+	 * 한적도만 보고 권하면 하루가 한 동네에 묶인 코스에서 제안을 적용했을 때 두 날 이동거리 합이 중앙 +4.6km,
+	 * <b>+10km 넘게 느는 제안이 36.5%</b>였다(제주시·서귀포·태안 6~7할). 한적도는 날짜의 성질이고 거리는 그날 묶인 동네의 성질이라
+	 * 개선폭과 무관해(ρ −0.05) 개선폭으로는 거를 수 없다.
+	 * 이 문을 걸면 코스당 제안 4.21 → 2.78개, 남은 제안의 두 날 합 증가가 중앙 +0.2 · 최대 +38km로 준다.
+	 * 개선폭 상위 25%는 오히려 덜 걸러진다(26.4% vs 전체 33.9%) — 큰 개선이 있는 칸은 문턱을 넘는 날이 여럿이라 가까운 쪽이 남는다.
+	 *
+	 * <p>15는 새 숫자가 아니다 — 설문 코스를 만들 때 직전 칸 → 다음 칸 상한({@code CourseDraftService.MAX_HOP_KM})과 같은 값·같은 뜻이다.
+	 *
+	 * <p>⚠️ <b>필터일 뿐 점수가 아니다.</b> 고르기 전에 후보를 빼고, 남은 것 중에서는 여전히 개선폭으로만 고른다
+	 * (PLACE OFF의 15km 상한과 같은 문법).
+	 * ⚠️ 넓은 지역의 짧은 여행은 제안이 적다 — 2박3일 제주시 0.88개 · 서귀포 0.80개(코스당, 실측 모델).
+	 */
+	public static final double MAX_NEIGHBOR_KM = 15.0;
+
 	private SlotRescheduleStandard() {
+	}
+
+	/** 두 장소를 이어 붙이기에 너무 먼가 — {@link #MAX_NEIGHBOR_KM} 이상이면 참. */
+	public static boolean tooFarToJoin(Place a, Place b) {
+		return Distances.betweenKm(a, b) >= MAX_NEIGHBOR_KM;
 	}
 
 	/**

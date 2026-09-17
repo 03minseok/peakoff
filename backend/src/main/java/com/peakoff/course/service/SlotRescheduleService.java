@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.peakoff.congestion.domain.CongestionProvider;
 import com.peakoff.course.domain.SlotReschedule;
 import com.peakoff.course.domain.SlotReschedule.Candidate;
+import com.peakoff.course.domain.SlotReschedule.Stop;
 import com.peakoff.course.dto.CourseDiagnosisRequest;
 import com.peakoff.course.dto.SlotRescheduleResponse;
 import com.peakoff.place.domain.Place;
@@ -23,7 +24,7 @@ import com.peakoff.place.service.PlaceService;
  *
  * <p>입력은 진단과 같은 코스다({@link CourseDiagnosisRequest}). 화면이 이미 갖고 있는 것을 다시 받으므로
  * 새 요청 모양이 없다. 판정은 {@link SlotReschedule}이 하고, 여기서는 그 판정이 볼 표 —
- * <b>칸마다 기간 안 날짜별 한적도</b> — 를 받아 둔 예측에서 꺼내 줄 뿐이다.
+ * <b>칸마다 기간 안 날짜별 한적도</b>와 <b>일차별 경로(좌표)</b> — 를 받아 둔 예측·장소에서 꺼내 줄 뿐이다.
  *
  * <p>공사 호출이 늘지 않는다. 칸 수 × 여행 일수(최대 50 × 7)만큼 캐시를 읽는다.
  *
@@ -41,16 +42,15 @@ public class SlotRescheduleService {
 		int days = request.nights() + 1;
 		LocalDate start = request.startDate();
 
-		Map<Integer, Integer> slotsPerDay = new HashMap<>();
+		Map<Integer, List<Stop>> routeByDay = new HashMap<>();
 		Map<String, String> names = new HashMap<>();
 		Map<String, Integer> quietnessNow = new HashMap<>();
 		List<Candidate> candidates = new ArrayList<>();
 
 		for (CourseDiagnosisRequest.SlotRequest slot : request.slots()) {
-			// 예측이 없는 칸(밥집)도 그날의 일정이라 상한에는 센다. 후보는 아니다
-			slotsPerDay.merge(slot.day(), 1, Integer::sum);
-
 			Place place = placeService.getById(slot.placeId());
+			// 예측이 없는 칸(밥집)도 그날의 일정이라 칸 수 상한과 앞·뒤 거리에는 센다. 후보는 아니다
+			routeByDay.computeIfAbsent(slot.day(), day -> new ArrayList<>()).add(new Stop(slot.order(), place));
 			names.put(place.id(), place.name());
 			if (!congestionProvider.hasData(place.id())) {
 				continue;
@@ -69,7 +69,7 @@ public class SlotRescheduleService {
 			quietnessNow.put(key(slot.day(), slot.order()), byDay.get(slot.day()));
 		}
 
-		List<SlotReschedule.Suggestion> suggestions = SlotReschedule.suggest(candidates, slotsPerDay, start, days);
+		List<SlotReschedule.Suggestion> suggestions = SlotReschedule.suggest(candidates, routeByDay, start, days);
 		return SlotRescheduleResponse.of(suggestions, names::get, s -> quietnessNow.get(key(s.day(), s.order())));
 	}
 
