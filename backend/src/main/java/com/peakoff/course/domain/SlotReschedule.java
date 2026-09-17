@@ -18,8 +18,9 @@ import com.peakoff.congestion.domain.CongestionLevel;
  *   <li><b>옮기기</b>({@link Move}) — 그 장소만 다른 날로 보낸다. 원래 날은 한 칸 비고 대상 날은 한 칸 는다.
  *       그 칸의 한적도 변화만 보면 된다. 대신 하루가 너무 빡빡해지지 않게 상한({@link SlotRescheduleStandard#dayCap})을 둔다</li>
  *   <li><b>맞바꾸기</b>({@link Swap}) — 대상 날의 어느 칸과 자리를 바꾼다. 일자별 칸 수가 유지된다.
- *       ⚠️ 원래 자리가 오르는 만큼 상대 칸이 내려갈 수 있다. <b>두 칸 변화의 합</b>이 문턱을 넘을 때만 권한다 —
- *       한쪽만 보면 코스 총점이 오히려 떨어지는 맞바꾸기가 나간다</li>
+ *       ⚠️ 원래 자리가 오르는 만큼 상대 칸이 내려갈 수 있다. <b>원래 칸 자체가 문턱을 넘고, 두 칸 변화의 합도</b>
+ *       문턱을 넘을 때만 권한다 — 한쪽만 보면 코스 총점이 오히려 떨어지는 맞바꾸기가 나가고,
+ *       합만 보면 상대만 좋아지는 맞바꾸기가 이 칸에서 권해진다</li>
  * </ul>
  * 둘 다 자격이면 둘 다 낸다. 어느 쪽이 나은지(일정이 느슨해지는 쪽 / 균형이 유지되는 쪽)는 사용자의 사정이라 고르지 않는다.
  *
@@ -153,13 +154,19 @@ public final class SlotReschedule {
 			if (originAfter == null || partnerAfter == null) {
 				continue;
 			}
-			int originGain = originAfter - origin.quietness();
-			if (originGain <= 0) {
-				continue;   // 카드가 붙는 칸 자체는 올라야 한다 — 상대만 좋아지는 맞바꾸기를 이 칸에서 권하지 않는다
-			}
-			int netGain = originGain + (partnerAfter - partner.quietness());
 			LocalDate toDate = dateOf(startDate, partner.day());
 			int minGain = SlotRescheduleStandard.minGainFor(fromDate, toDate);
+			int originGain = originAfter - origin.quietness();
+			if (originGain < minGain) {
+				/*
+				 * 카드가 붙는 칸 자체가 옮기기와 같은 문턱을 넘어야 한다 (2026-09-17, 사용자 결정).
+				 * 처음엔 "오르기만 하면"(> 0)이었는데, 합은 문턱을 넘지만 이 칸은 +2뿐이고 상대만 +33인
+				 * 제안이 나왔다 — 그 카드에서 "2점 오르니 바꾸라"고 권하는 셈이다. 상대가 크게 좋아지는 맞바꾸기는
+				 * 상대의 카드에서 그쪽의 이득으로 권해진다.
+				 */
+				continue;
+			}
+			int netGain = originGain + (partnerAfter - partner.quietness());
 			if (netGain < minGain) {
 				continue;
 			}

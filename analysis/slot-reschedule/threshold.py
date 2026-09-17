@@ -259,3 +259,42 @@ for t_we, t_wd in ((45, 10), (45, 15), (40, 10), (35, 35)):
         m, s = statistics.mean(x[0] for x in ms), statistics.mean(x[1] for x in ms)
         fm = sum(1 for x in ms if x[0]) / len(ms); fs = sum(1 for x in ms if x[1]) / len(ms)
         print(f'    {name:6s} 옮기기 {m:4.2f}개 (코스 {fm:5.1%}) · 맞바꾸기 {s:4.2f}개 (코스 {fs:5.1%})')
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# 맞바꾸기 — 원래 칸 자체에도 방향 문턱을 걸면 (2026-09-17 사용자 결정)
+#   전: 원래 칸 변화 > 0 AND 합 ≥ 문턱
+#   후: 원래 칸 변화 ≥ 문턱 AND 합 ≥ 문턱   (문턱 = 원래 칸이 옮겨 가는 방향의 값, 45/15)
+# ─────────────────────────────────────────────────────────────────────────
+def swaps_b(c, t_we, t_wd, origin_gate):
+    slots, days, trip = c['slots'], c['days'], c['trip']
+    thr = lambda a, b: t_we if (sat_sun(trip[a]) and not sat_sun(trip[b])) else t_wd
+    n = 0; sizes = []
+    for i, (di, qi) in enumerate(slots):
+        cur = qi[di]
+        if cur >= QUIET:
+            continue
+        best = None
+        for dj, qj in slots:
+            if dj == di:
+                continue
+            gi = qi[dj] - cur
+            t = thr(di, dj)
+            if gi <= 0 or (origin_gate and gi < t):
+                continue
+            net = gi + (qj[di] - qj[dj])
+            if net >= t and (best is None or net > best[0]):
+                best = (net, gi)
+        if best:
+            n += 1; sizes.append(best)
+    return n, sizes
+
+
+print('\n■ 맞바꾸기 — 원래 칸에도 방향 문턱을 걸면 (B2 = 45/15)')
+for label, rows in groups:
+    a = [swaps_b(c, 45, 15, False) for c in rows]
+    b = [swaps_b(c, 45, 15, True) for c in rows]
+    ga = [g for _, s in a for _, g in s]; gb = [g for _, s in b for _, g in s]
+    print(f'  {label:6s} 코스당 {statistics.mean(x[0] for x in a):4.2f} → {statistics.mean(x[0] for x in b):4.2f}개 · '
+          f'원래 칸 이득 중앙 {statistics.median(ga) if ga else 0:.0f} → {statistics.median(gb) if gb else 0:.0f} · '
+          f'원래 칸 이득 15 미만인 제안 {sum(1 for g in ga if g < 15) / max(len(ga), 1):.1%} → {sum(1 for g in gb if g < 15) / max(len(gb), 1):.1%}')

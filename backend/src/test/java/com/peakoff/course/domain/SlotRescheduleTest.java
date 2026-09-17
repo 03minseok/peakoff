@@ -101,14 +101,24 @@ class SlotRescheduleTest {
 	}
 
 	@Test
-	@DisplayName("맞바꾸기 — 합이 커도 카드가 붙는 칸 자체가 안 오르면 권하지 않는다")
-	void swapRequiresOriginToImprove() {
-		Candidate origin = at(1, 1, "A", Map.of(1, 30, 2, 30));    // 옮겨도 그대로
-		Candidate partner = at(2, 1, "B", Map.of(1, 90, 2, 10));   // 상대만 +80
+	@DisplayName("맞바꾸기 — 합이 커도 카드가 붙는 칸 자체가 문턱을 못 넘으면 권하지 않는다")
+	void swapRequiresOriginToClearThreshold() {
+		// 월·화·수(전부 평일, 문턱 15). A는 화→월 +7뿐인데 상대 B가 월→화 +50이라 합은 57
+		LocalDate mon = LocalDate.of(2026, 9, 21);
+		Candidate origin = at(2, 1, "A", Map.of(1, 27, 2, 20));
+		Candidate partner = at(1, 1, "B", Map.of(1, 10, 2, 60));
 
-		List<Suggestion> out = SlotReschedule.suggest(List.of(origin, partner), perDay(3, 3, 3), FRI, DAYS);
+		List<Suggestion> out = SlotReschedule.suggest(List.of(origin, partner), perDay(3, 3, 3), mon, DAYS);
 
+		// A의 카드에는 서지 않고, B의 카드에는 B 자신의 이득(+50 ≥ 15)으로 선다
 		assertThat(out.stream().filter(o -> o.placeId().equals("a")).findFirst()).isEmpty();
+		assertThat(out.stream().filter(o -> o.placeId().equals("b")).findFirst()).hasValueSatisfying(b ->
+				assertThat(b.swap()).hasValueSatisfying(swap -> assertThat(swap.netGain()).isEqualTo(57)));
+
+		// 원래 칸이 정확히 문턱(15)이면 된다
+		Candidate exact = at(2, 1, "C", Map.of(1, 35, 2, 20));
+		assertThat(SlotReschedule.suggest(List.of(exact, partner), perDay(3, 3, 3), mon, DAYS).stream()
+				.filter(o -> o.placeId().equals("c")).findFirst()).hasValueSatisfying(c -> assertThat(c.swap()).isPresent());
 	}
 
 	@Test
