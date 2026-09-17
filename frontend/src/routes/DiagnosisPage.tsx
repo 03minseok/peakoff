@@ -1271,7 +1271,7 @@ export function DiagnosisPage() {
                         <PlaceThumbnail
                           imageUrl={slot.place.imageUrl}
                           size="banner"
-                          className="sm:order-1 sm:self-start"
+                          className="sm:order-1 sm:self-center"
                         />
 
                         {/*
@@ -1302,7 +1302,7 @@ export function DiagnosisPage() {
                         아래 여백은 오른쪽 행동 자리가 갖는다(pb-4). 진단 여부와 상관없이
                         그 자리에 늘 버튼이 서므로 한 곳에서만 여백을 준다.
                       */}
-                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3.5 sm:order-2 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
+                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3.5 sm:order-2 sm:min-h-20 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-fg m-0 text-[17px] font-bold tracking-[-0.01em] sm:text-base sm:font-semibold">
                             {slot.place.name}
@@ -1379,10 +1379,14 @@ export function DiagnosisPage() {
                         */}
                         {/*
                           아래 두 줄(자료 없음 안내 · 성수기/제안 메타 줄)은 한 카드에 하나만 선다 — 앞은 진단 안 된 칸, 뒤는 진단된 칸.
-                          그 자리를 <b>늘 한 줄 높이(min-h-7 = 28px, 메타 줄의 mt-1 + 24px과 같다)로 잡아 둔다</b>.
+                          좁은 화면에서는 그 자리를 <b>늘 한 줄 높이(min-h-7 = 28px, 메타 줄의 mt-1 + 24px과 같다)로 잡아 둔다</b>.
                           아무것도 없는 카드만 이 줄만큼 짧으면 목록 높이가 들쭉날쭉해진다(390px 실측 296 vs 328).
+
+                          넓은 화면에서는 빈 줄로 잡지 않는다(sm:min-h-0) — 카드가 한 줄짜리라 빈 줄이 이름·분류를 위로 밀어
+                          아래가 휑하게 남았다. 대신 <b>가운데 열 전체에 최소 높이(sm:min-h-20 = 80px = 이름·분류·메타 줄 세 줄의 높이)</b>를 주고 세로 가운데로 모은다:
+                          메타 줄이 없는 카드는 이름·분류가 중앙에, 있는 카드는 세 줄이 중앙에 서고 높이는 같다. 썸네일도 같은 축(self-center)이다.
                         */}
-                        <div className="min-h-7">
+                        <div className="min-h-7 sm:min-h-0">
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
                           const evidence =
