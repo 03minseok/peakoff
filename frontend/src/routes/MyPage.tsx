@@ -1516,6 +1516,7 @@ export function MyPage() {
                             seams={seams}
                             limit={TRIP_CARD_COURSES}
                             compact
+                            hintSide="top"
                             onOpenCourse={(courseId) => setOpened(courseId)}
                             onRemove={(courseId) => void handleRemoveFromTrip(trip.id, courseId)}
                             onShowAll={() => setDetailTripId(trip.id)}

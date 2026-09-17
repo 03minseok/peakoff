@@ -168,7 +168,7 @@ export function HintDot({ label, tone = 'warn', side = 'bottom' }: { label: stri
           role="tooltip"
           style={{ maxWidth: `${tip.maxWidth}px` }}
           className={`bg-fg shadow-raised pointer-events-none absolute z-30 w-max rounded-[10px] px-2.5 py-1.5 text-[12px] leading-[1.45] font-medium text-white ${
-            side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+            side === 'top' ? 'bottom-full mb-0.5' : 'top-full mt-1.5'
           } ${tip.align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {label}

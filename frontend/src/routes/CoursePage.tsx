@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { CourseMap } from '../components/CourseMap'
+import { PlaceDetailSheet } from '../components/PlaceDetailSheet'
 import { useDragSort } from '../hooks/useDragSort'
 import { CARD, CHIP_BUTTON, NOTICE, PRIMARY_BUTTON, TEXT_INPUT } from '../components/styles'
 import { ApiRequestError, fetchPlaces } from '../services/api'
@@ -206,6 +207,8 @@ export function CoursePage() {
   const [places, setPlaces] = useState<Place[]>([])
   const [load, setLoad] = useState<LoadState>({ phase: 'loading' })
   const [currentDay, setCurrentDay] = useState(1)
+  /* 이름을 눌러 연 장소 상세. 진단 전이라 한적도는 넘기지 않는다(편집 화면에 점수를 보이지 않는 규칙) */
+  const [detail, setDetail] = useState<Place | null>(null)
 
   /**
    * 검색창에 친 글자. <b>비어 있으면 검색 목록을 부르지 않는다</b> —
@@ -430,6 +433,61 @@ export function CoursePage() {
     return counts
   }, new Map())
 
+  /*
+    당일치기면 고를 일차가 없다. 탭이 하나뿐이면 누를 수 있다는 신호만 주고
+    아무것도 바뀌지 않아 오히려 헷갈린다.
+
+    일차가 늘어나면 가로로 넘칠 수 있어 이 줄만 스크롤되게 둔다.
+
+    <b>shrink-0이 없으면 넓은 화면에서 이 줄이 통째로 사라진다.</b>
+    overflow-x-auto가 이 요소를 스크롤 컨테이너로 만드는데, 플렉스 항목의
+    자동 최소 크기(min-height: auto)는 스크롤 컨테이너에 적용되지 않는다.
+    즉 0까지 눌릴 수 있다. 데스크톱에서는 오른쪽 패널 높이가 화면에 고정돼 있고
+    아래 장소 목록이 길어서, 줄어들 수 있는 유일한 항목인 이 줄이 먼저 눌렸다.
+    모바일은 높이 제한이 없어 증상이 안 보였다.
+
+    <b>overscroll-x-contain</b>: 끝까지 민 제스처가 페이지로 이어지지 않게 막는다.
+    없으면 탭을 끝까지 민 손가락이 그대로 화면 전체를 옆으로 민다 — 홈의 주간 예보
+    띠에서 겪은 사고이고, 그쪽은 결국 가로로 미는 구조 자체를 걷어냈다.
+  */
+  function renderDayNav(visibleClass: string) {
+    return (
+      <nav
+        className={`shrink-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 ${totalDays > 1 ? visibleClass : 'hidden'}`}
+        aria-label="일차 선택"
+      >
+        {Array.from({ length: totalDays }, (_, index) => index + 1).map((day) => {
+          const count = state.days[day - 1]?.length ?? 0
+          const active = day === currentDay
+          return (
+            <button
+              key={day}
+              type="button"
+              className={`rounded-ui flex h-13 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 border-0 px-3 press ${
+                active ? 'bg-fg' : 'bg-surface shadow-rest'
+              }`}
+              aria-current={active}
+              onClick={() => setCurrentDay(day)}
+            >
+              <span
+                className={`text-sm font-semibold ${active ? 'text-white' : 'text-fg'}`}
+              >
+                Day {day}
+              </span>
+              {/* 4일 일정이면 탭이 네 개다. "비어 있음" 같은 긴 문구를 넣으면
+                  탭 폭이 좁아졌을 때 두 줄로 접혀 탭 높이를 밀어낸다. */}
+              <span
+                className={`text-[11.5px] ${active ? 'text-white/60' : 'text-hint'}`}
+              >
+                {count}곳
+              </span>
+            </button>
+          )
+        })}
+      </nav>
+    )
+  }
+
   return (
     /*
       데스크톱은 화면 높이를 꽉 채우는 앱 셸이다 — 지도가 왼쪽에 고정되고
@@ -441,13 +499,25 @@ export function CoursePage() {
     */
     // 높이 = 화면 − (헤더 3.5rem + 본문 위 2rem + 본문 아래 3rem)
     <div className="flex flex-col gap-0 lg:h-[calc(100svh-8.5rem)] lg:flex-row lg:gap-6">
-      <div className="lg:min-w-0 lg:flex-1">
+      {/*
+        좁은 화면: 일차 탭 + 지도를 한 묶음으로 위에 붙인다(sticky top-0). 스크롤하면 검색창부터 아래만
+        지도 밑으로 지나간다 — 장소를 담는 동안 지도가 화면을 떠나지 않게. 지도는 그만큼 낮게(200px) 둔다.
+        모바일 헤더는 sticky가 아니라(Layout 주석) top-0에 붙는다. 바탕을 칠해야 지나가는 목록이 비치지 않고,
+        아래 16px 띠가 목록이 묶음 밑으로 사라지는 경계를 흐린다(진단하기 막대의 위쪽 띠와 같은 방식).
+        넓은 화면은 예전 그대로 — 지도가 왼쪽 열을 채우고 일차 탭은 오른쪽 패널에 있다.
+      */}
+      <div className="bg-bg sticky top-0 z-20 flex flex-col gap-2 pt-2 lg:static lg:block lg:min-w-0 lg:flex-1 lg:bg-transparent lg:pt-0">
+        {renderDayNav('flex lg:hidden')}
         {/* 편집 중에는 현재 일차만 선으로 잇는다. 다른 날 경로까지 겹치면 읽기 어렵다. */}
         <CourseMap
           places={mapPlaces}
           routes={currentDayRoute}
           onSelect={handleSelect}
-          className="lg:h-full"
+          className="max-lg:h-[200px] lg:h-full"
+        />
+        <span
+          className="from-bg to-bg/0 pointer-events-none absolute inset-x-0 top-full h-4 bg-gradient-to-b lg:hidden"
+          aria-hidden="true"
         />
       </div>
 
@@ -464,56 +534,8 @@ export function CoursePage() {
           </p>
         </header>
 
-        {/*
-          당일치기면 고를 일차가 없다. 탭이 하나뿐이면 누를 수 있다는 신호만 주고
-          아무것도 바뀌지 않아 오히려 헷갈린다.
-
-          일차가 늘어나면 가로로 넘칠 수 있어 이 줄만 스크롤되게 둔다.
-
-          <b>shrink-0이 없으면 넓은 화면에서 이 줄이 통째로 사라진다.</b>
-          overflow-x-auto가 이 요소를 스크롤 컨테이너로 만드는데, 플렉스 항목의
-          자동 최소 크기(min-height: auto)는 스크롤 컨테이너에 적용되지 않는다.
-          즉 0까지 눌릴 수 있다. 데스크톱에서는 오른쪽 패널 높이가 화면에 고정돼 있고
-          아래 장소 목록이 길어서, 줄어들 수 있는 유일한 항목인 이 줄이 먼저 눌렸다.
-          모바일은 높이 제한이 없어 증상이 안 보였다.
-
-          <b>overscroll-x-contain</b>: 끝까지 민 제스처가 페이지로 이어지지 않게 막는다.
-          없으면 탭을 끝까지 민 손가락이 그대로 화면 전체를 옆으로 민다 — 홈의 주간 예보
-          띠에서 겪은 사고이고, 그쪽은 결국 가로로 미는 구조 자체를 걷어냈다.
-        */}
-        <nav
-          className={`shrink-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 ${totalDays > 1 ? 'flex' : 'hidden'}`}
-          aria-label="일차 선택"
-        >
-          {Array.from({ length: totalDays }, (_, index) => index + 1).map((day) => {
-            const count = state.days[day - 1]?.length ?? 0
-            const active = day === currentDay
-            return (
-              <button
-                key={day}
-                type="button"
-                className={`rounded-ui flex h-13 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 border-0 px-3 press ${
-                  active ? 'bg-fg' : 'bg-surface shadow-rest'
-                }`}
-                aria-current={active}
-                onClick={() => setCurrentDay(day)}
-              >
-                <span
-                  className={`text-sm font-semibold ${active ? 'text-white' : 'text-fg'}`}
-                >
-                  Day {day}
-                </span>
-                {/* 4일 일정이면 탭이 네 개다. "비어 있음" 같은 긴 문구를 넣으면
-                    탭 폭이 좁아졌을 때 두 줄로 접혀 탭 높이를 밀어낸다. */}
-                <span
-                  className={`text-[11.5px] ${active ? 'text-white/60' : 'text-hint'}`}
-                >
-                  {count}곳
-                </span>
-              </button>
-            )
-          })}
-        </nav>
+        {/* 넓은 화면은 일차 탭이 오른쪽 패널에 선다. 좁은 화면은 지도 위(위 sticky 묶음)에 있다 */}
+        {renderDayNav('hidden lg:flex')}
 
         {/*
           ■ 장소 추가가 코스 <b>위</b>에 선다 (2026-09-14)
@@ -617,9 +639,14 @@ export function CoursePage() {
                     className={`${CARD} flex items-center gap-2.5 px-3 py-2.75`}
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-fg truncate text-[14.5px] font-semibold">
+                      <button
+                        type="button"
+                        className="press text-fg hover:text-brand-deep min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[14.5px] font-semibold"
+                        onClick={() => setDetail(place)}
+                        aria-label={`${place.name} 상세보기`}
+                      >
                         {place.name}
-                      </span>
+                      </button>
                       <span className="text-hint text-xs">{place.categoryName}</span>
                     </div>
                     {addedCount > 0 && (
@@ -719,9 +746,18 @@ export function CoursePage() {
                       {index + 1}
                     </span>
                     <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-fg truncate text-[15px] font-semibold">
-                        {place?.name ?? placeId}
-                      </span>
+                      {place ? (
+                        <button
+                          type="button"
+                          className="press text-fg hover:text-brand-deep min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[15px] font-semibold"
+                          onClick={() => setDetail(place)}
+                          aria-label={`${place.name} 상세보기`}
+                        >
+                          {place.name}
+                        </button>
+                      ) : (
+                        <span className="text-fg truncate text-[15px] font-semibold">{placeId}</span>
+                      )}
                       <span className="text-hint text-[12.5px]">
                         {place?.categoryName ?? ''}
                       </span>
@@ -790,6 +826,16 @@ export function CoursePage() {
           </p>
         </div>
       </div>
+
+      {detail && (
+        <PlaceDetailSheet
+          placeId={detail.id}
+          placeName={detail.name}
+          categoryName={detail.categoryName}
+          imageUrl={detail.imageUrl}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </div>
   )
 }
