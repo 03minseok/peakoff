@@ -1609,18 +1609,22 @@ export function DiagnosisPage() {
                                 ))}
                               </div>
                             </div>
-                            <div className="border-brand-soft relative flex items-center justify-between gap-3 border-t border-dashed px-4 py-2.5 sm:w-36 sm:flex-none sm:flex-col sm:justify-center sm:gap-1.5 sm:border-t-0 sm:border-l sm:px-3 sm:py-3">
+                            <div className="border-brand-soft relative flex items-center justify-between gap-3 border-t border-dashed px-4 py-2 sm:w-28 sm:flex-none sm:flex-col sm:items-stretch sm:justify-between sm:gap-1 sm:border-t-0 sm:border-l sm:px-3 sm:py-3">
                               <span className="bg-surface absolute top-0 left-0 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true" />
                               <span className="bg-surface absolute top-0 right-0 h-3 w-3 translate-x-1/2 -translate-y-1/2 rounded-full sm:top-auto sm:right-auto sm:bottom-0 sm:left-0 sm:-translate-x-1/2 sm:translate-y-1/2" aria-hidden="true" />
-                              <div className="flex items-baseline gap-2 sm:flex-col sm:items-center sm:gap-0">
+                              {/*
+                                꼬리표는 왼쪽 내용보다 높아지지 않게 작게 둔다 — 티켓 높이는 왼쪽(이름표~장소별 변화)이 정하고,
+                                꼬리표는 위아래로 벌려(justify-between) 이름표는 TIME OFF 줄에, 버튼 아랫변은 변화 줄 아랫변에 맞춘다.
+                              */}
+                              <div className="flex items-baseline gap-2 sm:flex-col sm:items-center sm:gap-1">
                                 <span className="text-muted text-[11px] leading-none">{totalLabel}</span>
-                                <span className="text-brand-deep text-[22px] leading-tight font-bold tabular-nums sm:text-[24px]">{change(total)}</span>
+                                <span className="text-brand-deep text-[20px] leading-none font-bold tabular-nums">{change(total)}</span>
                               </div>
                               <button
                                 type="button"
                                 onClick={onApply}
                                 aria-label={ariaLabel}
-                                className="press bg-brand-deep hover:bg-fg h-9 flex-none cursor-pointer rounded-[10px] px-4 text-[13px] font-semibold whitespace-nowrap text-white sm:w-full sm:px-0"
+                                className="press bg-brand-deep hover:bg-fg h-8 flex-none cursor-pointer rounded-[9px] px-4 text-[12.5px] font-semibold whitespace-nowrap text-white sm:w-full sm:px-0"
                               >
                                 {action}
                               </button>
