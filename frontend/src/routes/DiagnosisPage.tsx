@@ -36,7 +36,7 @@ const DATE_SEARCH_RANGE = 3
  * 사라지는 쪽이 끝난 뒤에 실제로 코스를 바꾸므로 CSS(.pk-card-in / .pk-card-out, --card-motion)와 같은 값을 봐야 한다.
  * 천천히 하려면 이 값을 키운다. 곡선은 index.css에 있다(나타남 ease-out · 사라짐 ease-in-out).
  */
-const CARD_MOTION_MS = 1500
+const CARD_MOTION_MS = 900
 
 interface SheetTarget {
   day: number
@@ -1324,7 +1324,7 @@ export function DiagnosisPage() {
                       */}
                       <div
                         style={{ '--card-motion': `${CARD_MOTION_MS}ms` } as React.CSSProperties}
-                        className={`${CARD} ${leaving.has(cardKeyOf(slot.day, slot.order, slot.place.id)) ? 'pk-card-out' : 'pk-card-in'} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:overflow-visible sm:items-stretch sm:gap-4 sm:px-4.5 sm:py-3.5`}
+                        className={`${CARD} ${leaving.has(cardKeyOf(slot.day, slot.order, slot.place.id)) ? 'pk-card-out' : 'pk-card-in'} flex min-w-0 flex-1 flex-col overflow-hidden sm:flex-row sm:overflow-visible sm:items-stretch sm:gap-4 sm:px-4.5 sm:py-2.5`}
                       >
                       {/*
                         사진과 그 위에 얹히는 두 표시.
@@ -1368,7 +1368,7 @@ export function DiagnosisPage() {
                         아래 여백은 오른쪽 행동 자리가 갖는다(pb-4). 진단 여부와 상관없이
                         그 자리에 늘 버튼이 서므로 한 곳에서만 여백을 준다.
                       */}
-                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3 sm:order-2 sm:min-h-20 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
+                      <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-2 sm:order-2 sm:min-h-20 sm:flex-1 sm:justify-center sm:px-0 sm:pt-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-fg m-0 text-[17px] font-bold tracking-[-0.01em] sm:text-base sm:font-semibold">
                             {slot.place.name}
@@ -1435,16 +1435,15 @@ export function DiagnosisPage() {
                         */}
                         {/*
                           아래 두 줄(자료 없음 안내 · 성수기/제안 메타 줄)은 한 카드에 하나만 선다 — 앞은 진단 안 된 칸, 뒤는 진단된 칸.
-                          좁은 화면에서는 그 자리를 <b>늘 한 줄 높이(min-h-7 = 28px, 메타 줄의 mt-1 + 24px과 같다)로 잡아 둔다</b>.
-                          아무것도 없는 카드만 이 줄만큼 짧으면 목록 높이가 들쭉날쭉해진다(390px 실측 296 vs 328).
+                          <b>자리를 미리 비워 두지 않는다</b>(2026-09-17 사용자 결정). 한때 모든 카드에 한 줄(28px)을 잡아 접힌 높이를 맞췄는데,
+                          제안이 없는 카드에 빈 줄이 남아 버튼이 떠 보였다. 없으면 아래 요소(버튼)가 그대로 당겨 올라온다 — 높이가 조금 달라도 빈칸보다 낫다.
 
-                          넓은 화면에서는 빈 줄로 잡지 않는다(sm:min-h-0) — 카드가 한 줄짜리라 빈 줄이 이름·분류를 위로 밀어
-                          아래가 휑하게 남았다. 대신 <b>가운데 열 전체에 최소 높이(sm:min-h-20 = 80px = 이름·분류·메타 줄 세 줄의 높이)</b>를 주고 세로 가운데로 모은다:
+                          넓은 화면은 가운데 열에 <b>최소 높이(sm:min-h-20 = 80px = 오른쪽 열 높이)</b>를 주고 세로 가운데로 모은다 — 빈 줄이 아니라 정렬이다:
                           메타 줄이 없는 카드는 이름·분류가 중앙에, 있는 카드는 세 줄이 중앙에 서고 높이는 같다.
                           썸네일은 같은 축에 두되 <b>self-center가 아니라 self-start + mt-2</b>다((80 − 64) / 2 = 8px) — 제안을 펼쳐 카드가 길어질 때
                           가운데 정렬이면 사진이 따라 내려가 어색했다. 오른쪽 열(배지·버튼)도 같은 이유로 sm:h-20에 고정한다.
                         */}
-                        <div className="min-h-7 sm:min-h-0">
+                        <div>
                         {(() => {
                           const swapped = isSwapped(slot.day, slot.order, slot.place.id)
                           const evidence =
@@ -1498,7 +1497,7 @@ export function DiagnosisPage() {
                           const action =
                             'press border-line bg-surface text-brand-deep hover:bg-brand-tint rounded-chip w-19 flex-none cursor-pointer border py-1.5 text-center text-[12.5px] font-semibold whitespace-nowrap'
                           return (
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                            <div className="flex flex-wrap items-center gap-x-3">
                               {movedFrom !== null && (
                                 <p className="text-brand-deep m-0 flex items-center gap-1.5 py-1.5 text-[12px] leading-none font-medium">
                                   {movedFrom}일차에서 옮김
@@ -1592,15 +1591,21 @@ export function DiagnosisPage() {
                         행동 자리. 좁은 화면에서는 카드 아래를 가로지르는 버튼이고,
                         넓은 화면에서는 오른쪽 끝의 작은 버튼이다.
 
-                        ■ 폭은 <b>가장 긴 버튼 글자가 정한다</b> (w-28 → w-38 → 다시 w-28, 2026-09-17)
+                        ■ 폭은 <b>가장 긴 버튼 글자가 정한다</b> (w-28 → w-38, 2026-08-30)
 
-                        여기 서는 버튼은 셋 중 하나다 — "새로운 곳" · "가까운 곳" · "되돌리기".
-                        셋 다 {@code whitespace-nowrap}이라 <b>줄바꿈으로 도망가지 않는다.</b>
+                        여기 서는 버튼은 셋 중 하나다 — "새로운 곳 발견하기" · "가까운 곳" ·
+                        "되돌리기". 셋 다 {@code whitespace-nowrap}이라 <b>줄바꿈으로 도망가지
+                        않는다.</b> 좁으면 접히는 대신 글자가 버튼 밖으로 삐져나온다.
 
-                        "새로운 곳 발견하기"(13px에서 110px쯤) 때문에 w-38(152px)까지 넓혔다가,
-                        카드 안에서 "발견하기"는 맥락상 당연해 "새로운 곳"으로 줄이면서 되돌렸다.
-                        가장 긴 것이 다섯 자 안팎(65px쯤)이라 w-28(112px)에서 좌우 여백 24px을 빼도 20px 넘게 남는다 —
-                        <b>Pretendard가 못 뜨는 환경</b>(대체 글꼴은 자폭이 넓다)을 위한 여유다. 배지("보통 42")도 이 폭에 든다.
+                        가장 긴 "새로운 곳 발견하기"는 13px에서 한글 여덟 자 + 공백 둘이라
+                        <b>110px쯤</b> 되는데, 예전 폭 w-28(112px)에서 좌우 여백(px-3, 24px)을
+                        빼면 글자가 쓸 수 있는 자리가 88px뿐이었다. 20px 넘게 넘쳤다.
+
+                        w-38(152px)이면 글자 자리가 128px이라 17px이 남는다. 여유를 둔 이유는
+                        <b>Pretendard가 못 뜨는 환경</b> 때문이다 — 대체 글꼴(Apple SD Gothic
+                        Neo·system-ui)은 자폭이 조금씩 넓어 딱 맞춰 두면 그런 기기에서만 다시 넘친다.
+
+                        ⚠️ 2026-09-17에 "새로운 곳"으로 줄이며 w-28로 좁혔다가 글자와 함께 되돌렸다.
 
                         ⚠️ <b>폭을 고정하는 것 자체는 유지한다.</b> 버튼마다 글자 길이가 달라
                         auto로 두면 카드마다 버튼 시작점이 어긋나, 목록을 훑을 때 눈이 매번
@@ -1608,7 +1613,8 @@ export function DiagnosisPage() {
 
                         ⚠️ 버튼 글자를 늘릴 일이 생기면 <b>이 폭을 함께 본다.</b>
                       */}
-                      <div className="px-4 pt-2.5 pb-3.5 sm:order-3 sm:flex sm:h-20 sm:w-28 sm:flex-none sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:self-start sm:p-0">
+                      {/* 넓은 화면의 배지와 버튼은 붙여서(gap-1.5) 80px 열 가운데에 모은다 — 위아래 끝으로 벌리면 배지가 버튼과 떨어져 짝으로 안 읽혔다 (2026-09-17) */}
+                      <div className="px-4 pt-2.5 pb-2.5 sm:order-3 sm:flex sm:h-20 sm:w-38 sm:flex-none sm:flex-col sm:items-end sm:justify-center sm:gap-1.5 sm:self-start sm:p-0">
                         {/*
                           넓은 화면에서는 배지가 사진에서 내려와 버튼 위에 선다.
                           폭을 고정(w-32)하는 이유는 배지 글자 길이가 등급마다 달라서다 —
@@ -1655,7 +1661,7 @@ export function DiagnosisPage() {
                             <b>바꿀 방법 자체가 없었다.</b> 우리가 점수를 못 매기는 것이지
                             사용자가 다른 밥집을 고르고 싶지 않은 것이 아니다.
 
-                            문구가 "새로운 곳"이 아니라 "가까운 곳"인 이유: 열리는 것이
+                            문구가 "새로운 곳 발견하기"가 아니라 "가까운 곳"인 이유: 열리는 것이
                             추천 목록이 아니다. 같은 분류에서 가까운 순으로 늘어놓을 뿐이고,
                             어디가 더 나은지는 말하지 않는다. 버튼 이름이 그 차이를 미리 알린다.
 
@@ -1665,7 +1671,7 @@ export function DiagnosisPage() {
                           <button
                             type="button"
                             /*
-                              ⚠️ hover에서 <b>틸이 되지 않는다.</b> 옆의 "새로운 곳"이
+                              ⚠️ hover에서 <b>틸이 되지 않는다.</b> 옆의 "새로운 곳 발견하기"가
                               브랜드 테두리로 서 있어서, 이쪽이 hover에서 틸이 되면
                               <b>손을 올린 순간 그 버튼의 평상시 모습</b>이 되어 둘이 섞인다.
                               조용한 버튼의 hover는 색이 아니라 <b>바탕</b>이 맡는다 —
@@ -1746,12 +1752,10 @@ export function DiagnosisPage() {
                               한적해진다는 약속을 걸 수 없다(위 회피 경로 주석 참고).
                               "새로운"은 <b>약속하지 않으면서 짝의 모양을 맞춘다.</b>
 
-                              <p>화면 글자는 <b>"새로운 곳"</b>으로 줄였다(2026-09-17) — 카드 안에서 "발견하기"는 맥락상 당연하고,
-                              버튼이 짧아지면 오른쪽 열 폭이 줄어 카드들이 정돈된다. 낭독 이름(aria-label)은 "…새로운 곳 발견하기" 그대로다.
                             */
                             aria-label={`${slot.place.name} 대신 갈 만한 새로운 곳 발견하기`}
                           >
-                            새로운 곳
+                            새로운 곳 발견하기
                           </button>
                         )}
                         </div>
