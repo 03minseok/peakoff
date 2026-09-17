@@ -561,9 +561,10 @@ const CALM_BAR_SEGMENTS = 8
  *
  * <p>비율은 서버가 준 값이다(한적도 ≥ 35인 관측의 몫). 화면은 경계를 모르고 칸 수만 계산한다.
  *
- * <h3>손을 올리면 분자·분모가 보인다 (2026-09-16, 사용자 결정)</h3>
+ * <h3>손을 올리면 비율이 보인다 (2026-09-16, 사용자 결정)</h3>
  * 막대만 있으면 "왜 그 길이인가"를 알 수 없다. 이유를 적는 것이 아니라 <b>그 값 자체</b>를 보인다 —
- * "해당 기간 한적도 보통 이상 100/160". 분모는 장소×날짜 관측 수다. 서버가 분자·분모를 안 보내면(옛 응답) 말풍선이 없다.
+ * "해당 기간 한적도 보통 이상 63%". 2026-09-17부터 분자/분모(100/160) 대신 <b>서버가 준 비율</b>(calmShare)을 퍼센트로 적는다(사용자 결정) —
+ * 장소×날짜 관측 수는 읽는 사람에게 단위가 안 잡혔다. 화면은 반올림만 한다.
  * 쪽지는 막대 <b>위</b>에 뜬다 — 아래에 두면 카드 하단의 "코스 발견하기 →" 줄을 가린다(2026-09-16).
  *
  * <h3>쪽지는 여행 카드의 느낌표({@code HintDot})와 같은 생김새다</h3>
@@ -575,7 +576,7 @@ const CALM_BAR_SEGMENTS = 8
  * 잘렸다(2026-09-16). 그래서 포털로 몸통에 붙이고 막대의 화면 좌표를 재어 {@code fixed}로 놓는다.
  * 스크롤·창 크기 변경 때 다시 잰다 — 대화창이 밀리면 쪽지도 따라간다.
  */
-function CalmBar({ share, calm, observed }: { share: number; calm: number | null; observed: number | null }) {
+function CalmBar({ share }: { share: number }) {
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const open = hovered || pinned
@@ -585,8 +586,7 @@ function CalmBar({ share, calm, observed }: { share: number; calm: number | null
   const [pos, setPos] = useState<{ bottom: number; left?: number; right?: number; maxWidth: number } | null>(null)
 
   const filled = Math.round((Math.min(Math.max(share, 0), 100) / 100) * CALM_BAR_SEGMENTS)
-  const detail =
-    calm !== null && observed !== null ? `해당 기간 한적도 보통 이상 ${calm}/${observed}` : null
+  const detail = `해당 기간 한적도 보통 이상 ${Math.round(share)}%`
   const label = `그 기간 붐비지 않을 것으로 예측된 날의 비율, ${CALM_BAR_SEGMENTS}칸 중 ${filled}칸${
     detail ? `. ${detail}` : ''
   }`
@@ -832,11 +832,7 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
             <div className="flex items-center justify-between gap-3">
               <span className="text-fg text-[14.5px] font-semibold tracking-[-0.01em]">{card.regionName}</span>
               {card.calmShare !== null && (
-                <CalmBar
-                  share={card.calmShare}
-                  calm={card.calmObservations ?? null}
-                  observed={card.observations ?? null}
-                />
+                <CalmBar share={card.calmShare} />
               )}
             </div>
             {card.line && (

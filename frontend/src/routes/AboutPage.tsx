@@ -574,17 +574,51 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 function TimeOffPanel() {
   return (
-    <Panel title="고른 날짜 앞뒤 3일 비교">
+    <Panel title="여행 날짜를 옮기기">
+      {/* 방법 1 — 여행 날짜를 통째로. 설명 두 줄 → 그림 → 결과 한 줄 (2026-09-17, 사용자 원고) */}
+      <p className="text-muted m-0 -mt-1 text-[12px] leading-[1.6] break-keep">
+        고른 날짜 앞뒤 3일의 한적도를 비교해요. 장소는 그대로 두고 코스 전체가 함께 움직여요.
+      </p>
       <DateStrip />
       {/*
         ⚠️ "수로 옮기면"이라 적었다가 고쳤다 — <b>'水路'로도 읽힌다.</b>
         요일 한 글자에 조사가 붙으면 뜻이 갈리므로 여기서는 풀어 쓴다.
       */}
       <p className="text-muted m-0 text-[12px] break-keep">
-        <span className="text-crowded-deep font-semibold">토요일</span> 대신{' '}
         <span className="text-quiet-deep font-semibold">수요일</span>로 옮기면 한적도{' '}
         <span className="text-quiet-deep font-semibold">+19</span>
       </p>
+
+      {/*
+        방법 2 — 기간 안 날짜 재배치. 진단 화면 장소 카드의 티켓을 줄인 그림이다:
+        왼쪽 무엇을·얼마나, 점선 절취선, 오른쪽 개선폭. 맞바꾸기는 상대의 변화도 그대로 적는다(실제 화면과 같은 규칙).
+      */}
+      <div className="border-line/70 flex flex-col gap-1.5 border-t pt-3">
+        <p className="text-hint m-0 text-[11px] font-semibold break-keep">여행 기간 안에서 옮기기</p>
+        <p className="text-muted m-0 text-[12px] leading-[1.6] break-keep">
+          기간은 그대로 두고, 장소의 날짜만 바꿔요. 붐비는 장소 하나를 더 여유로운 날로 보내거나, 다른 날의
+          장소와 맞바꿉니다.
+        </p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {[
+          { title: '불국사를 3일차(월)로 옮기기', detail: '한적도 20 → 71', label: '개선', total: '+51' },
+          { title: '불국사 ↔ 2일차 진평왕릉 맞바꾸기', detail: '불국사 +40 · 진평왕릉 −5', label: '합', total: '+35' },
+        ].map((ticket) => (
+          <div key={ticket.title} className="bg-brand-tint rounded-chip flex items-stretch">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-3 py-2">
+              <span className="text-fg truncate text-[12px] font-semibold">{ticket.title}</span>
+              <span className="text-muted text-[11px] tabular-nums">{ticket.detail}</span>
+            </div>
+            <div className="border-brand-soft relative flex w-16 flex-none flex-col items-center justify-center border-l border-dashed">
+              <span className="bg-bg absolute top-0 left-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true" />
+              <span className="bg-bg absolute bottom-0 left-0 h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full" aria-hidden="true" />
+              <span className="text-muted text-[9.5px] leading-none">{ticket.label}</span>
+              <span className="text-brand-deep text-[15px] leading-tight font-bold tabular-nums">{ticket.total}</span>
+            </div>
+          </div>
+        ))}
+      </div>
     </Panel>
   )
 }
@@ -1142,8 +1176,8 @@ function Service() {
               cta="코스 짜고 진단해 보기"
               panel={<TimeOffPanel />}
             >
-              가고 싶은 장소는 그대로 두고, 앞뒤 날짜의 한적도를 비교해 더 여유로운 날짜를
-              제안해요. 날짜만 누르면 코스 전체가 다시 계산돼요.
+              같은 여행도 언제 가느냐에 따라 붐빔이 달라져요. 날짜를 비교해 더 여유로운 쪽을
+              찾아드립니다. 두 가지 방법이 있어요.
             </Feature>
             <Feature
               no="02"

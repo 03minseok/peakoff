@@ -1373,6 +1373,44 @@ function TimeOffSection() {
           이른 날을 고릅니다. 이미 잡아 둔 일정에서 덜 움직이는 쪽이 실행 가능성이 높습니다.
         </p>
       </div>
+
+      {/*
+        ■ 기간 안 날짜 재배치 (2026-09-17 · analysis/slot-reschedule/RESULTS.md)
+        여행 날짜를 통째로 미는 위 기능과 달리, 여행 기간은 그대로 두고 장소 하나만 기간 안의 다른 날로 보낸다.
+        값의 원천은 SlotRescheduleStandard — 여기는 설명이다.
+      */}
+      <div className={`${CARD} flex flex-col gap-2 p-4.5`}>
+        <CardHead title="여행 기간은 그대로, 장소 하나만 다른 날로" measured="스냅샷 실측 · 2026-09-17" />
+        <p className="text-brand-deep m-0 text-[17px] font-semibold tracking-[-0.01em]">
+          주말 → 평일 <Num>+45</Num>점 · 그 밖 <Num>+15</Num>점 · 앞뒤 장소 <Num>15</Num>km 안
+        </p>
+        <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
+          숙소·교통 때문에 여행 날짜를 못 바꾸는 사람을 위한 길입니다. 진단이 끝난 뒤, 붐비는 장소 카드에서{' '}
+          <strong className="text-fg font-semibold">그 장소만 기간 안의 다른 날로 옮기기</strong>와{' '}
+          <strong className="text-fg font-semibold">다른 날의 장소와 맞바꾸기</strong> 두 가지를 제안합니다.
+          새 점수는 만들지 않았습니다 — 보는 값은 같은 장소의 날짜별 한적도뿐입니다.
+        </p>
+        <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
+          <strong className="text-fg font-semibold">문턱이 방향별로 둘인 이유:</strong> 무작위 코스{' '}
+          <Num>40,000</Num>개에서 어느 문턱을 쓰든 제안의 9할이 주말 → 평일이었습니다. 문턱을 하나로 두면
+          주말이 정한 값이 되어 평일 여행자에게는 거의 뜨지 않습니다(단일 <Num>+35</Num>에서 평일만 코스{' '}
+          <Num>0.29</Num>개). <Num>+45</Num>는 "코스당 평균이 처음 <Num>2</Num>개 이하"라는 미리 정한 규칙이
+          고른 값이고, <Num>+15</Num>는 합계가 코스당 두 개 안팎이 되도록 판단으로 고른 값입니다.
+        </p>
+        <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
+          <strong className="text-fg font-semibold">맞바꾸기는 두 칸을 다 봅니다.</strong> 원래 장소가 오르는
+          만큼 상대가 내려갈 수 있어, 원래 장소의 개선폭과 두 칸 변화의 합이 모두 문턱을 넘을 때만 권합니다.
+          화면에도 상대의 변화를 숨기지 않고 그대로 적습니다.
+        </p>
+        <p className="text-muted m-0 text-[12.5px] leading-[1.7]">
+          <strong className="text-fg font-semibold">동선은 필터로만 씁니다.</strong> 한적도만 보고 권하면
+          하루가 한 동네에 묶인 코스에서 이동거리가 <Num>+10</Num>km 넘게 느는 제안이 <Num>36.5%</Num>였습니다.
+          옮겨 간 자리의 앞뒤 장소와 직선 <Num>15</Num>km 이상이면 후보에서 빼니 <Num>6.1%</Num>로 줄었고(코스당
+          제안 <Num>4.21</Num> → <Num>2.78</Num>개), 개선폭이 큰 제안은 오히려 덜 걸러졌습니다. 거리는 점수에
+          섞지 않습니다. 넓은 지역의 짧은 여행에서는 제안이 드뭅니다 — 제주시 <Num>2</Num>박 <Num>3</Num>일
+          실데이터에서 코스당 <Num>0.47</Num>개였습니다.
+        </p>
+      </div>
     </Section>
   )
 }
