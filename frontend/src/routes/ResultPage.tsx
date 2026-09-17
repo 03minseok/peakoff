@@ -65,12 +65,21 @@ function isScored(slot: DiagnosedSlot): slot is ScoredSlot {
  * 교체는 자리를 유지한 채 장소만 바꾸므로 자리 기준 비교가 성립한다.
  */
 function diffCourses(before: CourseDiagnosis, after: CourseDiagnosis): Change[] {
+  /*
+    ⚠️ <b>자리가 아니라 장소로 짝을 짓는다</b> (2026-09-17). 예전에는 (일차·순서)가 같은 칸끼리 견줬는데,
+    날짜 재배치로 장소 하나를 다른 날로 옮기면 뒤 칸들의 순서가 밀려 바꾸지도 않은 칸이 "교체"로 잡혔다.
+    바꿔 넣은 곳 = 원안에 없던 장소. 그 짝은 지금 코스에서 사라진 원안 장소를 순서대로 댄다.
+  */
+  const beforeIds = new Set(before.slots.map((slot) => slot.place.id))
+  const afterIds = new Set(after.slots.map((slot) => slot.place.id))
+  const removed = before.slots.filter((slot) => !afterIds.has(slot.place.id))
   return after.slots
-    .map((afterSlot) => {
-      const beforeSlot = before.slots.find(
-        (slot) => slot.day === afterSlot.day && slot.order === afterSlot.order,
-      )
-      if (!beforeSlot || beforeSlot.place.id === afterSlot.place.id) {
+    .filter((afterSlot) => !beforeIds.has(afterSlot.place.id))
+    .map((afterSlot, i) => {
+      const beforeSlot =
+        removed[i] ??
+        before.slots.find((slot) => slot.day === afterSlot.day && slot.order === afterSlot.order)
+      if (!beforeSlot) {
         return null
       }
       /*
@@ -90,6 +99,12 @@ function diffCourses(before: CourseDiagnosis, after: CourseDiagnosis): Change[] 
       return { day: afterSlot.day, order: afterSlot.order, before: beforeSlot, after: afterSlot, kind }
     })
     .filter((change): change is Change => change !== null)
+}
+
+/** 원안에도 있던 장소인데 <b>다른 날</b>로 옮겨진 칸 — 기간 안 날짜 재배치의 결과. */
+function rescheduledSlots(before: CourseDiagnosis, after: CourseDiagnosis): DiagnosedSlot[] {
+  const dayOf = new Map(before.slots.map((slot) => [slot.place.id, slot.day]))
+  return after.slots.filter((slot) => dayOf.has(slot.place.id) && dayOf.get(slot.place.id) !== slot.day)
 }
 
 /**
@@ -453,6 +468,7 @@ export function ResultPage() {
   const ready = beforeDiagnosis !== null && afterDiagnosis !== null
 
   const changes = ready ? diffCourses(beforeDiagnosis, afterDiagnosis) : []
+  const rescheduled = ready ? rescheduledSlots(beforeDiagnosis, afterDiagnosis) : []
 
   /**
    * 일차 수. <b>개선안을 기준으로 센다</b> — 날짜를 옮겨도 박 수는 그대로라 둘이 같지만,
@@ -617,6 +633,8 @@ export function ResultPage() {
   */
   const summary = [
     movedDate ? '날짜 이동' : null,
+    // 기간 안에서 날짜만 바꾼 칸. 장소는 그대로라 "발견"이 아니다
+    rescheduled.length > 0 ? `${rescheduled.length}곳 날짜 조정` : null,
     changes.length > 0 ? `다른 곳 ${changes.length}곳 발견` : null,
   ].filter(Boolean)
 

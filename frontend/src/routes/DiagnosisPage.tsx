@@ -12,10 +12,12 @@ import { CARD, CARD_RAISED, NOTICE, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../
 import { PEAK_BASIS_NOTE } from '../constants/copy'
 import { regionNameOf } from '../constants/regions'
 import { commonScoredDays, currentDiagnosis, toSlots, useDiagnosis } from '../hooks/useDiagnosis'
-import { fetchDateAlternatives, reportUsageEvent } from '../services/api'
+import { withJosa } from '../utils/josa'
+
+import { fetchDateAlternatives, rescheduleCourse, reportUsageEvent } from '../services/api'
 import { planKeyOf } from '../services/alternativeCache'
 import { useTrip } from '../state/tripContext'
-import type { CongestionLevel, DateAlternatives, DiagnosedSlot } from '../types/api'
+import type { CongestionLevel, DateAlternatives, DiagnosedSlot, SlotReschedule } from '../types/api'
 import { recallSwapEvidence } from '../services/swapEvidence'
 import { daysBetween, formatCompactDate, formatKoreanDate, formatWeekday, today } from '../utils/date'
 
@@ -64,7 +66,7 @@ interface DateRow {
 
 export function DiagnosisPage() {
   const navigate = useNavigate()
-  const { state, replacePlace, markBaseline, changeStartDate } = useTrip()
+  const { state, replacePlace, markBaseline, changeStartDate, moveToDay, swapSlots } = useTrip()
   const plan = state.plan
 
   const [dates, setDates] = useState<DateAlternatives | null>(null)
@@ -203,6 +205,36 @@ export function DiagnosisPage() {
    * 원래 날짜가 창 밖으로 나가 되돌아갈 방법이 사라진다. 원안에 고정하면 후보가 늘 같아서
    * 몇 번을 옮겨도 되돌아갈 수 있고, 개선폭도 "원안 대비"라는 하나의 기준으로 읽힌다.
    */
+  /*
+    ■ 기간 안 날짜 재배치 (2026-09-17)
+
+    TIME OFF가 여행 날짜를 통째로 미는 것과 달리, 여행 기간은 그대로 두고 장소 하나만 기간 안의
+    다른 날로 옮기는 제안이다 — "3박 4일 안에 불국사는 가고 싶다"인 사람을 위한 자리.
+
+    <p>⚠️ <b>진단이 끝난 뒤에만 부른다.</b> 첫 코스는 사용자의 의도를 존중한다 — 진단 전에 이 제안이
+    보이면 코스를 짜는 동안 시스템이 끼어드는 것이 된다. 칸이 바뀌면(옮김·교체) 다시 부른다.
+
+    <p>곁들이는 정보다. 실패하면 조용히 비운다 — 진단 화면을 막지 않는다.
+  */
+  const [reschedule, setReschedule] = useState<SlotReschedule | null>(null)
+  const diagnosisReady = current.phase === 'loaded'
+  useEffect(() => {
+    if (!plan || !diagnosisReady || visits.length === 0) {
+      setReschedule(null)
+      return
+    }
+    const controller = new AbortController()
+    rescheduleCourse(
+      { region: plan.region, startDate: plan.startDate, nights: plan.nights, slots: visits },
+      controller.signal,
+    )
+      .then(setReschedule)
+      .catch(() => setReschedule(null))
+    return () => controller.abort()
+  }, [plan, visits, diagnosisReady])
+  const suggestionOf = (day: number, order: number) =>
+    reschedule?.suggestions.find((s) => s.day === day && s.order === order) ?? null
+
   const baseDate = state.baseline?.plan.startDate ?? plan?.startDate ?? null
 
   useEffect(() => {
@@ -365,9 +397,20 @@ export function DiagnosisPage() {
       : (dates.options.find((option) => option.date === dates.bestDate) ?? null)
 
   // 원안과 같은 자리(일차·순서)에 다른 장소가 들어갔으면 교체된 것이다.
-  function isSwapped(day: number, order: number, placeId: string) {
-    const before = state.baseline?.days[day - 1]?.[order - 1]
-    return before !== undefined && before !== placeId
+  /**
+   * 원안에 없던 장소인가 — 대안·발견·근처로 <b>바꿔 넣은</b> 자리.
+   *
+   * <p>⚠️ 자리(일차·순서)가 아니라 <b>장소</b>로 본다 (2026-09-17). 날짜 재배치로 장소를 다른 날로 옮기면
+   * 뒤 칸들의 순서가 밀리는데, 자리로 견주면 바꾸지도 않은 칸에 "교체함"이 붙는다.
+   */
+  function isSwapped(_day: number, _order: number, placeId: string) {
+    return state.baseline !== null && !state.baseline.days.flat().includes(placeId)
+  }
+
+  /** 원안에서 이 장소가 있던 일차. 없으면 null. 날짜를 옮긴 칸의 칩과 되돌리기가 쓴다 */
+  function baselineDayOf(placeId: string): number | null {
+    const index = state.baseline?.days.findIndex((ids) => ids.includes(placeId)) ?? -1
+    return index >= 0 ? index + 1 : null
   }
 
   function handleSelectAlternative(placeId: string, pick?: AcceptedPick) {
@@ -418,7 +461,16 @@ export function DiagnosisPage() {
    * 엉뚱한 장소를 넣는 것보다 가만히 있는 편이 안전하다.
    */
   function handleRevert(day: number, order: number) {
-    const original = state.baseline?.days[day - 1]?.[order - 1]
+    const inCourse = state.days.flat()
+    const atPosition = state.baseline?.days[day - 1]?.[order - 1]
+    /*
+      자리의 원안 장소가 날짜 재배치로 다른 날에 살아 있으면 그것을 되돌려 넣을 수 없다(두 번 들어간다).
+      그때는 코스에서 사라진 원안 장소 — 곧 이 자리에 바꿔 넣으며 밀려난 곳 — 를 되돌린다.
+    */
+    const original =
+      atPosition !== undefined && !inCourse.includes(atPosition)
+        ? atPosition
+        : state.baseline?.days.flat().find((id) => !inCourse.includes(id))
     if (original === undefined) {
       return
     }
@@ -781,6 +833,8 @@ export function DiagnosisPage() {
             </span>
             <div className="-mt-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-fg text-[15px] font-semibold">더 여유로운 날 발견하기</h2>
+              {/* 아래 장소 카드의 "여행 기간은 그대로" 제안과 갈라 읽히게 — 이쪽은 여행 날짜 자체를 옮긴다 */}
+              <p className="text-hint m-0 -mt-1 text-[12px]">여행 날짜를 통째로 옮겨요</p>
 
               {/*
                 좁은 화면에서만 접었다 펼친다.
@@ -1257,6 +1311,25 @@ export function DiagnosisPage() {
                               교체함
                             </span>
                           )}
+                          {(() => {
+                            const from = baselineDayOf(slot.place.id)
+                            if (from === null || from === slot.day) {
+                              return null
+                            }
+                            /* 날짜 재배치로 옮긴 칸. 되돌리기는 원안의 그 날 끝에 도로 붙인다 — 자리까지는 못 돌린다 */
+                            return (
+                              <span className="bg-brand-tint text-brand-deep inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                                {from}일차에서 옮김
+                                <button
+                                  type="button"
+                                  className="press cursor-pointer rounded-full bg-transparent p-0 text-[11px] font-semibold underline underline-offset-2"
+                                  onClick={() => moveToDay(slot.day, slot.order - 1, from)}
+                                >
+                                  되돌리기
+                                </button>
+                              </span>
+                            )
+                          })()}
                         </div>
                         {/*
                           분류와 "상세보기"가 <b>한 줄</b>에 선다. 버튼을 아래 줄로 내리면
@@ -1344,6 +1417,53 @@ export function DiagnosisPage() {
                             {slot.peakSeasonNote}
                           </p>
                         )}
+
+                        {/*
+                          ■ 기간 안 날짜 재배치 제안 (2026-09-17)
+
+                          옮기기(그 장소만 다른 날로)와 맞바꾸기(대상 날의 한 칸과 자리 교환)를 <b>둘 다</b> 낸다.
+                          옮기기는 일정이 느슨해지고 맞바꾸기는 균형이 유지되는데, 어느 쪽이 나은지는
+                          사용자의 사정이라 화면이 고르지 않는다. 문장은 서버가 만든 것을 그대로 띄운다.
+
+                          <p>눈썹 "여행 기간은 그대로"가 위 TIME OFF 카드(여행 날짜를 통째로 옮김)와 가른다.
+                          내부 기능명은 어디에도 쓰지 않는다.
+
+                          <p>맞바꾸기 문장이 두 칸의 변화를 다 적는 이유: 합만 적으면 옮기기의 숫자 옆에서 작아 보이고,
+                          적용 뒤 두 배지로 검산할 수도 없다. 순개선이 문턱을 넘는 것만 서버가 보낸다.
+                        */}
+                        {(() => {
+                          const s = suggestionOf(slot.day, slot.order)
+                          if (!s || slot.quietness === null) {
+                            return null
+                          }
+                          const action =
+                            'press bg-brand-tint text-brand-deep rounded-chip hover:bg-brand-soft cursor-pointer px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap'
+                          return (
+                            <div className="mt-2 flex flex-col gap-1.5">
+                              <p className="text-hint m-0 text-[11px] font-semibold tracking-[0.02em]">여행 기간은 그대로</p>
+                              {s.move && (
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                  <p className="text-muted m-0 text-[12.5px] leading-snug">{s.move.message}</p>
+                                  <button type="button" className={action} onClick={() => moveToDay(slot.day, slot.order - 1, s.move!.toDay)}>
+                                    {s.move.toDay}일차로 옮기기
+                                  </button>
+                                </div>
+                              )}
+                              {s.swap && (
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                  <p className="text-muted m-0 text-[12.5px] leading-snug">{s.swap.message}</p>
+                                  <button
+                                    type="button"
+                                    className={action}
+                                    onClick={() => swapSlots(slot.day, slot.order - 1, s.swap!.toDay, s.swap!.withOrder - 1)}
+                                  >
+                                    {withJosa(s.swap.withPlaceName, '과/와')} 바꾸기
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })()}
 
                       </div>
 

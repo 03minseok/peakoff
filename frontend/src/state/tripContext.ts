@@ -31,6 +31,10 @@ export interface TripContextValue {
   reorderPlace: (day: number, from: number, to: number) => void
   /** 해당 자리의 장소만 다른 곳으로 바꾼다. 일차와 순서는 유지된다 */
   replacePlace: (day: number, index: number, placeId: string) => void
+  /** 장소 하나를 기간 안의 다른 날로 (날짜 재배치 — 옮기기) */
+  moveToDay: (day: number, index: number, toDay: number) => void
+  /** 서로 다른 날의 두 칸을 맞바꾼다 (날짜 재배치 — 맞바꾸기) */
+  swapSlots: (day: number, index: number, otherDay: number, otherIndex: number) => void
   /** 진단에 들어가며 지금 코스를 원안으로 찍는다. 이후 비교의 기준이 된다 */
   markBaseline: () => void
   /**

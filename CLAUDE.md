@@ -281,6 +281,34 @@ peakoff/
 `selectedLevelLabel` `bestDate` `bestImprovement` `minImprovement` `options[]`
 각 `option`: `date` `quietness` `level` `levelLabel` `improvement` `selectable` `gap` `gapMessage`
 
+#### 기간 안 날짜 재배치 `[구현 완료 · 2026-09-17]`
+
+**엔드포인트**: `POST /api/courses/reschedule` (본문은 `/diagnose`와 같은 `CourseDiagnosisRequest`)
+**판정**: `course/domain/SlotReschedule` · 값: `SlotRescheduleStandard` · **서비스**: `SlotRescheduleService`
+**화면**: 진단 화면 슬롯 카드 안, 눈썹 `여행 기간은 그대로` (실측 `analysis/slot-reschedule/RESULTS.md`)
+
+TIME OFF가 여행 날짜를 통째로 미는 것과 달리 **여행 기간은 그대로 두고 장소 하나만 기간 안의 다른 날로** 보낸다.
+TIME OFF 카드에는 `여행 날짜를 통째로 옮겨요` 부제를 달아 둘을 가른다. 내부 기능명은 화면에 없다.
+
+| 제안 | 규칙 |
+|---|---|
+| **옮기기** | 기간 안 다른 날 중 그 장소의 한적도가 가장 높은 날. 개선폭 ≥ 문턱. 대상 날 칸 수+1 ≤ **상한 = max(코스 최다 일차 칸 수, 5)** (5 = `ItineraryDensity.PACKED` 상한 재사용). 원래 날은 한 칸 비고 대상 날 끝에 붙는다 |
+| **맞바꾸기** | 다른 날의 칸 j마다 순개선 = (원래 칸 변화) + (j 변화). **원래 칸 변화 > 0 이고 순개선 ≥ 문턱**인 것 중 최대. 한쪽만 보면 총점이 떨어지는 맞바꾸기가 나가서 합으로만 판정 |
+| 둘 다 자격이면 | 둘 다 낸다. 어느 쪽이 나은지(일정이 느슨해짐 / 균형 유지)는 사용자의 사정 — 자동 선택 없음 |
+
+**문턱은 방향별 둘** (`SlotRescheduleStandard`, 2026-09-17 실측): 토·일 → 평일 **+45** / 그 밖 **+15**. 한 문턱을 쓰면 어느 값이든
+제안의 9할이 주말→평일이라 평일 여행자에게 거의 안 뜬다(단일 +35에서 평일만 코스 0.29개). +45는 "코스당 평균이 처음 2 이하" 규칙이 고른 값,
++15는 그 밖 방향이 어느 문턱에서도 1개 미만이라 합계가 2개 안팎인 쪽을 판단으로 고른 값. 결과 옮기기 코스당 주말 낀 2.6 · 평일만 2.1 · 2박3일 1.7 · 3박4일 3.2.
+⚠️ PLACE OFF의 +10을 그대로 쓰지 않는다 — 같은 장소의 두 날짜 비교라 15에도 뜻이 있고, +10이면 코스당 4개가 떠 참견이 된다.
+⚠️ **서버는 토·일만 안다**(공휴일 표 없음). 추석 목·금에서 나가는 이동은 "그 밖" 문턱을 받아 더 쉽게 뜬다 — 방향은 맞다.
+
+**지키는 것**: 새 점수 없음(칸별 날짜별 한적도만) · 원래 자리 한적(≥65)이면 제안 없음(`ALREADY_QUIET`와 같은 자) · 창 밖 날짜 제외(`hasData(id, date)`) ·
+**진단이 끝난 뒤에만 부른다**(첫 코스는 의도 존중) · 제안만 하고 적용은 `TripProvider`의 `MOVE_TO_DAY` / `SWAP_SLOTS`로 사용자가 누를 때 ·
+옮긴 칸에는 `N일차에서 옮김 · 되돌리기` 칩(원안의 그 날 끝으로 되돌린다) · 문장은 서버가 만든다(`SlotRescheduleResponse`, 맞바꾸기는 두 칸 변화를 다 적는다).
+
+**결과 화면에 딸린 변경**: `diffCourses`가 (일차·순서) 자리가 아니라 **장소 id**로 짝을 짓는다 — 옮기면 뒤 칸들의 순서가 밀려 바꾸지도 않은 칸이 "교체"로 잡혔다.
+`rescheduledSlots`가 "N곳 날짜 조정"을 따로 센다. 진단 화면의 `isSwapped`도 같은 이유로 장소 기준이다. 관리자 기록(`usage_events`)에는 아직 남기지 않는다.
+
 ### 3.3 PLACE OFF — 장소 교체 추천 `[구현 완료]`
 
 **엔드포인트**: `GET /api/places/{placeId}/alternatives?date=&limit=&exclude=`
@@ -746,6 +774,7 @@ MAX_RESOLVE_ATTEMPTS = 12
 |---|---|---|---|---|
 | PLACE OFF | `MIN_QUIETNESS_GAIN` | **10** (2026-09-17, 5에서 올림) | `recommendation/domain/AlternativeStandard` | 응답에 `minQuietnessGain`으로 노출 |
 | TIME OFF | `MIN_IMPROVEMENT` | **5** | `congestion/service/DateAlternativeService` (private) | ⚠️ 코드 주석에 **"분석 검증 전 임시값"**. 응답에 `minImprovement`로 노출 |
+| 기간 안 재배치 | `MIN_GAIN_LEAVING_WEEKEND` / `MIN_GAIN_OTHERWISE` | **45** / **15** | `course/domain/SlotRescheduleStandard` | 방향별. 실측(3.2 "기간 안 날짜 재배치"). 응답에 `minGainLeavingWeekend`·`minGainOtherwise`로 노출 |
 
 ⚠️ **일부러 다른 상수다** — 날짜를 옮기는 것은 숙소·교통까지 딸린 큰 결정이고
 장소 하나를 바꾸는 것은 가볍다. 실행 비용이 다르니 언제든 갈릴 값이었고, **2026-09-17에 실제로 갈렸다.**
@@ -1199,6 +1228,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | **한적도 진단** (3단계 배지) | 구현 완료 | `CourseDiagnosisService` · `CongestionLevel` |
 | 성수기 보조 문구 (진단 화면) | 구현 완료 (2026-09-16) | `SeasonSwing` · `PeakSeasonNotice` · 실측 `analysis/concentration-curve/RESULTS.md`. 규모 미상 32%는 대상 밖 |
 | **TIME OFF** (날짜 대안) | 구현 완료 | `DateAlternativeService` · 상태 5종 |
+| **기간 안 날짜 재배치** (옮기기·맞바꾸기) | 구현 완료 (2026-09-17) | `SlotReschedule` · `POST /api/courses/reschedule` · 실측 `analysis/slot-reschedule/RESULTS.md`. 관리자 기록 미연결 |
 | **PLACE OFF** (장소 교체) | 구현 완료 | `KtoRecommendationProvider` · 상태 6종 |
 | **FULL PEAKOFF** (설문 코스) | **부분 구현** | 2문항만. 선호 유형·이동수단 없음. 연관 관광지 미사용 |
 | 추천 근거 노출 (구성 내역) | 구현 완료 | `factors[]` + 서버 문구 |
@@ -1348,6 +1378,7 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 | GET | `/api/dates/alternatives?slot=&date=&range=` | 공개 | `DateAlternativeController` |
 | POST | `/api/courses/diagnose` | 공개 | `CourseController` |
 | POST | `/api/courses/recommend` | 공개 | `CourseController` |
+| POST | `/api/courses/reschedule` | 공개 | `CourseController` |
 | POST/PUT/GET/DELETE | `/api/courses`, `/api/courses/{id}` | 인증 | `SavedCourseController` |
 | POST | `/api/courses/{id}/share` | 인증 | `SavedCourseController` |
 | GET | `/api/courses/shared/{token}` | 공개 | `SavedCourseController` |
@@ -1366,7 +1397,7 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 
 `인증` = JWT Bearer 토큰 필요 (`Authorization: Bearer …`).
 **게스트는 검색·편집·진단·TIME OFF·PLACE OFF·FULL PEAKOFF를 전부 로그인 없이 쓸 수 있다** —
-공개 목록(`SecurityConfig.PUBLIC_API`)에 `/api/places/**` · `/api/courses/diagnose` ·
+공개 목록(`SecurityConfig.PUBLIC_API`)에 `/api/places/**` · `/api/courses/diagnose` · `/api/courses/reschedule` ·
 `/api/courses/recommend` · `/api/dates/**` · `/api/chat/**`이 들어 있다.
 로그인이 필요한 것은 **저장·내 코스·여행 묶음·즐겨찾기·계정**뿐이다.
 `JwtAuthenticationFilter`는 토큰이 없으면 인증을 세우지 않고 그냥 통과시킨다 —

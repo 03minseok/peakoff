@@ -72,6 +72,7 @@ public class SecurityConfig {
 			 */
 			"/api/chat/**",
 			"/api/courses/diagnose",
+			"/api/courses/reschedule",
 			/*
 			 * 설문 기반 코스 추천. 경주를 모르는 사용자의 진입점이라 로그인 뒤에 두면
 			 * 진입 장벽 자체가 된다. 저장(POST /api/courses)은 여전히 로그인이 필요하다 —
