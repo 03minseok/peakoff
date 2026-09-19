@@ -22,13 +22,13 @@ const SOCIAL_BUTTON =
   'press flex h-13 w-full cursor-pointer items-center justify-center gap-2.25 rounded-ui border-0 text-[15.5px] font-semibold hover:opacity-90 disabled:cursor-default'
 
 /**
- * 네이버 로그인 버튼을 세울지. ⚠️ <b>지금은 가린다</b> (2026-09-19, 사용자 결정).
+ * 네이버 로그인 버튼을 세울지. 2026-09-19에 가렸다가 <b>2026-09-20에 되살렸다</b> (둘 다 사용자 결정).
  *
- * <p>네이버 앱이 아직 "개발 중"(검수 전)이라 멤버로 등록한 아이디만 로그인된다 — 심사위원이
- * 누르면 실패 화면을 본다. 검수는 영업일로 며칠이 걸려 마감 전에 끝나지 않는다.
- * 검수가 통과하면 {@code true}로 바꾸기만 하면 된다 — 서버의 네이버 코드와 콜백 화면은 그대로 두었다.
+ * <p>⚠️ 네이버 앱이 "개발 중"(검수 전)인 동안에는 멤버로 등록한 아이디만 로그인된다 — 그 밖의
+ * 사람이 누르면 네이버 쪽 실패 화면을 본다. 검수 담당자가 이 버튼을 확인하므로 <b>가린 채로는
+ * 검수를 요청할 수 없다.</b> 다시 가리려면 {@code false}로 — 서버의 네이버 코드와 콜백 화면은 그대로다.
  */
-const NAVER_LOGIN_ENABLED = false
+const NAVER_LOGIN_ENABLED = true
 
 /** 문구에 쓰는 이름. 실패 안내가 "어느 쪽이 안 됐는지"까지 말할 수 있어야 한다. */
 const PROVIDER_LABEL: Record<SocialProvider, string> = {
