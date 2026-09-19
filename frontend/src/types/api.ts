@@ -1028,7 +1028,7 @@ export interface AdminBucket {
  * UNAVAILABLE과 같이 그리지 말 것 — 저쪽은 설문으로 안내할 자리이고, 이쪽은
  * <b>기간을 당겨 다시 물으면 되는</b> 자리다.
  */
-export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNAVAILABLE'
+export type ChatStatus = 'OK' | 'OFF_TOPIC' | 'TOO_FAR' | 'UNSUPPORTED' | 'UNAVAILABLE'
 
 /**
  * 챗봇 카드 한 장. 서버 RegionCardResponse와 짝을 이룬다.
@@ -1090,6 +1090,17 @@ export interface ChatAnswer {
    * 화면은 따로 그리지 않는다(2026-09-16). 자료가 없으면 null.
    */
   visitorBasis: string | null
+  /**
+   * 우리 자료로는 가릴 수 없는 조건에 대해 <b>서버가 쓴</b> 말(2026-09-20). 없으면 null.
+   *
+   * - `UNSUPPORTED`: 답 전체다. "여자친구랑 가기 좋은 곳"처럼 그런 조건만 실린 질문에는 카드를 내지 않고,
+   *   무엇을 못 가리는지와 어떻게 물으면 되는지를 말한다.
+   * - `OK`: 관심사나 기간은 읽혀 카드로 답하지만 그 조건은 빠졌다는 한 줄. 카드 앞에 선다.
+   *
+   * 화면은 글자를 고치지 않고 그대로 띄운다 — 판단의 근거와 그것을 설명하는 말이 갈라지지 않게.
+   * 옛 서버에는 없는 칸이라 선택값이다.
+   */
+  notice?: string | null
   cards: RegionCard[]
 }
 

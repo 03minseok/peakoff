@@ -740,6 +740,28 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
     )
   }
 
+  /*
+   * 여행지를 묻긴 했는데 우리 자료로는 가릴 수 없는 조건만 실렸다 — "여자친구랑 가기 좋은 곳" ·
+   * "화장실 많은 여행지" · "경주 어때?" (2026-09-20, 사용자 결정).
+   *
+   * ⚠️ <b>지역 카드를 내지 않는다.</b> 예전에는 조건을 조용히 무시하고 한적한 지역을 내줬는데,
+   * 사용자는 그것을 그 조건에 맞춰 고른 답으로 읽는다. 못 하는 것을 말하고 물을 방법을 알려 준다.
+   *
+   * ⚠️ 말은 <b>서버가 쓴 그대로</b> 띄운다. 첫 줄이 못 하는 것, 둘째 줄이 물을 방법이라
+   * TOO_FAR와 같은 이유로 말풍선 둘로 나눈다 — 뒷말이 거절의 꼬리가 아니라 다음 걸음으로 읽힌다.
+   */
+  if (answer.status === 'UNSUPPORTED' && answer.notice) {
+    return (
+      <>
+        {answer.notice.split('\n').map((line) => (
+          <Bubble key={line} side="bot">
+            {line}
+          </Bubble>
+        ))}
+      </>
+    )
+  }
+
   if (answer.status !== 'OK' || answer.cards.length === 0) {
     /*
      * 여행지를 고르는 질문이 아니거나(OFF_TOPIC), 챗봇이 답할 수 없는 상태다.
@@ -756,6 +778,13 @@ function AnswerBubbles({ answer }: { answer: ChatAnswer }) {
 
   return (
     <>
+      {/*
+        관심사나 기간은 읽혀 카드로 답하지만, 가릴 수 없는 조건도 함께 실려 있었다("여자친구랑 다음 주말 바다").
+        그 조건은 빠졌다는 것을 <b>카드보다 먼저</b> 말한다 — 말하지 않으면 그것까지 맞춰 고른 답으로 읽힌다.
+        서버가 쓴 한 줄이고, 없으면 아무것도 서지 않는다(2026-09-20).
+      */}
+      {answer.notice && <Bubble side="bot">{answer.notice}</Bubble>}
+
       {/*
         ■ 기간을 <b>말풍선 안에서</b> 말한다 (2026-09-08)
 

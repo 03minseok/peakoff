@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import java.time.MonthDay;
 import java.time.format.DateTimeParseException;
 
+import com.peakoff.chat.domain.AskedCondition;
 import com.peakoff.chat.domain.AskedPeriod;
 import com.peakoff.chat.domain.Interest;
 import com.peakoff.chat.domain.IntentReader;
@@ -83,16 +84,24 @@ public class GeminiIntentReader implements IntentReader {
 	 */
 	private static final String SYSTEM_INSTRUCTION = """
 			너는 한국 국내 여행지 추천 서비스의 질문 분류기다.
-			사용자의 질문을 읽고 두 가지만 판단해라.
+			사용자의 질문을 읽고 아래 항목만 판단해라.
 
 			1. relevant: 이 질문이 "어디로 여행 갈지"를 고르는 데 관한 질문인가?
 			   - 여행지, 관광, 나들이, 휴가, 한적한 곳, 붐비지 않는 곳을 묻는 질문이면 true
-			   - 그 밖의 모든 질문(코딩, 날씨, 잡담, 특정 장소의 영업시간 등)은 false
+			   - <b>어떤 조건을 달았든</b> 갈 곳을 고르려는 질문이면 true다.
+			     "화장실 많은 여행지" · "주차 편한 곳" · "여자친구랑 갈 만한 데" · "경주 어때?" 모두 true
+			   - 그 밖의 모든 질문(코딩, 오늘 날씨, 잡담, 특정 장소의 영업시간 등)은 false
 
 			2. interest: 질문에서 드러난 관심사 하나. 아래 목록의 <b>영문 식별자</b>를 그대로 써라.
 			   %s
+			   - SHOPPING은 <b>시장·전통시장·상점</b>이다. "시장 구경" · "전통시장 가고 싶다" → SHOPPING
+			     (CULTURE나 EXPERIENCE가 아니다)
 			   - 관심사가 드러나지 않으면 NONE (예: "다음 주엔 어디가 여유로워요?")
 			   - 애매하면 NONE. 억지로 고르지 마라
+			   - 질문에 <b>직접 드러난</b> 것만 골라라. 돌려서 떠올린 것은 NONE이다.
+			     "인스타 감성 사진" → NONE (문화가 아니다) · "여자친구랑" → NONE · "비 오는 날" → NONE
+			   - ⚠️ <b>지역 이름에서 관심사를 추측하지 마라.</b> "경주 어때?" → NONE (역사가 아니다).
+			     그 지역이 무엇으로 유명한지는 네가 판단할 일이 아니다
 			   - relevant가 false면 NONE
 
 			3. 기간: 질문이 가리키는 때를 <b>조각으로</b> 답해라.
@@ -127,11 +136,26 @@ public class GeminiIntentReader implements IntentReader {
 			   - 때가 안 드러났으면 null
 			   - "두 달 뒤" 60, "내년 여름" 300 정도의 어림수면 된다
 
+			5. condition: 질문에 관심사·기간 <b>말고</b> 다른 조건이 달려 있으면 그 종류 하나.
+			   아래 목록의 <b>영문 식별자</b>를 그대로 써라.
+			   %s
+			   - 그런 조건이 없으면 NONE. 대부분의 질문이 NONE이다
+			     (예: "한적한 바다 여행지 없나요?" → NONE · "다음 주말 맛집 여행" → NONE)
+			   - 관심사와 함께 달려 있어도 적어라.
+			     "여자친구랑 다음 주말 바다" → interest=WATER, 기간=WEEK 1 WEEKEND, condition=COMPANION
+			   - 여러 개면 가장 앞에 나온 하나만
+			   - "한적한"·"조용한"·"사람 적은"·"붐비지 않는"은 조건이 아니다(이 서비스가 원래 하는 일이다) → NONE
+			   - ⚠️ 질문이 <b>한적함·조용함·여유·쉼을 직접 원하면</b> 다른 조건이 함께 있어도 NONE이다.
+			     그것이 이 서비스가 답하는 바로 그 질문이다.
+			     "혼자 조용히 쉬다 오고 싶어" → NONE · "여자친구랑 사람 없는 곳" → NONE ·
+			     "부모님 모시고 한적한 데" → NONE
+			   - relevant가 false면 NONE
+
 			⚠️ 절대 지키기:
 			- 지역이나 장소 이름을 답하지 마라. 어디를 추천할지는 서버가 정한다.
 			- 목록에 없는 관심사를 지어내지 마라.
 			- 설명하지 말고 JSON만 출력해라.
-			""".formatted(Interest.promptOptions());
+			""".formatted(Interest.promptOptions(), AskedCondition.promptOptions());
 
 	private final GeminiClient client;
 	private final LlmProperties properties;
@@ -191,7 +215,9 @@ public class GeminiIntentReader implements IntentReader {
 			 */
 			return new QuestionIntent(
 					true, Interest.of(node.path("interest").asText("")),
-					horizonDays(node), period(node));
+					horizonDays(node), period(node),
+					// 모르는 값 · 빠진 칸은 NONE으로 흐른다 — 그때는 예전과 똑같이 답한다
+					AskedCondition.of(node.path("condition").asText("")));
 		}
 		catch (Exception e) {
 			/*
@@ -275,6 +301,11 @@ public class GeminiIntentReader implements IntentReader {
 						"relevant", Schema.builder().type(Type.Known.BOOLEAN).build(),
 						"interest", Schema.builder().type(Type.Known.STRING).build(),
 						"horizonDays", Schema.builder().type(Type.Known.INTEGER).nullable(true).build(),
+						/*
+						 * 가릴 수 없는 조건의 종류(2026-09-20). 닫힌 목록에서 고르는 문자열 하나라
+						 * 여기에도 지역이나 이유가 들어올 자리는 없다. required가 아니다 — 빠지면 NONE이다.
+						 */
+						"condition", Schema.builder().type(Type.Known.STRING).nullable(true).build(),
 						/*
 						 * 기간 조각. ⚠️ 여기도 <b>required가 아니다</b> — 때가 안 드러난
 						 * 질문이 대부분인데 반드시 채우라고 하면 모델이 아무 때나 지어낸다.

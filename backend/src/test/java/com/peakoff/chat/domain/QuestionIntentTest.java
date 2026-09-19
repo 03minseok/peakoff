@@ -51,4 +51,83 @@ class QuestionIntentTest {
 	void pastHorizonIsDropped() {
 		assertThat(new QuestionIntent(true, Interest.NONE, -7, null).horizonDays()).isNull();
 	}
+
+	/*
+	 * ■ 가릴 수 없는 조건 (2026-09-20)
+	 * 카드를 낼지 말지가 여기서 갈린다 — 조건만 실린 질문에 지역을 붙이면 그 조건에 맞춰 고른 답으로 읽힌다.
+	 */
+
+	@Test
+	@DisplayName("가릴 수 없는 조건만 실린 질문은 카드 없이 물러난다 — 여자친구랑 가기 좋은 곳")
+	void conditionOnlyQuestionGetsNoCards() {
+		QuestionIntent intent = new QuestionIntent(
+				true, Interest.NONE, null, AskedPeriod.NONE, AskedCondition.COMPANION);
+
+		assertThat(intent.isOnlyUnsupported()).isTrue();
+		assertThat(intent.condition().notice()).contains("누구와 가는지").contains("물어봐 주시겠어요");
+	}
+
+	@Test
+	@DisplayName("관심사가 함께 읽혔으면 답할 수 있는 질문이다 — 여자친구랑 바다")
+	void conditionWithInterestIsAnswerable() {
+		QuestionIntent intent = new QuestionIntent(
+				true, Interest.WATER, null, AskedPeriod.NONE, AskedCondition.COMPANION);
+
+		assertThat(intent.isOnlyUnsupported()).isFalse();
+		assertThat(intent.condition().caveat()).isNotBlank();
+	}
+
+	@Test
+	@DisplayName("기간이 함께 읽혔어도 답할 수 있는 질문이다 — 부모님이랑 다음 주말")
+	void conditionWithPeriodIsAnswerable() {
+		AskedPeriod nextWeekend = new AskedPeriod(
+				AskedPeriod.Anchor.WEEK, 1, AskedPeriod.Part.WEEKEND, null, null);
+		QuestionIntent intent = new QuestionIntent(
+				true, Interest.NONE, null, nextWeekend, AskedCondition.COMPANION);
+
+		assertThat(intent.isOnlyUnsupported()).isFalse();
+	}
+
+	@Test
+	@DisplayName("조건이 없는 보통의 질문은 예전과 똑같이 답한다")
+	void plainQuestionIsUntouched() {
+		QuestionIntent intent = QuestionIntent.of(Interest.NONE);
+
+		assertThat(intent.condition()).isEqualTo(AskedCondition.NONE);
+		assertThat(intent.isOnlyUnsupported()).isFalse();
+		assertThat(intent.condition().notice()).isNull();
+		assertThat(intent.condition().caveat()).isNull();
+	}
+
+	@Test
+	@DisplayName("관련 없는 질문에는 조건도 남지 않는다")
+	void offTopicDropsCondition() {
+		QuestionIntent intent = new QuestionIntent(
+				false, Interest.NONE, null, AskedPeriod.NONE, AskedCondition.FACILITY);
+
+		assertThat(intent.condition()).isEqualTo(AskedCondition.NONE);
+		assertThat(intent.isOnlyUnsupported()).isFalse();
+	}
+
+	@Test
+	@DisplayName("모델이 목록에 없는 조건을 지어내면 없는 것으로 읽는다")
+	void unknownConditionFallsBackToNone() {
+		assertThat(AskedCondition.of("ROMANTIC_VIBES")).isEqualTo(AskedCondition.NONE);
+		assertThat(AskedCondition.of(null)).isEqualTo(AskedCondition.NONE);
+		assertThat(AskedCondition.of(" companion ")).isEqualTo(AskedCondition.COMPANION);
+	}
+
+	@Test
+	@DisplayName("가릴 수 없는 조건은 저마다 할 말을 갖고, 어느 것도 한적하다고 말하지 않는다")
+	void everyConditionSpeaksWithoutClaimingQuietness() {
+		for (AskedCondition condition : AskedCondition.values()) {
+			if (condition == AskedCondition.NONE) {
+				continue;
+			}
+			assertThat(condition.notice()).as(condition.name()).isNotBlank();
+			assertThat(condition.caveat()).as(condition.name()).isNotBlank();
+			// 카드를 내지 않는 답이다. 지역이 어떻다는 말이 섞이면 계산하지 않은 것을 말하게 된다
+			assertThat(condition.notice()).as(condition.name()).doesNotContain("골라봤");
+		}
+	}
 }
