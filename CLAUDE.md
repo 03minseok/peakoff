@@ -610,6 +610,10 @@ for day in 1..nights+1:
 1. 게스트 — 로그인 없이 편집·진단·교체까지 전부
 2. 이메일/비밀번호 + JWT (`peakoff.jwt.validity: 7d`, BCrypt)
 3. 소셜 로그인 — **카카오·네이버 모두 구현됨** (`auth/oauth/`)
+   ⚠️ **네이버 버튼은 화면에서 가려 두었다** (2026-09-19, 사용자 결정, `LoginPage.NAVER_LOGIN_ENABLED = false`).
+   네이버 앱이 "개발 중"(검수 전)이라 멤버로 등록한 아이디만 로그인된다 — 심사위원이 누르면 실패 화면을 본다.
+   검수가 통과하면 그 값을 `true`로 바꾼다. 서버 코드·콜백 화면·환경변수는 그대로다.
+   ⚠️ 버튼을 가린 채로는 **네이버 검수를 요청할 수 없다**(담당자가 로그인 버튼을 확인한다) — 요청하려면 먼저 되살린다.
 
 **저장 코스** (`SavedCourse`):
 - 저장하는 것: 이름 · 지역 · 시작일 · 박수 · 장소(일차·순서·id·이름) · **점수 스냅샷**
@@ -1274,7 +1278,7 @@ CI에는 `application-local.yml`이 없어 `peakoff.kto.*`가 전부 `mock`이�
 | 다른 사람들의 여행 | 구현 완료 | `/api/courses/recent` |
 | 게스트 모드 (1층) | 구현 완료 | 저장만 로그인 필요 |
 | 이메일 로그인 + JWT (2층) | 구현 완료 | `AuthService` · `JwtProvider` |
-| 소셜 로그인 카카오·네이버 (3층) | 구현 완료 | `auth/oauth/` |
+| 소셜 로그인 카카오·네이버 (3층) | 구현 완료 · **네이버 버튼은 검수 전이라 가림 (2026-09-19)** | `auth/oauth/` · `LoginPage.NAVER_LOGIN_ENABLED` |
 | 데이터 활용 설명 화면 | 구현 완료 | `/data` (`DataPage.tsx`) |
 | 공사 호출 수 확인 | 구현 완료 | `/api/quotas` · `KtoCallLog` |
 | **규모 역전 방지 관문** (PLACE OFF 문 6) | 구현 완료 (2026-09-14) | `ScaleGate` · `scale-grades.json` · 11개 지역 실측 `analysis/place-scale/b2-runs/20260914_234313` (이름 연결 보정본) |
