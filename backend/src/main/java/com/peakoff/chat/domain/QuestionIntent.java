@@ -35,15 +35,25 @@ package com.peakoff.chat.domain;
  * @param interest    읽어낸 관심사. 없거나 못 읽으면 {@link Interest#NONE}
  * @param horizonDays 질문이 가리키는 시점까지 대략 며칠 뒤인가. <b>안 드러나면 null</b>
  * @param period      질문이 가리키는 기간의 조각. 못 읽으면 {@link AskedPeriod#NONE}
+ * @param condition   우리 자료로는 가릴 수 없는 조건의 종류(2026-09-20). 없으면 {@link AskedCondition#NONE}.
+ *                    여기에도 지역이나 이유가 들어갈 자리는 없다 — 닫힌 목록에서 <b>고르기</b>뿐이다
  */
 public record QuestionIntent(
-		boolean relevant, Interest interest, Integer horizonDays, AskedPeriod period) {
+		boolean relevant, Interest interest, Integer horizonDays, AskedPeriod period, AskedCondition condition) {
 
 	/** 관련 없는 질문. */
 	public static final QuestionIntent OFF_TOPIC =
 			new QuestionIntent(false, Interest.NONE, null, AskedPeriod.NONE);
 
+	/** 조건 칸이 생기기 전의 모양. 가릴 수 없는 조건이 없는 질문이다. */
+	public QuestionIntent(boolean relevant, Interest interest, Integer horizonDays, AskedPeriod period) {
+		this(relevant, interest, horizonDays, period, AskedCondition.NONE);
+	}
+
 	public QuestionIntent {
+		if (condition == null) {
+			condition = AskedCondition.NONE;
+		}
 		if (interest == null) {
 			interest = Interest.NONE;
 		}
@@ -55,6 +65,7 @@ public record QuestionIntent(
 			interest = Interest.NONE;
 			horizonDays = null;
 			period = AskedPeriod.NONE;
+			condition = AskedCondition.NONE;
 		}
 		if (horizonDays != null && horizonDays < 0) {
 			/*
@@ -64,6 +75,18 @@ public record QuestionIntent(
 			 */
 			horizonDays = null;
 		}
+	}
+
+	/**
+	 * 가릴 수 없는 조건<b>만</b> 실린 질문인가 — "여자친구랑 가기 좋은 곳" · "화장실 많은 여행지".
+	 *
+	 * <p>그때는 카드를 내지 않는다(사용자 결정 2026-09-20). 관심사도 기간도 없으면 우리가 답할 수 있는
+	 * 부분이 하나도 없는데, 거기에 한적한 지역을 붙이면 그 조건에 맞춰 고른 것처럼 읽힌다.
+	 * 관심사나 기간이 하나라도 읽혔으면 그 부분은 답할 수 있으므로 여기 해당하지 않는다.
+	 */
+	public boolean isOnlyUnsupported() {
+		return relevant && condition.isUnsupported()
+				&& interest == Interest.NONE && AskedPeriod.NONE.equals(period) && horizonDays == null;
 	}
 
 	/** 시점을 읽지 못한 보통의 질문. */

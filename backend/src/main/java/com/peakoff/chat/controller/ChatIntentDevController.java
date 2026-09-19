@@ -88,6 +88,9 @@ public class ChatIntentDevController {
 					 * 답이 카드가 되기도 하고 "아직 예측이 없다"가 되기도 한다.
 					 */
 					body.put("horizonDays", read.horizonDays());
+					// 가릴 수 없는 조건과, 그것만 실려 카드 없이 물러나는 질문인가(2026-09-20)
+					body.put("condition", read.condition().name());
+					body.put("onlyUnsupported", read.isOnlyUnsupported());
 					/*
 					 * 읽어낸 조각과 <b>서버가 만든 날짜</b>를 나란히 보인다.
 					 * 답이 이상할 때 모델이 잘못 읽은 것인지 우리 달력이 잘못 센 것인지를

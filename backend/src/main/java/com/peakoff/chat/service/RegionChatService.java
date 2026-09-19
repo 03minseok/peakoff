@@ -146,6 +146,17 @@ public class RegionChatService {
 			return ChatResponse.offTopic(basis);
 		}
 		/*
+		 * ■ 가릴 수 없는 조건만 실린 질문에는 지역을 답하지 않는다 (2026-09-20, 사용자 결정)
+		 *
+		 * "여자친구랑 가기 좋은 곳" · "화장실 많은 여행지" · "경주 어때?". 예전에는 조건을 조용히 무시하고
+		 * 한적한 지역 카드를 내줬다 — 사용자는 그것을 그 조건에 맞춰 고른 답으로 읽는다.
+		 * 관심사도 기간도 없으면 우리가 답할 수 있는 부분이 없으므로, 못 하는 것을 말하고 물을 방법만 알려 준다.
+		 * 공사 자료를 볼 일도 없어 프로필을 만들기 전에 물러난다.
+		 */
+		if (intent.get().isOnlyUnsupported()) {
+			return ChatResponse.unsupported(basis, intent.get().condition().notice());
+		}
+		/*
 		 * ■ 물어본 며칠만 센다 (2026-09-08)
 		 *
 		 * "이번 주말에 사람 적은 바다"에 예측 전체(한 달) 평균으로 답하고 있었다.
@@ -207,7 +218,12 @@ public class RegionChatService {
 		 * 서버가 무엇을 했는지의 기록이고, 개발용 확인 경로가 같은 것을 보인다.
 		 */
 		List<String> excluded = selection.excludedLarge().stream().map(SupportedRegion::shortName).toList();
-		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), excluded, visitorBasis(), cards);
+		/*
+		 * 관심사나 기간이 읽혀 카드로 답하지만 가릴 수 없는 조건도 함께 실려 있었다면("여자친구랑 다음 주말 바다")
+		 * 그 조건은 빠졌다는 한 줄을 함께 보낸다. 없으면 null이고 화면은 아무것도 더하지 않는다.
+		 */
+		String caveat = intent.get().condition().caveat();
+		return ChatResponse.ok(basis, interest, crowdedPeriod(picked), excluded, visitorBasis(), caveat, cards);
 	}
 
 	/**

@@ -69,6 +69,7 @@ const STATUS_LABEL: Record<string, string> = {
   OK: '답함',
   OFF_TOPIC: '여행 질문 아님',
   TOO_FAR: '창 밖 기간',
+  UNSUPPORTED: '못 가리는 조건',
   UNAVAILABLE: '챗봇 쉼',
 }
 

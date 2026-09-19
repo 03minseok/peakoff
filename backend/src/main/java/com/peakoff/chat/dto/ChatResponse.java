@@ -17,6 +17,8 @@ import com.peakoff.chat.domain.RegionCard;
  *                   "방문 규모가 큰 A·B·C는 이번엔 뺐어요"라고 잇는다. 빼지 않았으면 빈 목록이고 문장도 없다
  * @param visitorBasis 방문 규모가 어느 달의 실적인지("2026-08"). 카드 아래 출처 줄이 예측 기간과 나란히 적는다.
  *                   방문자 수 자료가 없으면 {@code null}
+ * @param notice     가릴 수 없는 조건에 대해 서버가 쓴 말(2026-09-20). {@code UNSUPPORTED}면 답 전체이고,
+ *                   {@code OK}면 카드 앞에 서는 한 줄이다. 없으면 {@code null}. 문장은 {@code AskedCondition}이 쓴다
  * @param cards      지역 카드. {@code OK}가 아니면 빈 목록이다
  */
 public record ChatResponse(
@@ -33,6 +35,7 @@ public record ChatResponse(
 		boolean crowdedPeriod,
 		List<String> excludedRegions,
 		String visitorBasis,
+		String notice,
 		List<RegionCardResponse> cards) {
 
 	/** 창을 못 읽었을 때 쓸 말. 며칠인지 모를 뿐 <b>예측을 본다는 사실</b>은 그대로다. */
@@ -45,14 +48,14 @@ public record ChatResponse(
 	 *                      그때 통영은 55%다. 그 상태로 "어디나 붐빈다"고 하면 거짓말이 된다
 	 */
 	public static ChatResponse ok(String basis, Interest interest, boolean crowdedPeriod,
-			List<String> excludedRegions, String visitorBasis, List<RegionCard> cards) {
+			List<String> excludedRegions, String visitorBasis, String notice, List<RegionCard> cards) {
 		return new ChatResponse(ChatStatus.OK, basis(basis), interest.label(), interest.name(),
-				crowdedPeriod, List.copyOf(excludedRegions), visitorBasis,
+				crowdedPeriod, List.copyOf(excludedRegions), visitorBasis, notice,
 				cards.stream().map(RegionCardResponse::from).toList());
 	}
 
 	public static ChatResponse offTopic(String basis) {
-		return new ChatResponse(ChatStatus.OFF_TOPIC, basis(basis), null, null, false, List.of(), null, List.of());
+		return new ChatResponse(ChatStatus.OFF_TOPIC, basis(basis), null, null, false, List.of(), null, null, List.of());
 	}
 
 	/**
@@ -62,12 +65,21 @@ public record ChatResponse(
 	 * <b>물어본 시점의 답</b>으로 읽는다 — "내년 여름"을 물었는데 다음 달 자료가 오는 셈이다.
 	 * 대신 {@code basis}가 어디까지 볼 수 있는지 말하므로, 화면은 그 기간을 알려 줄 수 있다.
 	 */
+	/**
+	 * 가릴 수 없는 조건만 실린 질문(2026-09-20). 카드 없이 {@code notice}만 나간다 —
+	 * 못 하는 것과 물을 방법. 문장은 서버({@code AskedCondition})가 쓰고 화면은 그대로 띄운다.
+	 */
+	public static ChatResponse unsupported(String basis, String notice) {
+		return new ChatResponse(ChatStatus.UNSUPPORTED, basis(basis), null, null, false, List.of(), null, notice,
+				List.of());
+	}
+
 	public static ChatResponse tooFar(String basis) {
-		return new ChatResponse(ChatStatus.TOO_FAR, basis(basis), null, null, false, List.of(), null, List.of());
+		return new ChatResponse(ChatStatus.TOO_FAR, basis(basis), null, null, false, List.of(), null, null, List.of());
 	}
 
 	public static ChatResponse unavailable(String basis) {
-		return new ChatResponse(ChatStatus.UNAVAILABLE, basis(basis), null, null, false, List.of(), null, List.of());
+		return new ChatResponse(ChatStatus.UNAVAILABLE, basis(basis), null, null, false, List.of(), null, null, List.of());
 	}
 
 	/**
