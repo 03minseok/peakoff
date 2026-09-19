@@ -64,7 +64,7 @@ class QuestionIntentTest {
 				true, Interest.NONE, null, AskedPeriod.NONE, AskedCondition.COMPANION);
 
 		assertThat(intent.isOnlyUnsupported()).isTrue();
-		assertThat(intent.condition().notice()).contains("누구와 가는지").contains("물어봐 주세요");
+		assertThat(intent.condition().notice()).contains("누구와 가는지").contains("물어봐 주시겠어요");
 	}
 
 	@Test
