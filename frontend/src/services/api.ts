@@ -863,7 +863,7 @@ export function reportUsageEvent(event: UsageEventReport): void {
   apiRequest<void>('/events', { method: 'POST', body: event }).catch(() => {})
 }
 
-/** GET /api/admin/summary?days= — 허용목록 계정만. 아니면 404가 온다 */
+/** GET /api/admin/summary?days= — 심사 기간에는 공개(2026-09-19). 운영에서 다시 잠그면 허용목록 밖은 404가 온다 */
 export function fetchAdminSummary(days: number, signal?: AbortSignal): Promise<AdminSummary> {
   return apiRequest<AdminSummary>(`/admin/summary?days=${days}`, { signal })
 }

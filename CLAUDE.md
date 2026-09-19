@@ -724,8 +724,12 @@ MAX_RESOLVE_ATTEMPTS = 12
 
 **화면** `/admin` (`routes/AdminPage.tsx`) · **집계** `GET /api/admin/summary?days=` (`analytics/admin/`) · **기록** `analytics/domain/UsageEvent`
 
-- **누가 보나**: `PEAKOFF_ADMIN_EMAILS`(쉼표 구분)에 든 이메일로 로그인한 회원만(`AdminAccess`). 아니면 **404**(관리자 경로가 있다는 것도 안 알려준다), 게스트는 401.
-  `MemberResponse.admin`은 네비 "관리" 링크를 가리는 값일 뿐 권한이 아니다. 소셜로만 가입해 이메일이 없는 계정은 관리자가 될 수 없다.
+- **누가 보나**: ⚠️ **공모전 심사 기간에는 로그인 없이 누구나** (2026-09-19, 사용자 결정). 심사위원은 URL로만 들어오는데 기능설명서가 이 화면을 설명하고 있어,
+  잠가 두면 확인할 길이 없다. `SecurityConfig.PUBLIC_API`에 `/api/admin/summary` **한 갈래만** 열었고(`/api/admin/**` 아님), `AdminController`의 허용목록 검사를 걷었다.
+  네비 "관리" 링크도 게스트 포함 모두에게 선다. 화면 맨 위에 "심사를 위해 공개 중 · 실제 운영 시에는 관리자 계정만 접속" 안내를 둔다. 나가는 것은 익명 집계(횟수 · 장소별 노출 수)뿐이다.
+  **운영에서 되돌리는 법**: PUBLIC_API에서 그 줄을 지우고 · `AdminController.summary` 첫 줄에 `adminAccess.require(...)`를 되살리고 · `Nav`의 ADMIN을 `member.admin`일 때만 세운다.
+  그러면 다시 `PEAKOFF_ADMIN_EMAILS`(쉼표 구분)에 든 이메일로 로그인한 회원만(`AdminAccess`), 아니면 **404**, 게스트는 401. `AdminAccess`와 `AdminPage`의 `forbidden` 분기는 그때를 위해 남겨 두었다.
+  `MemberResponse.admin`은 권한이 아니라 화면의 편의다. 소셜로만 가입해 이메일이 없는 계정은 관리자가 될 수 없다.
 - **기간 안 재배치 기록** (2026-09-17): 티켓(옮기기 · 맞바꾸기)마다 노출 한 줄(`UsageRecorder.rescheduleShown` — 지역 · 장소 · 개선폭 · 일차 차이), 누르면 화면이
   `POST /api/events`에 `TIME_OFF_ACCEPTED` + `placeId` + `source`(`MOVE`/`SWAP`)로 보낸다. 같은 답 · 장소 · 종류의 노출이 있을 때만 남는다. 되돌리기는 보내지 않는다.
   ⚠️ **새 기록 종류를 만들지 않고 TIME OFF 종류에 `source`를 붙여 가른다.** `type` 열은 테이블이 만들어질 때의 enum 값 목록에 묶이고
@@ -1417,7 +1421,7 @@ Materialized View 등 고급 DB 최적화 · 마이크로서비스 분리 · GPS
 | GET/POST | `/api/chat/status`, `/api/chat/regions`, `/api/chat/regions/lines` | 공개 | `ChatController` |
 | GET | `/api/quotas?date=` | 공개 | `QuotaController` |
 | POST | `/api/events` | 공개 (익명 수락 기록) | `UsageEventController` |
-| GET | `/api/admin/summary?days=` | 인증 + `PEAKOFF_ADMIN_EMAILS` (아니면 404) | `AdminController` |
+| GET | `/api/admin/summary?days=` | **공개 (심사 기간 한정, 2026-09-19)** — 운영에서는 인증 + `PEAKOFF_ADMIN_EMAILS` (아니면 404) | `AdminController` |
 | GET | `/api/dev/kto-calls`, `/api/dev/chat-intent`, `/api/dev/chat-regions` | `peakoff.dev.endpoints=true`일 때만 | 개발용 |
 | GET | `/docs`, `/v3/api-docs`, `/swagger-ui/**` | 공개 | springdoc |
 
