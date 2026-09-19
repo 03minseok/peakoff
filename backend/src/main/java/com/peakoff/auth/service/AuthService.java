@@ -71,6 +71,7 @@ public class AuthService {
 	private final com.peakoff.trip.domain.TripCourseRepository tripCourseRepository;
 	/* 탈퇴할 때 연결된 소셜 수단도 함께 지운다. 남겨두면 사라진 회원을 가리키는 행이 된다. */
 	private final SocialAccountRepository socialAccountRepository;
+	private final com.peakoff.favorite.domain.FavoritePlaceRepository favoritePlaceRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final Clock clock;
@@ -186,7 +187,18 @@ public class AuthService {
 	@Transactional
 	public void deleteAccount(Long memberId, DeleteAccountRequest request) {
 		Member member = getMember(memberId);
-		verifyPassword(member, request.password());
+		/*
+		 * 비밀번호가 있는 계정만 비밀번호로 확인한다 (2026-09-20).
+		 *
+		 * 예전에는 모두에게 비밀번호를 요구해, 소셜로만 가입한 회원은 맞는 비밀번호가 존재하지 않아
+		 * <b>탈퇴할 방법이 없었다</b> — 약관은 "언제든지 탈퇴할 수 있습니다"라고 말하는데.
+		 * 그 계정의 본인 확인은 로그인 토큰까지이고, 실수로 누르는 것은 화면이 "탈퇴"를 직접
+		 * 입력하게 해서 막는다. 자리를 비운 사이 남이 지우는 것까지 막으려면 제공자 재인증이
+		 * 필요한데, 그것은 아직 없다.
+		 */
+		if (member.hasPassword()) {
+			verifyPassword(member, request.password());
+		}
 
 		/*
 		 * 순서가 규칙이다: 연결 → 여행 → 코스. 연결이 여행과 코스를 둘 다 가리키므로
@@ -196,6 +208,8 @@ public class AuthService {
 		tripCourseRepository.deleteByTripMemberId(memberId);
 		tripRepository.deleteByMemberId(memberId);
 		savedCourseRepository.deleteByMemberId(memberId);
+		/* 찜도 회원을 필수 외래키로 가리킨다. 빠뜨리면 찜이 있는 회원은 탈퇴가 제약에 걸린다 (2026-09-20). */
+		favoritePlaceRepository.deleteByMemberId(memberId);
 		/*
 		 * 연결된 소셜 수단도 함께 지운다. 남겨두면 사라진 회원을 가리키는 행이 되어
 		 * 외래키 제약에 걸리고, 설령 지워지더라도 그 카카오 계정으로 다시 로그인했을 때
@@ -227,6 +241,13 @@ public class AuthService {
 		 */
 		if (!member.hasPassword()) {
 			throw new UnauthorizedException("간편 로그인으로 가입한 계정이라 비밀번호로 확인할 수 없어요.");
+		}
+		/*
+		 * 탈퇴 요청은 비밀번호 칸이 비어도 DTO를 통과한다(소셜 전용 계정 때문에 @NotBlank를 뗐다).
+		 * 비밀번호가 있는 계정이 빈 값을 보내면 여기서 막는다 — BCrypt는 null을 받으면 예외를 던진다.
+		 */
+		if (rawPassword == null || rawPassword.isBlank()) {
+			throw new UnauthorizedException("비밀번호를 입력해 주세요.");
 		}
 		if (!passwordEncoder.matches(rawPassword, member.passwordHash())) {
 			throw new UnauthorizedException("비밀번호가 올바르지 않습니다.");

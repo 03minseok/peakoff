@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,6 +39,12 @@ class AuthApiTest {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@Autowired
+	private com.peakoff.favorite.domain.FavoritePlaceRepository favoritePlaceRepository;
+
+	@Autowired
+	private com.peakoff.auth.jwt.JwtProvider jwtProvider;
+
 	/**
 	 * 테스트마다 회원 테이블을 비운다.
 	 *
@@ -50,6 +57,7 @@ class AuthApiTest {
 	@BeforeEach
 	void clearMembers() {
 		savedCourseRepository.deleteAll();
+		favoritePlaceRepository.deleteAll();
 		memberRepository.deleteAll();
 	}
 
@@ -481,6 +489,72 @@ class AuthApiTest {
 
 			assertThat(memberRepository.findByEmail("bye@peakoff.kr")).isEmpty();
 			assertThat(savedCourseRepository.count()).isZero();
+		}
+
+		/**
+		 * 찜도 회원을 필수 외래키로 가리킨다. 찜을 하나도 안 한 계정으로만 시험하면
+		 * 탈퇴가 제약에 걸려 실패하는 사고가 보이지 않는다 (2026-09-20).
+		 */
+		@Test
+		@DisplayName("찜한 장소가 있어도 탈퇴할 수 있고, 찜도 함께 사라진다")
+		void deletesAccountWithFavorites() throws Exception {
+			String token = signupAndGetToken("fav@peakoff.kr");
+			String placeId = com.peakoff.place.mock.GyeongjuMockCatalog.places().get(0).id();
+
+			mockMvc.perform(put("/api/favorites/" + placeId).header("Authorization", "Bearer " + token))
+					.andExpect(status().isOk());
+			assertThat(favoritePlaceRepository.count()).isEqualTo(1);
+
+			mockMvc.perform(delete("/api/auth/me")
+					.header("Authorization", "Bearer " + token)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{"password":"peakoff123"}"""))
+					.andExpect(status().isOk());
+
+			assertThat(memberRepository.findByEmail("fav@peakoff.kr")).isEmpty();
+			assertThat(favoritePlaceRepository.count()).isZero();
+		}
+
+		/**
+		 * 소셜로만 가입한 계정에는 비밀번호가 없다. 예전에는 모두에게 비밀번호를 요구해
+		 * 그 회원은 탈퇴할 방법이 없었다 (2026-09-20).
+		 */
+		@Test
+		@DisplayName("소셜로만 가입한 계정은 비밀번호 없이 탈퇴할 수 있다")
+		void deletesSocialOnlyAccountWithoutPassword() throws Exception {
+			Member social = memberRepository.save(
+					Member.registerSocial("social@peakoff.kr", "카카오여행자", java.time.Instant.now()));
+			String token = jwtProvider.createToken(social.id(), social.nickname());
+
+			mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.data.hasPassword").value(false));
+
+			mockMvc.perform(delete("/api/auth/me")
+					.header("Authorization", "Bearer " + token)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{}"))
+					.andExpect(status().isOk());
+
+			assertThat(memberRepository.findByEmail("social@peakoff.kr")).isEmpty();
+		}
+
+		@Test
+		@DisplayName("비밀번호가 있는 계정은 비밀번호를 비우고 탈퇴할 수 없다")
+		void rejectsDeletionWithBlankPasswordWhenAccountHasOne() throws Exception {
+			String token = signupAndGetToken("stay@peakoff.kr");
+
+			mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+					.andExpect(jsonPath("$.data.hasPassword").value(true));
+
+			mockMvc.perform(delete("/api/auth/me")
+					.header("Authorization", "Bearer " + token)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{}"))
+					.andExpect(status().isUnauthorized());
+
+			assertThat(memberRepository.findByEmail("stay@peakoff.kr")).isPresent();
 		}
 
 		@Test

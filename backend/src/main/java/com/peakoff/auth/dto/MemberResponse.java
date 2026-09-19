@@ -16,6 +16,9 @@ import com.peakoff.member.domain.Member;
  *
  * @param admin 관리자 페이지를 볼 수 있는가. 화면이 네비의 "관리" 링크를 이 값으로 가린다(2026-09-16).
  *              <b>화면의 편의일 뿐 권한이 아니다</b> — 실제 검사는 {@code AdminAccess}가 요청마다 한다
+ * @param hasPassword 비밀번호로 로그인할 수 있는 계정인가(2026-09-20). 소셜로만 가입했으면 {@code false}.
+ *              화면이 탈퇴 확인 수단을 이것으로 가른다 — 비밀번호가 없는 계정에 비밀번호를 물으면
+ *              그 회원은 탈퇴할 방법이 없다. 해시가 아니라 <b>있는지 없는지</b>만 나간다
  */
 public record MemberResponse(
 		Long id,
@@ -23,7 +26,8 @@ public record MemberResponse(
 		String nickname,
 		Instant createdAt,
 		Instant termsAgreedAt,
-		boolean admin) {
+		boolean admin,
+		boolean hasPassword) {
 
 	public static MemberResponse from(Member member, boolean admin) {
 		return new MemberResponse(
@@ -32,6 +36,7 @@ public record MemberResponse(
 				member.nickname(),
 				member.createdAt(),
 				member.termsAgreedAt(),
-				admin);
+				admin,
+				member.hasPassword());
 	}
 }
