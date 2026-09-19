@@ -21,6 +21,15 @@ interface Errors {
 const SOCIAL_BUTTON =
   'press flex h-13 w-full cursor-pointer items-center justify-center gap-2.25 rounded-ui border-0 text-[15.5px] font-semibold hover:opacity-90 disabled:cursor-default'
 
+/**
+ * 네이버 로그인 버튼을 세울지. ⚠️ <b>지금은 가린다</b> (2026-09-19, 사용자 결정).
+ *
+ * <p>네이버 앱이 아직 "개발 중"(검수 전)이라 멤버로 등록한 아이디만 로그인된다 — 심사위원이
+ * 누르면 실패 화면을 본다. 검수는 영업일로 며칠이 걸려 마감 전에 끝나지 않는다.
+ * 검수가 통과하면 {@code true}로 바꾸기만 하면 된다 — 서버의 네이버 코드와 콜백 화면은 그대로 두었다.
+ */
+const NAVER_LOGIN_ENABLED = false
+
 /** 문구에 쓰는 이름. 실패 안내가 "어느 쪽이 안 됐는지"까지 말할 수 있어야 한다. */
 const PROVIDER_LABEL: Record<SocialProvider, string> = {
   kakao: '카카오',
@@ -324,20 +333,22 @@ export function LoginPage() {
           </span>
           {pendingProvider === 'kakao' ? '카카오로 이동 중…' : '카카오로 계속하기'}
         </button>
-        <button
-          type="button"
-          className={`${SOCIAL_BUTTON} bg-[#03C75A] text-white`}
-          disabled={pendingProvider !== null}
-          onClick={() => handleSocial('naver')}
-        >
-          <span
-            className="grid h-4.75 w-4.75 place-items-center rounded-[5px] bg-white text-xs font-extrabold text-[#03C75A]"
-            aria-hidden="true"
+        {NAVER_LOGIN_ENABLED && (
+          <button
+            type="button"
+            className={`${SOCIAL_BUTTON} bg-[#03C75A] text-white`}
+            disabled={pendingProvider !== null}
+            onClick={() => handleSocial('naver')}
           >
-            N
-          </span>
-          {pendingProvider === 'naver' ? '네이버로 이동 중…' : '네이버로 계속하기'}
-        </button>
+            <span
+              className="grid h-4.75 w-4.75 place-items-center rounded-[5px] bg-white text-xs font-extrabold text-[#03C75A]"
+              aria-hidden="true"
+            >
+              N
+            </span>
+            {pendingProvider === 'naver' ? '네이버로 이동 중…' : '네이버로 계속하기'}
+          </button>
+        )}
       </div>
 
       {/*
