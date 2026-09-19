@@ -101,23 +101,43 @@ const COOLDOWN_SECONDS = 3
  * <p>⚠️ <b>쿨다운을 걸지 않는다.</b> 그 잠금은 <b>서버를 부르는 것</b>을 막으려고 있는데
  * 이 길은 서버에 닿지 않는다. 쿨다운 중에도 되고, 이 답이 다음 잠금을 만들지도 않는다.
  */
-const EASTER_EGGS = [
-  { name: '뽕가현', reply: '뽕가현 보고싶어' },
-  { name: '송가현', reply: '가현아 사랑해ㅐㅐ' },
-] as const
+/**
+ * 둘이다. <b>걸리는 방식이 다르다.</b>
+ *
+ * <ul>
+ *   <li>{@code EXACT} — 그 말<b>만</b> 쳤을 때. "뽕가현"</li>
+ *   <li>{@code NAME} — 질문 <b>어디에든</b> 그 이름이 들어 있을 때. "가현이랑 갈만한 곳 추천해줘"도 걸린다.
+ *       말풍선 둘로 답한다 — 되묻듯 받아 주고, 이어서 한마디. 다만 "뽕가현"이 들어 있으면 이쪽이 아니다
+ *       ("뽕가현"에도 "가현"이 들어 있어, 안 가르면 위의 것이 영영 안 걸린다)</li>
+ * </ul>
+ */
+const EASTER_EGG_EXACT = { name: '뽕가현', replies: ['뽕가현 보고싶어'] } as const
+const EASTER_EGG_NAME = {
+  name: '가현',
+  replies: ['가현이랑 갈만한 곳!!', '가현이랑 같이 가면 어디든 재밌고 행복하다ㅏㅏ'],
+} as const
 
 /** 답이 곧바로 튀어나오면 사람이 아니라 자판기다. 점 셋을 잠깐 띄우는 시간(ms). */
 const EASTER_EGG_DELAY = 700
 
 /**
- * 그 말만 친 것인가. 맞으면 답할 말을, 아니면 null을 돌려준다.
+ * 이스터에그에 걸렸는가. 맞으면 답할 말풍선들을, 아니면 null을 돌려준다.
  *
  * <p>문장부호와 웃음(ㅋㅎ)을 떼고 견준다 — "뽕가현!!"이나 "뽕가현ㅋㅋ"으로 쳤는데
  * 안 걸리면, 숨겨 둔 것을 찾아낸 사람이 <b>못 찾은 것으로 안다.</b>
+ *
+ * <p>"뽕가현"이 들어 있는데 그 말만 친 것은 아니면("뽕가현 어디 갔어") 어느 쪽에도 걸리지 않고
+ * 보통 질문으로 서버에 간다 — 예전과 같다.
  */
-function easterEggReply(text: string): string | null {
+function easterEggReplies(text: string): readonly string[] | null {
   const said = text.replace(/[\s!?.~,ㅋㅎ]/g, '')
-  return EASTER_EGGS.find((egg) => egg.name === said)?.reply ?? null
+  if (said === EASTER_EGG_EXACT.name) {
+    return EASTER_EGG_EXACT.replies
+  }
+  if (said.includes(EASTER_EGG_NAME.name) && !said.includes(EASTER_EGG_EXACT.name)) {
+    return EASTER_EGG_NAME.replies
+  }
+  return null
 }
 
 /**
@@ -221,18 +241,30 @@ export function RegionChat() {
 
     /*
      * 이스터에그가 <b>쿨다운 검사보다 앞</b>에 있다. 그 잠금은 서버를 부르는 것을
-     * 막으려고 있는데 이 길은 서버에 닿지 않는다 — 위 EASTER_EGGS 주석 참고.
+     * 막으려고 있는데 이 길은 서버에 닿지 않는다 — 위 이스터에그 주석 참고.
      */
-    const eggReply = easterEggReply(trimmed)
-    if (eggReply !== null) {
+    const eggReplies = easterEggReplies(trimmed)
+    if (eggReplies !== null) {
       setQuestion('')
       setMessages((prev) => [...prev, textMessage('user', trimmed)])
       setAsking(true)
-      eggTimer.current = window.setTimeout(() => {
-        setMessages((prev) => [...prev, textMessage('bot', eggReply)])
-        setAsking(false)
-        eggTimer.current = null
-      }, EASTER_EGG_DELAY)
+      /*
+       * 말풍선이 여럿이면 <b>하나씩 뜸을 들여</b> 띄운다. 한꺼번에 뜨면 한 사람이 이어서 하는 말이 아니라
+       * 미리 써 둔 글을 붙여 넣은 것처럼 보인다. 점 셋은 마지막 말이 뜰 때까지 남는다.
+       * 타이머는 하나만 들고 다닌다 — 화면을 떠날 때 취소할 것이 늘 지금 기다리는 그 하나다.
+       */
+      const say = (index: number) => {
+        eggTimer.current = window.setTimeout(() => {
+          setMessages((prev) => [...prev, textMessage('bot', eggReplies[index])])
+          if (index + 1 < eggReplies.length) {
+            say(index + 1)
+          } else {
+            setAsking(false)
+            eggTimer.current = null
+          }
+        }, EASTER_EGG_DELAY)
+      }
+      say(0)
       return
     }
 
@@ -395,7 +427,12 @@ export function RegionChat() {
           <p>⚠️ <b>구분선을 긋지 않는다.</b> 흰 칸이 이미 제 윤곽으로 서 있어서, 선까지
           더하면 한 덩어리로 닫아 놓은 대화창을 다시 둘로 자른다.
         */}
-        <div className="flex flex-col gap-2 p-2.5 pt-0">
+        {/*
+          ⚠️ <b>{@code relative z-10}이다</b> (2026-09-20). 입력칸의 초점 링(전역 :focus-visible — 2px 선 + 2px 간격)은
+          칸 위로 4px 나오는데, 위 대화 영역의 말풍선이 등장 애니메이션 때문에 따로 떠서 그려져 그 링의 윗변을 덮었다.
+          입력 막대를 한 층 올려 링이 말풍선 위에 서게 한다 — 초점이 어디 있는지는 가려지면 안 되는 표시다.
+        */}
+        <div className="relative z-10 flex flex-col gap-2 p-2.5 pt-0">
           {/*
             예시 질문. 빈 입력창만 두면 무엇을 물어도 되는지 알 수 없다.
             ⚠️ 옆으로 미는 띠가 아니라 <b>줄바꿈</b>이다 — 가로 스크롤 상자는 끝까지 민
