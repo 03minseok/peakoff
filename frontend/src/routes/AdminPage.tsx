@@ -31,7 +31,13 @@ import { NotFoundPage } from './NotFoundPage'
  *
  * <h3>읽는 순서 (2026-09-17)</h3>
  * 한눈 요약 → 일별 추이 → 분산(전체 · 지역별) → 전환 → 커버리지 → 사용량. 넓은 화면에서는
- * 전환 두 절과 아래 두 절이 나란히 선다. 유효 장소 수(1/HHI)를 포함해 <b>값은 전부 서버가 센다.</b>
+ * 아래 다섯 절이 두 열로 선다(왼쪽 장소 교체 · 커버리지 / 오른쪽 날짜 이동 · 재배치 · 사용량 —
+ * 높이를 맞춘 배치다). 유효 장소 수(1/HHI)를 포함해 <b>값은 전부 서버가 센다.</b>
+ *
+ * <h3>다듬은 것 (2026-09-20)</h3>
+ * 한눈 요약 네 칸만 크게(아래 타일과 같은 값이라 크기로 요약과 내역을 가른다) · 홀수 타일의 마지막은
+ * 두 칸 · 첫 로딩은 뼈대, 기간을 바꿀 때는 옛 값을 흐리게 남김 · 오류에 "다시 불러오기" · 빈 기간 안내 ·
+ * 상태 목록에서 서버 enum 글자를 걷음 · "4/18"에 "고름 / 뜸" 머리 · 한글이 섞인 줄에서 고정폭을 걷음.
  */
 
 const PERIODS = [7, 30, 90] as const
@@ -41,6 +47,13 @@ const KICKER = 'text-brand-deep m-0 text-[11px] font-semibold tracking-[0.14em]'
 const SECTION_TITLE = 'text-fg m-0 text-[17px] font-bold tracking-[-0.02em]'
 const LEAD = 'text-muted m-0 text-[13px] leading-[1.65]'
 const CARD = 'bg-surface shadow-rest rounded-card'
+/**
+ * 타일 격자. 두 열인데 타일이 홀수면 <b>마지막 하나가 두 칸을 다 쓴다</b> — 안 그러면 오른쪽 아래에
+ * 빈 칸이 하나 남아, 아직 안 온 값이 있는 것처럼 읽힌다(분산 절이 타일 일곱 개였다).
+ */
+const TILES = 'grid grid-cols-2 gap-2.5 [&>*:last-child:nth-child(odd)]:col-span-2'
+/** 카드 안 작은 제목. 목록 · 표 조각이 같이 쓴다 */
+const CARD_TITLE = 'text-fg m-0 text-[13px] font-semibold'
 
 /** 상태 코드를 읽는 말로. 서버 enum과 짝이고, 모르는 값은 코드 그대로 선다 */
 const STATUS_LABEL: Record<string, string> = {
@@ -67,7 +80,8 @@ const SOURCE_LABEL: Record<string, string> = {
 
 type LoadState =
   | { phase: 'loading' }
-  | { phase: 'loaded'; summary: AdminSummary }
+  /** stale: 다른 기간을 받아 오는 중이라 지금 보이는 값이 옛 기간 것이다 */
+  | { phase: 'loaded'; summary: AdminSummary; stale?: boolean }
   | { phase: 'forbidden' }
   | { phase: 'error'; message: string }
 
@@ -75,10 +89,19 @@ export function AdminPage() {
   const [days, setDays] = useState<number>(DEFAULT_DAYS)
   const [load, setLoad] = useState<LoadState>({ phase: 'loading' })
   const [quota, setQuota] = useState<QuotaSummary | null>(null)
+  /** "다시 불러오기"를 누른 횟수. 값 자체는 뜻이 없고, 바뀌면 같은 기간을 다시 받는다 */
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoad({ phase: 'loading' })
+    /*
+     * 기간을 바꿀 때 화면을 비우지 않는다. 이미 받은 값이 있으면 흐리게 남겨 두고 새 값이 오면
+     * 갈아 끼운다 — 통째로 뼈대로 돌아가면 칩을 누를 때마다 페이지 길이가 출렁인다.
+     * 진단 화면의 'refreshing'과 같은 생각이다.
+     */
+    setLoad((prev) =>
+      prev.phase === 'loaded' ? { phase: 'loaded', summary: prev.summary, stale: true } : { phase: 'loading' },
+    )
     fetchAdminSummary(days, controller.signal)
       .then((summary) => setLoad({ phase: 'loaded', summary }))
       .catch((error: unknown) => {
@@ -95,7 +118,7 @@ export function AdminPage() {
         })
       })
     return () => controller.abort()
-  }, [days])
+  }, [days, attempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -131,14 +154,18 @@ export function AdminPage() {
         </p>
       </header>
 
-      <div className="flex items-center gap-2" role="group" aria-label="집계 기간">
+      {/*
+        기간 칩. 손가락이 닿는 자리라 높이 40px — 36px은 390px 화면에서 옆 칩을 같이 누르게 된다.
+        기록 건수는 칩과 같은 줄에 두되 좁으면 아래로 내려간다(flex-wrap) — 잘리지 않는다.
+      */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2" role="group" aria-label="집계 기간">
         {PERIODS.map((period) => (
           <button
             key={period}
             type="button"
             aria-pressed={days === period}
             onClick={() => setDays(period)}
-            className={`press rounded-chip min-h-9 cursor-pointer border px-3.5 text-[13px] font-semibold ${
+            className={`press rounded-chip min-h-10 cursor-pointer border px-4 text-[13px] font-semibold transition-colors ${
               days === period
                 ? 'border-brand-soft bg-brand-tint text-brand-deep'
                 : 'border-line bg-surface text-fg hover:border-brand-soft'
@@ -148,33 +175,61 @@ export function AdminPage() {
           </button>
         ))}
         {load.phase === 'loaded' && (
-          <span className="text-hint ml-auto text-[12px]">기록 {load.summary.period.eventCount.toLocaleString()}건</span>
+          <span className="text-hint ml-auto text-[12px]">
+            기록 <span className="text-muted font-mono">{load.summary.period.eventCount.toLocaleString()}</span>건
+          </span>
         )}
       </div>
 
-      {load.phase === 'loading' && <p className={`${CARD} p-4 text-center text-[13px]`}>불러오는 중…</p>}
+      {load.phase === 'loading' && <LoadingSkeleton />}
       {load.phase === 'error' && (
-        <p className={`${CARD} text-crowded-deep p-4 text-center text-[13px] whitespace-pre-line`}>{load.message}</p>
+        <div className={`${CARD} flex flex-col items-center gap-3 p-5 text-center`} role="alert">
+          <p className="text-crowded-deep m-0 text-[13px] leading-[1.6] whitespace-pre-line">{load.message}</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="press rounded-chip border-line bg-surface text-fg hover:border-brand-soft min-h-10 cursor-pointer border px-4 text-[13px] font-semibold transition-colors"
+          >
+            다시 불러오기
+          </button>
+        </div>
+      )}
+
+      {load.phase === 'loaded' && load.summary.period.eventCount === 0 && (
+        <p className={`${CARD} text-muted m-0 p-4 text-center text-[13px] leading-[1.6]`}>
+          이 기간에는 쌓인 기록이 없어요. 기간을 넓혀 보세요.
+        </p>
       )}
 
       {load.phase === 'loaded' && (
-        <>
+        <div
+          className={`flex flex-col gap-9 transition-opacity duration-200 ${load.stale ? 'opacity-55' : ''}`}
+          aria-busy={load.stale === true}
+        >
           <Overview summary={load.summary} />
           <TrendSection daily={load.summary.daily} />
           <DistributionSection summary={load.summary} />
           {/* 장소 교체 절이 가장 길다. 줄을 맞춘 격자로 두면 그 옆이 비어서 열 둘로 쌓는다 */}
-          <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:gap-x-6">
-            <div className="flex min-w-0 flex-1 flex-col gap-7">
-              <PlaceOffSection summary={load.summary} />
+          {/*
+            넓은 화면의 두 열. 한동안 왼쪽에 장소 교체 하나, 오른쪽에 넷을 쌓아 <b>왼쪽 아래가 페이지
+            절반쯤 비었다</b>(2026-09-20 실물 확인). 진단 커버리지를 왼쪽으로 옮겨 두 열 높이를 맞춘다.
+
+            좁은 화면의 읽는 순서(전환 → 재배치 → 커버리지 → 사용량)는 그대로다 — 열 상자를
+            {@code contents}로 풀고 절마다 {@code order}를 준다. 넓은 화면에서는 열 상자가 살아나
+            order가 제 열 안에서만 뜻을 갖는다.
+          */}
+          <div className="flex flex-col gap-9 lg:flex-row lg:items-start lg:gap-x-6">
+            <div className="contents min-w-0 flex-1 flex-col gap-9 lg:flex">
+              <div className="order-1 min-w-0"><PlaceOffSection summary={load.summary} /></div>
+              <div className="order-4 min-w-0"><DiagnosisSection summary={load.summary} /></div>
             </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-7">
-              <TimeOffSection summary={load.summary} />
-              <RescheduleSection summary={load.summary} />
-              <DiagnosisSection summary={load.summary} />
-              <UsageSection summary={load.summary} quota={quota} />
+            <div className="contents min-w-0 flex-1 flex-col gap-9 lg:flex">
+              <div className="order-2 min-w-0"><TimeOffSection summary={load.summary} /></div>
+              <div className="order-3 min-w-0"><RescheduleSection summary={load.summary} /></div>
+              <div className="order-5 min-w-0"><UsageSection summary={load.summary} quota={quota} /></div>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   )
@@ -188,26 +243,30 @@ export function AdminPage() {
 function Overview({ summary }: { summary: AdminSummary }) {
   const d = summary.distribution
   return (
-    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+    <div className={`${TILES} lg:grid-cols-4`}>
       <Tile
+        lead
         label="코스 진단"
         value={num(summary.diagnosis.count)}
         unit="회"
         note={`매겨진 칸 ${pct(summary.diagnosis.diagnosedRate)}`}
       />
       <Tile
+        lead
         label="추천 카드 노출"
         value={num(d.shownCards)}
         unit="장"
         note={`서로 다른 장소 ${num(d.distinctPlaces)}곳`}
       />
       <Tile
+        lead
         label="유효 장소 수"
         value={places(d.effectivePlaces)}
         unit="곳"
         note="노출이 사실상 몇 곳에 고르게 퍼진 셈인가 (1/HHI)"
       />
       <Tile
+        lead
         label="실제로 장소를 바꿈"
         value={num(summary.placeOff.accepted)}
         unit="회"
@@ -228,8 +287,8 @@ const TREND_ROWS: { field: TrendField; label: string; unit: string }[] = [
 ]
 
 /**
- * 일별 추이. 네 지표는 크기가 달라(노출 수백 · 수락 한 자리) <b>한 축에 겹치지 않고</b> 지표마다
- * 제 눈금의 막대 줄을 따로 둔다. 날짜 축은 넷이 같아 세로로 같은 날이 맞는다.
+ * 일별 추이. 다섯 지표는 크기가 달라(노출 수백 · 수락 한 자리) <b>한 축에 겹치지 않고</b> 지표마다
+ * 제 눈금의 막대 줄을 따로 둔다. 날짜 축은 모두 같아 세로로 같은 날이 맞는다.
  */
 function TrendSection({ daily }: { daily: AdminDailyCount[] }) {
   return (
@@ -274,7 +333,7 @@ function TrendRow({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-[13px]">
         <span className="text-fg font-medium">{label}</span>
-        <span className="text-muted font-mono text-[12px]">
+        <span className="text-muted text-[12px] tabular-nums">
           {shown
             ? `${shortDate(shown.date)} · ${num(shown[field])}${unit}`
             : `합계 ${num(total)}${unit} · 하루 최대 ${num(max)}${unit}`}
@@ -316,7 +375,7 @@ function DistributionSection({ summary }: { summary: AdminSummary }) {
     <Section kicker="DISTRIBUTION" title="추천 분산" lead="PLACE OFF에 뜬 카드가 몇 곳에 얼마나 몰렸는가. 같은 곳으로 모두를 보내지 않는다는 주장의 실측이다.">
       <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start lg:gap-x-6">
         <div className="flex flex-col gap-2.5">
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className={TILES}>
             <Tile label="뜬 카드" value={num(d.shownCards)} unit="장" />
             <Tile label="서로 다른 장소" value={num(d.distinctPlaces)} unit="곳" />
             <Tile
@@ -349,7 +408,7 @@ function DistributionSection({ summary }: { summary: AdminSummary }) {
 function RegionDistributionList({ rows }: { rows: AdminRegionDistribution[] }) {
   return (
     <div className={`${CARD} flex flex-col gap-2 p-4`}>
-      <p className="text-fg m-0 text-[13px] font-semibold">지역별 분산</p>
+      <p className={CARD_TITLE}>지역별 분산</p>
       <p className="text-hint m-0 text-[11.5px] leading-[1.5]">
         지역마다 후보 수가 달라 전체 값 하나로는 한 지역의 쏠림이 묻힌다. 같은 자로 지역마다 다시 잰다.
       </p>
@@ -364,7 +423,7 @@ function RegionDistributionList({ rows }: { rows: AdminRegionDistribution[] }) {
             >
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
                 <span className="text-fg font-medium">{regionNameOf(row.region) || row.region}</span>
-                <span className="text-fg font-mono text-[12.5px]">
+                <span className="text-fg text-[12.5px] tabular-nums">
                   유효 {places(row.effectivePlaces)}곳
                   <span className="text-hint"> / {num(row.distinctPlaces)}곳</span>
                 </span>
@@ -386,7 +445,7 @@ function PlaceOffSection({ summary }: { summary: AdminSummary }) {
   const p = summary.placeOff
   return (
     <Section kicker="PLACE OFF" title="장소 교체 전환" lead="시트가 열려 답이 나간 뒤, 실제로 자리를 바꾼 비율. 추천할 것이 없던 이유도 함께 센다.">
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={TILES}>
         <Tile label="시트 열림" value={num(p.opened)} unit="회" />
         <Tile label="추천이 있던 답" value={num(p.recommended)} unit="회" />
         <Tile label="자리를 바꿈" value={num(p.accepted)} unit="회" />
@@ -406,7 +465,7 @@ function TimeOffSection({ summary }: { summary: AdminSummary }) {
   const t = summary.timeOff
   return (
     <Section kicker="TIME OFF" title="날짜 이동 전환" lead="더 한적한 날이 있다고 답한 뒤, 실제로 여행 날짜를 통째로 옮긴 비율.">
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={TILES}>
         <Tile label="답이 나감" value={num(t.opened)} unit="회" />
         <Tile label="더 나은 날 있음" value={num(t.recommended)} unit="회" />
         <Tile label="날짜를 옮김" value={num(t.accepted)} unit="회" />
@@ -433,7 +492,7 @@ function RescheduleSection({ summary }: { summary: AdminSummary }) {
       title="기간 안 날짜 재배치"
       lead="여행 기간은 두고 장소 하나만 다른 날로 보내는 제안. 진단 화면이 뜰 때마다 저절로 받아 오므로 노출이 헤프다 — 수락률을 장소 교체와 나란히 견주지 않는다."
     >
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={TILES}>
         <Tile label="제안이 실린 답" value={num(r.answers)} unit="회" />
         <Tile label="뜬 티켓" value={num(r.shown)} unit="장" note="옮기기 + 교체하기" />
         <Tile label="누른 티켓" value={num(r.accepted)} unit="회" note={`수락률 ${pct(r.acceptRate)}`} />
@@ -455,7 +514,7 @@ function DiagnosisSection({ summary }: { summary: AdminSummary }) {
   const g = summary.diagnosis
   return (
     <Section kicker="COVERAGE" title="진단 커버리지" lead="코스 칸 중 한적도가 매겨진 비율. 예측 없음이 많은 지역은 이름 매칭이 새고 있다는 신호다.">
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={TILES}>
         <Tile label="진단" value={num(g.count)} unit="회" />
         <Tile label="칸" value={num(g.slots)} unit="개" />
         <Tile label="매겨진 비율" value={pct(g.diagnosedRate)} note="예측 대상 칸 중" />
@@ -464,7 +523,7 @@ function DiagnosisSection({ summary }: { summary: AdminSummary }) {
         <Tile label="예측 대상 아님" value={num(g.notTargeted)} unit="칸" note="음식점·숙박·상점" />
       </div>
       <div className={`${CARD} flex flex-col gap-2 p-4`}>
-        <p className="text-fg m-0 text-[13px] font-semibold">지역별</p>
+        <p className={CARD_TITLE}>지역별</p>
         {g.byRegion.length === 0 ? (
           <p className="text-hint m-0 text-[12.5px]">아직 진단 기록이 없어요</p>
         ) : (
@@ -473,7 +532,7 @@ function DiagnosisSection({ summary }: { summary: AdminSummary }) {
               <li key={row.region} className="flex flex-col gap-1">
                 <div className="flex items-baseline justify-between gap-3 text-[13px]">
                   <span className="text-fg font-medium">{regionNameOf(row.region) || row.region}</span>
-                  <span className="text-muted font-mono text-[12px]">
+                  <span className="text-muted text-[12px] tabular-nums">
                     {row.count}회 · {row.diagnosed}/{row.slots}칸 · {pct(row.diagnosedRate)}
                   </span>
                 </div>
@@ -491,7 +550,7 @@ function UsageSection({ summary, quota }: { summary: AdminSummary; quota: QuotaS
   const u = summary.usage
   return (
     <Section kicker="USAGE" title="사용량과 공사 호출" lead="저장과 챗봇은 기간 안 기록, 저장 코스 수는 전체 누적이다. 공사 호출은 오늘치다.">
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={TILES}>
         <Tile label="저장된 코스 (누적)" value={num(u.savedCourses)} unit="개" />
         <Tile label="홈에 나갈 수 있는 코스" value={num(u.publicCourses)} unit="개" note="공개 · 진단됨" />
         <Tile label="챗봇 질문" value={num(u.chatAsked)} unit="회" />
@@ -505,7 +564,7 @@ function UsageSection({ summary, quota }: { summary: AdminSummary; quota: QuotaS
       <StatusList title="챗봇 답의 상태" counts={u.chatStatus} total={u.chatAsked} />
       {quota && (
         <div className={`${CARD} flex flex-col gap-2 p-4`}>
-          <p className="text-fg m-0 text-[13px] font-semibold">활용신청 단위로 센 호출</p>
+          <p className={CARD_TITLE}>활용신청 단위로 센 호출</p>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {quota.apis.map((row) => (
               <li key={row.api} className="flex items-baseline justify-between gap-3 text-[13px]">
@@ -551,15 +610,68 @@ function Section({
 }
 
 /** 숫자는 고정폭, 한글 값은 아니다 — 한글에 고정폭을 씌우면 자간이 벌어져 낱말이 쪼개진다 */
-function Tile({ label, value, unit, note }: { label: string; value: string; unit?: string; note?: string }) {
+/**
+ * {@code lead}는 맨 위 한눈 요약의 네 칸에만 준다. 아래 절들의 타일과 <b>같은 값</b>을 다시 세운
+ * 것이라, 크기가 같으면 어느 쪽이 요약이고 어느 쪽이 내역인지 갈리지 않는다.
+ */
+function Tile({
+  label,
+  value,
+  unit,
+  note,
+  lead = false,
+}: {
+  label: string
+  value: string
+  unit?: string
+  note?: string
+  lead?: boolean
+}) {
   return (
-    <div className={`${CARD} flex flex-col gap-1 p-3.5`}>
-      <p className="text-hint m-0 text-[11.5px]">{label}</p>
+    <div className={`${CARD} flex flex-col ${lead ? 'gap-1.5 p-4' : 'gap-1 p-3.5'}`}>
+      <p className={`m-0 ${lead ? 'text-muted text-[12.5px] font-medium' : 'text-hint text-[11.5px]'}`}>{label}</p>
       <p className="text-fg m-0 flex items-baseline gap-0.5">
-        <span className="font-mono text-[20px] leading-none font-semibold tracking-[-0.02em]">{value}</span>
-        {unit && <span className="text-muted text-[12px] font-semibold">{unit}</span>}
+        <span
+          className={`font-mono leading-none font-semibold tracking-[-0.02em] tabular-nums ${
+            lead ? 'text-[28px]' : 'text-[20px]'
+          }`}
+        >
+          {value}
+        </span>
+        {unit && <span className={`text-muted font-semibold ${lead ? 'text-[13px]' : 'text-[12px]'}`}>{unit}</span>}
       </p>
       {note && <p className="text-hint m-0 text-[11px] leading-[1.5]">{note}</p>}
+    </div>
+  )
+}
+
+/**
+ * 첫 응답을 기다리는 동안의 뼈대. 들어올 모양(요약 네 칸 · 추이 카드 · 절 하나)을 미리 깔아 두어
+ * 값이 도착했을 때 화면이 튀지 않는다. "불러오는 중…" 한 줄이던 자리다.
+ */
+function LoadingSkeleton() {
+  return (
+    <div className="flex flex-col gap-9" role="status" aria-label="통계를 불러오는 중">
+      <div className={`${TILES} lg:grid-cols-4`}>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={`${CARD} flex flex-col gap-2.5 p-4`}>
+            <div className="skeleton h-3 w-16" />
+            <div className="skeleton h-7 w-20" />
+            <div className="skeleton h-2.5 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3">
+        <div className="skeleton h-4 w-28" />
+        <div className={`${CARD} flex flex-col gap-5 p-4`}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <div className="skeleton h-3 w-24" />
+              <div className="skeleton h-12 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -575,7 +687,7 @@ function Bar({ share }: { share: number }) {
 function RankedList({ title, rows, empty }: { title: string; rows: AdminPlaceCount[]; empty: string }) {
   return (
     <div className={`${CARD} flex flex-col gap-2 p-4`}>
-      <p className="text-fg m-0 text-[13px] font-semibold">{title}</p>
+      <p className={CARD_TITLE}>{title}</p>
       {rows.length === 0 ? (
         <p className="text-hint m-0 text-[12.5px]">{empty}</p>
       ) : (
@@ -585,7 +697,7 @@ function RankedList({ title, rows, empty }: { title: string; rows: AdminPlaceCou
               <div className="flex items-baseline gap-2 text-[13px]">
                 <span className="text-hint w-5 flex-none font-mono text-[11px]">{index + 1}</span>
                 <span className="text-fg min-w-0 flex-1 truncate font-medium">{row.name}</span>
-                <span className="text-muted flex-none font-mono text-[12px]">
+                <span className="text-muted flex-none text-[12px] tabular-nums">
                   {row.count}회 · {pct(row.share)}
                 </span>
               </div>
@@ -604,18 +716,22 @@ function StatusList({ title, counts, total }: { title: string; counts: Record<st
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1])
   return (
     <div className={`${CARD} flex flex-col gap-2 p-4`}>
-      <p className="text-fg m-0 text-[13px] font-semibold">{title}</p>
+      <p className={CARD_TITLE}>{title}</p>
       {entries.length === 0 ? (
         <p className="text-hint m-0 text-[12.5px]">아직 기록이 없어요</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {entries.map(([status, count]) => (
             <li key={status} className="flex items-baseline justify-between gap-3 text-[13px]">
-              <span className="text-muted">
-                {STATUS_LABEL[status] ?? status}
-                <span className="text-hint ml-1.5 font-mono text-[11px]">{status}</span>
+              {/*
+                읽는 말만 세운다. 옆에 서버 enum(RECOMMENDED …)을 고정폭으로 같이 적었더니 줄마다
+                같은 말을 두 번 하고, 좁은 화면에서는 그 코드가 줄을 넘겼다. 코드는 title로 남긴다 —
+                모르는 값(라벨 없음)만 코드 그대로 선다.
+              */}
+              <span className="text-muted min-w-0" title={status}>
+                {STATUS_LABEL[status] ?? <span className="font-mono text-[12px]">{status}</span>}
               </span>
-              <span className="text-fg font-mono">
+              <span className="text-fg flex-none font-mono tabular-nums">
                 {count} <span className="text-hint text-[11.5px]">({pct(total > 0 ? count / total : null)})</span>
               </span>
             </li>
@@ -637,15 +753,19 @@ function BucketTable({
 }) {
   return (
     <div className={`${CARD} flex flex-col gap-2 p-4`}>
-      <p className="text-fg m-0 text-[13px] font-semibold">{title}</p>
+      {/* "4/18"만 서 있으면 무엇 나누기 무엇인지 알 수 없다. 제목 줄 오른쪽에 한 번만 적는다 */}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className={CARD_TITLE}>{title}</p>
+        {rows.length > 0 && <span className="text-hint text-[11px]">고름 / 뜸</span>}
+      </div>
       {rows.length === 0 ? (
         <p className="text-hint m-0 text-[12.5px]">아직 기록이 없어요</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {rows.map((row) => (
             <li key={row.key} className="flex items-baseline justify-between gap-3 text-[13px]">
-              <span className="text-muted">{labelOf(row.key)}</span>
-              <span className="text-fg font-mono">
+              <span className="text-muted min-w-0">{labelOf(row.key)}</span>
+              <span className="text-fg flex-none font-mono tabular-nums">
                 {row.accepted}/{row.shown} <span className="text-hint text-[11.5px]">({pct(row.rate)})</span>
               </span>
             </li>
