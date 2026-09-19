@@ -9,6 +9,9 @@ import { validatePassword } from '../utils/validation'
 
 const NICKNAME_MAX_LENGTH = 12
 
+/** 비밀번호가 없는(소셜 전용) 계정이 탈퇴할 때 직접 입력하는 말 */
+const DELETE_CONFIRM_WORD = '탈퇴'
+
 /** 열 수 있는 시트. null이면 전부 닫힌 상태 */
 export type AccountSheet = 'nickname' | 'password' | 'delete'
 
@@ -57,6 +60,7 @@ function Sheet({
   const [newPassword, setNewPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [deletePassword, setDeletePassword] = useState('')
+  const [deleteConfirm, setDeleteConfirm] = useState('')
 
   const strength = passwordStrength(newPassword)
   const mismatch = confirm.length > 0 && newPassword !== confirm
@@ -195,35 +199,57 @@ function Sheet({
     )
   }
 
+  /*
+   * 탈퇴 확인 수단을 계정 종류로 가른다 (2026-09-20).
+   *
+   * 소셜로만 가입한 계정에는 비밀번호가 없다. 예전에는 모두에게 비밀번호를 물어, 그 회원은
+   * 무엇을 넣어도 막혀 탈퇴할 방법이 없었다. 그 계정은 "탈퇴"를 직접 입력하게 한다 —
+   * 실수로 누르는 것만 막는 장치이고, 서버는 그 계정에 비밀번호를 요구하지 않는다.
+   * 값이 없으면(옛 저장값) 비밀번호가 있는 것으로 읽는다 — 확인이 저절로 풀리지 않게.
+   */
+  const hasPassword = member?.hasPassword !== false
+
   return (
     <FormSheet
       title="정말 탈퇴할까요?"
-      description={'계정과 저장한 코스가 모두 사라져요.\n되돌릴 수 없어요.'}
+      description={'계정과 저장한 코스·여행·찜한 장소가 모두 사라져요.\n되돌릴 수 없어요.'}
       submitLabel="탈퇴하기"
       cancelLabel="돌아가기"
       danger
-      canSubmit={deletePassword.length > 0}
+      canSubmit={hasPassword ? deletePassword.length > 0 : deleteConfirm.trim() === DELETE_CONFIRM_WORD}
       busy={busy}
       failure={failure}
       onCancel={onClose}
       onSubmit={() =>
         void run(
-          () => deleteAccount(deletePassword),
+          () => deleteAccount(hasPassword ? deletePassword : ''),
           // 계정이 사라졌으니 이 화면에 남아 있을 수 없다. 다음 렌더에서 member가 null이 되어
           // 로그인 화면으로 밀려나기 전에 먼저 옮긴다.
           () => navigate('/', { replace: true }),
         )
       }
     >
-      <AuthField
-        id="account-delete-password"
-        label="비밀번호 확인"
-        type="password"
-        value={deletePassword}
-        onChange={setDeletePassword}
-        autoComplete="current-password"
-        placeholder="본인 확인을 위해 입력해 주세요"
-      />
+      {hasPassword ? (
+        <AuthField
+          id="account-delete-password"
+          label="비밀번호 확인"
+          type="password"
+          value={deletePassword}
+          onChange={setDeletePassword}
+          autoComplete="current-password"
+          placeholder="본인 확인을 위해 입력해 주세요"
+        />
+      ) : (
+        <AuthField
+          id="account-delete-confirm"
+          label={`확인을 위해 "${DELETE_CONFIRM_WORD}"를 입력해 주세요`}
+          type="text"
+          value={deleteConfirm}
+          onChange={setDeleteConfirm}
+          autoComplete="off"
+          placeholder={DELETE_CONFIRM_WORD}
+        />
+      )}
     </FormSheet>
   )
 }

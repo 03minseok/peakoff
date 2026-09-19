@@ -1794,20 +1794,28 @@ export function MyPage() {
                   </button>
                 }
               />
-              <AccountRow
-                label="비밀번호"
-                value="••••••••"
-                last
-                action={
-                  <button
-                    type="button"
-                    className={ROW_ACTION}
-                    onClick={() => setAccountSheet('password')}
-                  >
-                    변경
-                  </button>
-                }
-              />
+              {/*
+                소셜로만 가입한 계정에는 비밀번호가 없다(2026-09-20). 점 여덟 개와 "변경"을 세우면
+                있지도 않은 현재 비밀번호를 묻는 시트가 열려, 무엇을 넣어도 막힌다.
+              */}
+              {member.hasPassword !== false ? (
+                <AccountRow
+                  label="비밀번호"
+                  value="••••••••"
+                  last
+                  action={
+                    <button
+                      type="button"
+                      className={ROW_ACTION}
+                      onClick={() => setAccountSheet('password')}
+                    >
+                      변경
+                    </button>
+                  }
+                />
+              ) : (
+                <AccountRow label="비밀번호" value="간편 로그인 계정이라 비밀번호가 없어요" last />
+              )}
             </div>
 
             {/*
