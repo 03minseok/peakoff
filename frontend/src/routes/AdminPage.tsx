@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router'
 import { ApiRequestError, fetchAdminSummary, fetchQuotas } from '../services/api'
-import { useAuth } from '../state/authContext'
 import type {
   AdminBucket,
   AdminDailyCount,
@@ -22,9 +20,10 @@ import { NotFoundPage } from './NotFoundPage'
  * 자리 보장·발견 슬롯)가 <b>일하고 있는지 확인</b>하는 계기판이고, 그 문장을 머리에 박아 둔다.
  *
  * <h3>누가 보나</h3>
- * 서버 허용목록({@code PEAKOFF_ADMIN_EMAILS})에 든 계정. 화면은 {@code member.admin}으로
- * 링크를 가릴 뿐이고, 아닌 사람이 주소로 들어오면 서버가 404로 답한다 — 그때 이 화면도
- * 404를 그린다. 관리자 경로가 있다는 것을 알려주지 않는다.
+ * ⚠️ <b>공모전 심사 기간에는 로그인 없이 누구나</b> (2026-09-19, 사용자 결정). 심사위원은 URL로만
+ * 들어오는데 기능설명서가 이 화면을 설명하고 있어서다. 그 사실을 화면 맨 위 안내가 말한다.
+ * 실제 운영에서는 서버 허용목록({@code PEAKOFF_ADMIN_EMAILS}) 계정만 — 그때 서버가 404로
+ * 답하면 이 화면도 404를 그린다({@code forbidden} 분기를 남겨 둔 이유).
  *
  * <h3>{@code /data}와 다른 점</h3>
  * 저쪽은 <b>값을 정한 근거</b>(기록·측정일)를 심사위원에게 설명하는 곳이고, 여기는
@@ -73,17 +72,11 @@ type LoadState =
   | { phase: 'error'; message: string }
 
 export function AdminPage() {
-  const { member, loading: authLoading } = useAuth()
   const [days, setDays] = useState<number>(DEFAULT_DAYS)
   const [load, setLoad] = useState<LoadState>({ phase: 'loading' })
   const [quota, setQuota] = useState<QuotaSummary | null>(null)
 
-  const isAdmin = member?.admin === true
-
   useEffect(() => {
-    if (!isAdmin) {
-      return
-    }
     const controller = new AbortController()
     setLoad({ phase: 'loading' })
     fetchAdminSummary(days, controller.signal)
@@ -102,31 +95,31 @@ export function AdminPage() {
         })
       })
     return () => controller.abort()
-  }, [isAdmin, days])
+  }, [days])
 
   useEffect(() => {
-    if (!isAdmin) {
-      return
-    }
     const controller = new AbortController()
     fetchQuotas(controller.signal).then(setQuota).catch(() => setQuota(null))
     return () => controller.abort()
-  }, [isAdmin])
+  }, [])
 
-  if (authLoading) {
-    return null
-  }
-  if (!member) {
-    return <Navigate to="/login" replace />
-  }
-  // 서버가 404로 답하는 사람에게는 화면도 404다 — 관리자 경로가 있다는 것을 알려주지 않는다.
-  if (!isAdmin || load.phase === 'forbidden') {
+  // 운영에서 다시 잠그면 서버가 404로 답한다 — 그때는 화면도 404다.
+  if (load.phase === 'forbidden') {
     return <NotFoundPage />
   }
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 pb-4 lg:max-w-[1080px]">
       <header className="flex flex-col gap-2 pt-1">
+        {/*
+          심사 기간 공개 안내(2026-09-19, 사용자 결정). 화면 맨 위에 둔다 — 로그인 없이 열린 관리자
+          화면은 설명이 없으면 실수로 읽힌다. 경고가 아니라 알림이라 붐빔·앰버가 아니라 브랜드 톤이다.
+        */}
+        <p className="border-brand-soft bg-brand-tint text-fg m-0 mb-2 rounded-[12px] border px-3.5 py-2.5 text-[13px] leading-[1.6]">
+          <strong className="text-brand-deep font-semibold">심사를 위해 공개 중인 화면입니다.</strong>{' '}
+          현재는 공모전 심사를 위해 로그인 없이 누구나 볼 수 있도록 열어 두었으며, 실제 서비스 운영
+          시에는 관리자 계정만 접속할 수 있도록 제한할 예정입니다.
+        </p>
         <p className={KICKER}>ADMIN</p>
         <h1 className="text-fg m-0 text-[24px] font-bold tracking-[-0.025em]">
           추천이 분산되고 있는가

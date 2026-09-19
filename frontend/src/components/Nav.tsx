@@ -179,8 +179,10 @@ const MY_PAGE: Item = {
  * 일이 없어 이 차이로 충분하다.
  */
 /**
- * 관리자 통계. <b>허용목록 계정에게만</b> 선다({@code member.admin}) — 링크를 가리는 것은
- * 화면의 편의이고, 권한은 서버가 요청마다 본다. 계정 자리 옆(넓은 화면)·메뉴 끝(좁은 화면).
+ * 관리자 통계. ⚠️ <b>공모전 심사 기간에는 게스트를 포함해 모두에게 선다</b> (2026-09-19, 사용자 결정) —
+ * 심사위원이 주소를 몰라도 메뉴에서 들어올 수 있어야 한다. 실제 운영에서는 다시
+ * {@code member.admin}일 때만 세운다(서버도 그때 허용목록 검사를 되살린다).
+ * 계정 자리 옆(넓은 화면)·메뉴 끝(좁은 화면).
  */
 const ADMIN: Item = {
   to: '/admin',
@@ -321,7 +323,7 @@ export function MobileMenu() {
               ...ITEMS,
               ABOUT,
               ...(!loading && member ? [MY_PAGE] : []),
-              ...(!loading && member?.admin ? [ADMIN] : []),
+              ADMIN,
             ].map((item) => (
               <NavLink
                 key={item.to}
@@ -471,14 +473,31 @@ export function HeaderAuthAction() {
     return <span className="h-4 w-12" aria-hidden="true" />
   }
 
+  /* 심사 기간에는 게스트에게도 선다(ADMIN 주석). 마이페이지와 같은 모양이라 같은 종류(갈 곳)로 읽힌다 */
+  const adminLink = (
+    <NavLink
+      to={ADMIN.to}
+      className={({ isActive }) =>
+        `hidden text-[13.5px] whitespace-nowrap no-underline transition-colors md:block ${
+          isActive ? 'text-fg font-semibold' : 'text-muted hover:text-fg font-medium'
+        }`
+      }
+    >
+      {ADMIN.label}
+    </NavLink>
+  )
+
   if (!member) {
     return (
-      <NavLink
-        to="/login"
-        className="text-hint hover:text-fg rounded-chip p-2 text-[13px] font-medium no-underline"
-      >
-        로그인
-      </NavLink>
+      <>
+        {adminLink}
+        <NavLink
+          to="/login"
+          className="text-hint hover:text-fg rounded-chip p-2 text-[13px] font-medium no-underline"
+        >
+          로그인
+        </NavLink>
+      </>
     )
   }
 
@@ -489,19 +508,7 @@ export function HeaderAuthAction() {
    */
   return (
     <>
-      {/* 관리자에게만. 마이페이지와 같은 모양이라 같은 종류(갈 곳)로 읽힌다 */}
-      {member.admin && (
-        <NavLink
-          to={ADMIN.to}
-          className={({ isActive }) =>
-            `hidden text-[13.5px] whitespace-nowrap no-underline transition-colors md:block ${
-              isActive ? 'text-fg font-semibold' : 'text-muted hover:text-fg font-medium'
-            }`
-          }
-        >
-          {ADMIN.label}
-        </NavLink>
-      )}
+      {adminLink}
       <NavLink
         to="/my"
         className={({ isActive }) =>
