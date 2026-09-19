@@ -101,19 +101,23 @@ const COOLDOWN_SECONDS = 3
  * <p>⚠️ <b>쿨다운을 걸지 않는다.</b> 그 잠금은 <b>서버를 부르는 것</b>을 막으려고 있는데
  * 이 길은 서버에 닿지 않는다. 쿨다운 중에도 되고, 이 답이 다음 잠금을 만들지도 않는다.
  */
-const EASTER_EGG = { name: '뽕가현', reply: '뽕가현 보고싶어' } as const
+const EASTER_EGGS = [
+  { name: '뽕가현', reply: '뽕가현 보고싶어' },
+  { name: '송가현', reply: '가현아 사랑해ㅐㅐ' },
+] as const
 
 /** 답이 곧바로 튀어나오면 사람이 아니라 자판기다. 점 셋을 잠깐 띄우는 시간(ms). */
 const EASTER_EGG_DELAY = 700
 
 /**
- * 그 말만 친 것인가.
+ * 그 말만 친 것인가. 맞으면 답할 말을, 아니면 null을 돌려준다.
  *
  * <p>문장부호와 웃음(ㅋㅎ)을 떼고 견준다 — "뽕가현!!"이나 "뽕가현ㅋㅋ"으로 쳤는데
  * 안 걸리면, 숨겨 둔 것을 찾아낸 사람이 <b>못 찾은 것으로 안다.</b>
  */
-function isEasterEgg(text: string): boolean {
-  return text.replace(/[\s!?.~,ㅋㅎ]/g, '') === EASTER_EGG.name
+function easterEggReply(text: string): string | null {
+  const said = text.replace(/[\s!?.~,ㅋㅎ]/g, '')
+  return EASTER_EGGS.find((egg) => egg.name === said)?.reply ?? null
 }
 
 /**
@@ -217,14 +221,15 @@ export function RegionChat() {
 
     /*
      * 이스터에그가 <b>쿨다운 검사보다 앞</b>에 있다. 그 잠금은 서버를 부르는 것을
-     * 막으려고 있는데 이 길은 서버에 닿지 않는다 — 위 EASTER_EGG 주석 참고.
+     * 막으려고 있는데 이 길은 서버에 닿지 않는다 — 위 EASTER_EGGS 주석 참고.
      */
-    if (isEasterEgg(trimmed)) {
+    const eggReply = easterEggReply(trimmed)
+    if (eggReply !== null) {
       setQuestion('')
       setMessages((prev) => [...prev, textMessage('user', trimmed)])
       setAsking(true)
       eggTimer.current = window.setTimeout(() => {
-        setMessages((prev) => [...prev, textMessage('bot', EASTER_EGG.reply)])
+        setMessages((prev) => [...prev, textMessage('bot', eggReply)])
         setAsking(false)
         eggTimer.current = null
       }, EASTER_EGG_DELAY)
