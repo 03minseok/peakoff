@@ -44,11 +44,14 @@ function nextOpenIndex(options: RegionOption[], current: number, step: 1 | -1): 
  * 서버가 {@code searchText}에 짧은 이름·정식 이름·시도·슬러그를 이어서 준다 —
  * 화면이 조립하면 나중에 별칭을 붙일 때 서버와 화면을 함께 고쳐야 한다.
  *
- * <h3>준비 중인 지역은 보이되 고를 수 없다 (2026-09-14)</h3>
+ * <h3>예측이 없는 지역은 목록에 세우지 않는다 (2026-09-20, 사용자 결정)</h3>
  * 공사 집중률 응답이 비어 있는 지역(여수)은 코스를 짜도 진단·날짜 대안·장소 교체가 전부 "자료 없음"이다.
- * 서버가 그 지역을 {@code available=false}로 내려 주면 줄을 회색으로 두고 시도명 자리에 "준비 중"을 적는다.
- * <b>목록에서 빼지 않는 이유:</b> "여수"를 쳤는데 아무것도 안 나오면 오타인지 없는 지역인지 알 수 없다.
- * 판정은 지역 이름을 박지 않고 <b>실제 응답</b>으로 한다 — 공사가 자료를 되돌리면 저절로 열린다.
+ * 서버가 그 지역을 {@code available=false}로 내려 주면 <b>목록에서 뺀다.</b> 한동안(2026-09-14~) 회색 줄에
+ * "준비 중"을 적어 두었는데, 고를 수 없는 줄은 이유를 달아도 덜 된 기능으로 읽힌다 — 실측으로는 공사가
+ * 전남·광주 27개 시군구 전부의 예측을 내지 않고 있다({@code analysis/region-candidates/RESULTS.md} 4부).
+ * 운영 상태는 사용자 화면이 아니라 관리자 화면({@code AdminPage}의 지역 서비스 상태)이 적는다.
+ * "여수"를 친 사람은 아래의 "찾는 지역이 없어요 · 지금은 …" 안내를 만난다.
+ * 판정은 지역 이름을 박지 않고 <b>실제 응답</b>으로 한다 — 공사가 자료를 되돌리면 저절로 다시 선다.
  */
 export function RegionPicker({
   value,
@@ -65,7 +68,8 @@ export function RegionPicker({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listId = useId()
 
-  const matched = useMemo(() => searchRegions(keyword), [keyword])
+  // 닫힌 지역은 목록에 세우지 않는다(아래 줄의 "준비 중" 분기는 방어용으로만 남아 있다)
+  const matched = useMemo(() => searchRegions(keyword).filter(isOpenRegion), [keyword])
   const selectedName = regionNameOf(value)
 
   /*
@@ -158,7 +162,8 @@ export function RegionPicker({
         /* 눌러서도 열린다. 이미 초점이 있는 칸을 다시 누르면 onFocus가 오지 않는다 */
         onClick={() => setOpen(true)}
         onKeyDown={handleKeyDown}
-        placeholder="지역 검색 (예: 여수, 강원)"
+        /* 예시는 <b>지금 고를 수 있는 지역</b>에서 든다. "여수"를 박아 두었더니 닫힌 지역을 쳐 보라고 권하고 있었다 */
+        placeholder={`지역 검색 (예: ${openRegionOptions()[0]?.name ?? '경주'}, 강원)`}
         autoComplete="off"
         className={TEXT_INPUT}
       />

@@ -8,7 +8,7 @@ import type {
   AdminSummary,
   QuotaSummary,
 } from '../types/api'
-import { regionNameOf } from '../constants/regions'
+import { isOpenRegion, regionNameOf, regionOptions } from '../constants/regions'
 import { NotFoundPage } from './NotFoundPage'
 
 /**
@@ -523,6 +523,7 @@ function DiagnosisSection({ summary }: { summary: AdminSummary }) {
         <Tile label="날짜가 창 밖" value={num(g.outOfDate)} unit="칸" />
         <Tile label="예측 대상 아님" value={num(g.notTargeted)} unit="칸" note="음식점·숙박·상점" />
       </div>
+      <RegionServiceCard />
       <div className={`${CARD} flex flex-col gap-2 p-4`}>
         <p className={CARD_TITLE}>지역별</p>
         {g.byRegion.length === 0 ? (
@@ -544,6 +545,56 @@ function DiagnosisSection({ summary }: { summary: AdminSummary }) {
         )}
       </div>
     </Section>
+  )
+}
+
+/**
+ * 지역 서비스 상태 (2026-09-20, 사용자 결정). 공사 집중률 예측이 비어 있는 지역은 사용자 화면의 지역 목록에서
+ * <b>빠진다</b>({@code RegionPicker}) — 그 사실과 이유를 적는 자리가 여기다. 한동안 사용자 화면에 "준비 중"으로
+ * 세워 두었는데, 운영 상태는 사용자가 아니라 운영자가 읽을 말이다.
+ *
+ * <p>값은 앱이 뜰 때 받은 {@code GET /api/regions}의 {@code available}이다 — 서버가 <b>실제 공사 응답</b>으로
+ * 정하고, 지역 이름을 박아 둔 곳이 없다. 자료가 돌아오면 이 카드도 사용자 화면도 저절로 바뀐다.
+ * 기간 선택과 무관한 "지금" 값이다.
+ */
+function RegionServiceCard() {
+  const all = regionOptions()
+  const paused = all.filter((option) => !isOpenRegion(option))
+  const open = all.filter(isOpenRegion)
+  return (
+    <div className={`${CARD} flex flex-col gap-2.5 p-4`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className={CARD_TITLE}>지역 서비스 상태</p>
+        <span className="text-muted text-[12px] tabular-nums">
+          {all.length}곳 중 {open.length}곳 서비스 중
+        </span>
+      </div>
+      {paused.length === 0 ? (
+        <p className="text-hint m-0 text-[12.5px]">모든 지역이 서비스 중이에요</p>
+      ) : (
+        <>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {paused.map((option) => (
+              <li key={option.slug} className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-fg font-medium">
+                  {option.name} <span className="text-hint font-normal">{option.province}</span>
+                </span>
+                <span className="bg-moderate-tint text-moderate-deep rounded-chip flex-none px-2 py-0.5 text-[11.5px] font-semibold">
+                  일시 중단
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted m-0 text-[12px] leading-[1.65]">
+            한국관광공사 집중률 예측 API가 이 지역의 자료를 제공하지 않고 있어, 지역 선택 목록에서 빼 두었어요.
+            자료가 다시 들어오면 자동으로 열립니다. 저장해 둔 코스와 공유 링크는 그대로 열려요.
+          </p>
+        </>
+      )}
+      <p className="text-hint m-0 text-[12px] leading-[1.65]">
+        서비스 중 · {open.map((option) => option.name).join(' · ')}
+      </p>
+    </div>
   )
 }
 
