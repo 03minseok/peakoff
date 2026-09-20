@@ -156,6 +156,13 @@ export function AdminPage() {
       </header>
 
       {/*
+        지역 서비스 상태. <b>기간 칩 위에 둔다</b>(2026-09-20, 사용자 결정) — 기간과 무관한 "지금" 값이고,
+        지역 목록에 여수가 왜 없는지 확인하러 온 사람이 페이지 맨 아래(진단 커버리지 절)까지 내려가야 했다.
+        집계를 기다리지 않는다 — 앱이 뜰 때 받은 지역 목록만 읽는다.
+      */}
+      <RegionServiceCard />
+
+      {/*
         기간 칩. 손가락이 닿는 자리라 높이 40px — 36px은 390px 화면에서 옆 칩을 같이 누르게 된다.
         기록 건수는 칩과 같은 줄에 두되 좁으면 아래로 내려간다(flex-wrap) — 잘리지 않는다.
       */}
@@ -523,7 +530,6 @@ function DiagnosisSection({ summary }: { summary: AdminSummary }) {
         <Tile label="날짜가 창 밖" value={num(g.outOfDate)} unit="칸" />
         <Tile label="예측 대상 아님" value={num(g.notTargeted)} unit="칸" note="음식점·숙박·상점" />
       </div>
-      <RegionServiceCard />
       <div className={`${CARD} flex flex-col gap-2 p-4`}>
         <p className={CARD_TITLE}>지역별</p>
         {g.byRegion.length === 0 ? (
